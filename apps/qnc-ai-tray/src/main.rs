@@ -89,7 +89,7 @@ fn status(running: usize, active: usize) -> String {
 
 fn main() {
     qnc_dev_diagnostics::log_panics("qnc-ai-tray");
-    let _one = match OneCopy::take("QNC-AI-tray") {
+    let _one = match OneCopy::take(qnc_tray_presence::TRAY_ONE_COPY) {
         Ok(Some(one)) => one,
         Ok(None) => {
             log("not started: another copy runs".into());

@@ -310,7 +310,10 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                         qnc_transcribe_run::set_places(places);
                     }
                 }
-                if !crate::still_active(&active_project, &started) || !lease.held() || qnc_ingest_base::closing(root, &started) {
+                if crate::tray_left() {
+                    trace("the tray quit: the run stops".to_string());
+                }
+                if crate::tray_left() || !crate::still_active(&active_project, &started) || !lease.held() || qnc_ingest_base::closing(root, &started) {
                     closed.store(true, Relaxed);
                     cancel.store(true, Relaxed);
                     stops.all();

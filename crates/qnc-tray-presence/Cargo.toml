@@ -1,0 +1,8 @@
+[package]
+name = "qnc-tray-presence"
+version.workspace = true
+edition.workspace = true
+description = "QNC Wizard: whether the tray runs (user 2026-11-28: quitting the tray ends every ingest), read by the processes of an ingest; it only looks, it holds nothing"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }

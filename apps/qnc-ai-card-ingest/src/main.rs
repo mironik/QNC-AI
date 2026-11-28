@@ -32,6 +32,8 @@ struct Window {
     on_top: qnc_window_front::WindowFront,
     /// A second copy started for a folder asks this one to show the browser.
     folder_asked: Option<qnc_tray::Signal>,
+    /// Whether the tray ran when the window started: the window ends once it quits.
+    tray: qnc_tray_presence::Presence,
     /// The base this window ingests into, its name and description as typed, and as written
     /// (user 2026-11-15: "polje za upis naziva baze koju korisnik treba upisati prije zatvaranja").
     base: String,
@@ -185,6 +187,18 @@ impl eframe::App for Window {
         // lets the base's database go.
         if status.progress.left {
             log("ai-card-ingest its base is no longer active: the window closes".into());
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        // The tray it started with quit (user 2026-11-28: quitting the tray ends every ingest, also
+        // one the Script's header opened): the window closes, a base without a name named by its
+        // camera and time (as when the ask for a name runs out), never asked again.
+        if self.tray.left() {
+            log("ai-card-ingest the tray quit: the window closes".into());
+            if is_base(&self.root, &self.base) && self.info.title.trim().is_empty() && !self.base.is_empty() {
+                self.info.title = camera_and_time(&self.label);
+            }
+            self.info.keep(&self.root, &self.base);
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
@@ -563,7 +577,7 @@ fn main() -> eframe::Result<()> {
         }
     };
     let card_out = eject::CardOut::new(card.clone(), card.is_some() && eject::free_when_imported(&root, &base));
-    let app = Window { root, contracts, ingest, last: None, started: None, took: None, done_after: Default::default(), on_top: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, card_out, desktop_opened: false };
+    let app = Window { root, contracts, ingest, last: None, started: None, took: None, done_after: Default::default(), on_top: Default::default(), folder_asked, tray: qnc_tray_presence::Presence::now(), base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, card_out, desktop_opened: false };
     // `--place <n>`: the n-th ingest window open (the tray counts them); each opens down and to
     // the right of the one before, not behind it (user 2026-11-14).
     let place = std::env::args().skip_while(|arg| arg != "--place").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0) % 8;

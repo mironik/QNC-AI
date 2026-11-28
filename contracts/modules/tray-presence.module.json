@@ -1,0 +1,35 @@
+{
+  "module_id": "qnc.module.tray-presence",
+  "module_name": "Tray presence",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": [
+    "tray.presence"
+  ],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": [
+    "windows",
+    "linux",
+    "macos"
+  ],
+  "supported_cpu": [
+    "x86_64",
+    "aarch64"
+  ],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": [
+    "ffprobe",
+    "business.workflow"
+  ],
+  "forbidden_dependencies": [
+    "qnc.module.media-probe",
+    "qnc.module.content-store"
+  ],
+  "state_policy": "session_local",
+  "database_write_policy": "public_db_owner_write_adapter_only",
+  "runtime_crate": "qnc-tray-presence",
+  "input": "The tray's one-copy mutex of this session (Local\\QNC-AI-tray), only looked at.",
+  "output": "Whether the tray runs now, and for a process of an ingest whether the tray it started with is gone (then it ends).",
+  "specification": "AGENTS.md 2026-11-28 (user: quitting the tray ends every ingest)."
+}

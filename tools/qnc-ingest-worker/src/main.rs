@@ -17,8 +17,18 @@ mod transcribe;
 
 use run::run_once;
 
+/// Whether the tray ran when this worker started (user 2026-11-28: quitting the tray stops the
+/// ingest it runs, whoever woke the worker).
+static TRAY: std::sync::OnceLock<qnc_tray_presence::Presence> = std::sync::OnceLock::new();
+
+/// The tray this worker started with quit: the run stops as for a project closed.
+pub(crate) fn tray_left() -> bool {
+    TRAY.get().is_some_and(qnc_tray_presence::Presence::left)
+}
+
 fn main() -> ExitCode {
     qnc_dev_diagnostics::log_panics("qnc-ingest-worker");
+    let _ = TRAY.set(qnc_tray_presence::Presence::now());
     // Below the transcription (user 2026-11-17: "AI prijepis (Parakeet) je prioritet, pa tek
     // onda val i onda filmstrip"): the waves, import and AI of this process give the processor
     // to the Parakeet program, which sets itself to normal; the player stays above both.
