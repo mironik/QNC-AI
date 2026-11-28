@@ -8,6 +8,12 @@ pub(crate) fn ensure_virtual_shots_schema(conn: &Connection) -> Result<()> {
             last INTEGER NOT NULL,
             PRIMARY KEY (clip_id, class)
         );
+        CREATE TABLE IF NOT EXISTS virtual_shots_from_base (
+            base_id TEXT NOT NULL,
+            base_shot_id TEXT NOT NULL,
+            shot_id TEXT NOT NULL,
+            PRIMARY KEY (base_id, base_shot_id)
+        );
         CREATE TABLE IF NOT EXISTS virtual_shot_parts (
             shot_id TEXT NOT NULL,
             part_index INTEGER NOT NULL,

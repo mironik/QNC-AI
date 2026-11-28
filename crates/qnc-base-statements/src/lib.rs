@@ -2,11 +2,12 @@
 //! ostati u bazi... kad se kreira projekt, to se kopira i u projekt"). A statement is light: its
 //! clip, IN/OUT, parts, caption and the stills of its IN and OUT. A project made from a base (Script,
 //! breaking news) Selects the base as a card, so its clips have ids of their own: a statement is
-//! copied once its clip (found by name) is imported in the project, with the base's stills (the
-//! base keeps them). A statement already in the project (same clip, IN and OUT) is not copied
-//! again, so this may run after every import. The base is only read.
+//! copied once its clip (found by its original) is imported in the project, with the base's stills
+//! (the base keeps them), whole or not at all. A statement of the base is taken once (user
+//! 2026-11-28): the project remembers it, so one removed or changed there stays as it is, and this
+//! may run after every import. The base is only read.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 use qnc_db_broker::ProjectDbTarget;
@@ -38,37 +39,41 @@ pub fn copy(root: &Path, story_id: &str, bases: &[String]) -> Result<Copied, Str
         return Ok(Copied::default());
     }
     let (story, content) = target_of(root, story_id)?;
-    let imported: HashMap<String, String> = content.summaries()?.into_iter().filter(|clip| clip.imported).map(|clip| (clip.name, clip.clip_id)).collect();
-    let mut there: HashSet<(String, u64, u64)> = qnc_virtual_shots::list_shorts(&story)?.into_iter().map(|shot| (shot.clip_id, shot.in_frame, shot.out_frame)).collect();
+    // A clip is the same clip by its original (two cameras may name clips alike, user 2026-11-28).
+    let imported: HashMap<String, String> = qnc_content_read::clip_originals_of_file(content.database_file())?.into_iter().filter(|clip| clip.imported).map(|clip| (clip.original_uri, clip.clip_id)).collect();
     let mut done = Copied::default();
     for base in bases {
         let (base_target, base_content) = target_of(root, &base)?;
-        let base_names: HashMap<String, String> = base_content.summaries()?.into_iter().map(|clip| (clip.clip_id, clip.name)).collect();
+        let originals: HashMap<String, String> = qnc_content_read::clip_originals_of_file(base_content.database_file())?.into_iter().map(|clip| (clip.clip_id, clip.original_uri)).collect();
         for shot in qnc_virtual_shots::list_shorts(&base_target)?.into_iter().filter(|shot| !shot.b_roll) {
-            let in_story = |clip_id: &str| base_names.get(clip_id).and_then(|name| imported.get(name)).cloned();
+            let in_story = |clip_id: &str| originals.get(clip_id).and_then(|original| imported.get(original)).cloned();
             let Some(clip) = in_story(&shot.clip_id) else {
                 done.waiting += 1;
                 continue;
             };
-            let parts: Option<Vec<(String, u64, u64, qnc_virtual_shots::JoinKind)>> = shot.parts.iter().map(|part| in_story(&part.clip_id).map(|clip| (clip, part.in_frame, part.out_frame, part.join))).collect();
+            let parts: Option<Vec<qnc_virtual_shots::ShotPart>> = shot.parts.iter().map(|part| in_story(&part.clip_id).map(|clip_id| qnc_virtual_shots::ShotPart { clip_id, ..part.clone() })).collect();
             let Some(parts) = parts else {
                 done.waiting += 1;
                 continue;
             };
-            if !there.insert((clip.clone(), shot.in_frame, shot.out_frame)) {
-                continue;
+            // Once, whole (AGENTS 3a "Izjave"): a statement taken before is never written again, so
+            // one removed or changed in the project stays as it is.
+            let from = qnc_virtual_shots::FromBase {
+                base_id: base.clone(),
+                base_shot_id: shot.shot_id.clone(),
+                project_id: story_id.to_string(),
+                clip_id: clip,
+                name: shot.name.clone(),
+                in_frame: shot.in_frame,
+                out_frame: shot.out_frame,
+                stills: shot.in_still_uri.clone().zip(shot.out_still_uri.clone()),
+                caption_name: shot.caption_name.clone(),
+                caption_role: shot.caption_role.clone(),
+                parts,
+            };
+            if qnc_virtual_shots::take_from_base_now(&story, from)?.is_some() {
+                done.copied += 1;
             }
-            let saved = qnc_virtual_shots::save_short_now(&story, story_id, &clip, &shot.name, shot.in_frame, shot.out_frame, ("", ""))?;
-            if let (Some(in_uri), Some(out_uri)) = (shot.in_still_uri.clone(), shot.out_still_uri.clone()) {
-                qnc_virtual_shots::publish_stills_now(&story, &saved.shot_id, Ok((in_uri, out_uri)))?;
-            }
-            if !shot.caption_name.is_empty() || !shot.caption_role.is_empty() {
-                qnc_virtual_shots::set_caption_now(&story, &saved.shot_id, &shot.caption_name, &shot.caption_role)?;
-            }
-            for (clip, in_frame, out_frame, join) in parts {
-                qnc_virtual_shots::add_part_now(&story, &saved.shot_id, &clip, in_frame, out_frame, join)?;
-            }
-            done.copied += 1;
         }
     }
     Ok(done)

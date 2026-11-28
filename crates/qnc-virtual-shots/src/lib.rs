@@ -127,6 +127,11 @@ pub enum Operation {
         shot_id: String,
         parts: Vec<ShotPart>,
     },
+    /// A statement of an Ingest base the project took (AGENTS 3a "Izjave", user 2026-11-28):
+    /// written once, with its stills, caption and parts, all or none; a statement of the base
+    /// taken before (or copied with the base under its own id) is never written again.
+    /// `Created` with the new id, `Changed` when it was taken before.
+    TakeFromBase(FromBase),
     /// The caption of a statement (user 2026-11-19): who speaks and their role, for the director.
     SetCaption {
         shot_id: String,
@@ -401,6 +406,32 @@ pub fn set_caption_now(target: &ProjectDbTarget, shot_id: &str, name: &str, role
     let operation = Operation::SetCaption { shot_id: shot_id.into(), caption_name: name.into(), caption_role: role.into() };
     match VirtualShotsWriter::start(target.clone())?.call(&operation)? {
         Data::Changed => Ok(()),
+        _ => Err(wrong()),
+    }
+}
+
+/// A statement of an Ingest base, its clips those of the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FromBase {
+    pub base_id: String,
+    pub base_shot_id: String,
+    pub project_id: String,
+    pub clip_id: String,
+    pub name: String,
+    pub in_frame: u64,
+    pub out_frame: u64,
+    pub stills: Option<(String, String)>,
+    pub caption_name: String,
+    pub caption_role: String,
+    /// Its parts after its own IN/OUT.
+    pub parts: Vec<ShotPart>,
+}
+
+/// Takes the statement `from` of a base into the project: `Some(id)` written now, `None` taken before.
+pub fn take_from_base_now(target: &ProjectDbTarget, from: FromBase) -> Result<Option<String>> {
+    match VirtualShotsWriter::start(target.clone())?.call(&Operation::TakeFromBase(from))? {
+        Data::Created(shot_id) => Ok(Some(shot_id)),
+        Data::Changed => Ok(None),
         _ => Err(wrong()),
     }
 }

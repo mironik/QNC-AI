@@ -241,6 +241,43 @@ fn a_statement_gets_parts_and_its_caption_kept_with_it() {
     assert!(list_shorts(&target).unwrap().is_empty());
 }
 
+/// User 2026-11-28 (audit R-8): a statement of a base is taken once, all or none; removed in the
+/// project it stays removed; one copied with the base under its own id is only noted.
+#[test]
+fn a_statement_of_a_base_is_taken_once_whole_and_never_again() {
+    let (_dir, target) = project();
+    let part = |in_frame, out_frame, join| ShotPart { clip_id: "clip-a".into(), in_frame, out_frame, join };
+    let from = |base_shot: &str, parts: Vec<ShotPart>| FromBase {
+        base_id: "base-1".into(),
+        base_shot_id: base_shot.into(),
+        project_id: "p1".into(),
+        clip_id: "clip-a".into(),
+        name: "Mironik".into(),
+        in_frame: 10,
+        out_frame: 40,
+        stills: Some(("qnc://local/product/in.jpg".into(), "qnc://local/product/out.jpg".into())),
+        caption_name: "Ana".into(),
+        caption_role: "gost".into(),
+        parts,
+    };
+    let taken = take_from_base_now(&target, from("b-1", vec![part(60, 80, JoinKind::Smooth)])).unwrap().expect("written");
+    let listed = list_shorts(&target).unwrap();
+    let [shot] = listed.as_slice() else { panic!("one statement: {listed:?}") };
+    assert_eq!((shot.shot_id.as_str(), shot.caption_name.as_str(), shot.still_status.as_str(), shot.parts.len()), (taken.as_str(), "Ana", "ready", 1));
+    assert_eq!(take_from_base_now(&target, from("b-1", Vec::new())).unwrap(), None, "taken before");
+    forget_short_now(&target, &taken).unwrap();
+    assert_eq!(take_from_base_now(&target, from("b-1", Vec::new())).unwrap(), None, "removed in the project, it stays removed");
+    assert!(list_shorts(&target).unwrap().is_empty());
+    // A part that cannot be written: nothing of the statement is written, nor noted.
+    assert!(take_from_base_now(&target, from("b-2", vec![part(90, 90, JoinKind::Cut)])).is_err());
+    assert!(list_shorts(&target).unwrap().is_empty(), "all or none");
+    assert!(take_from_base_now(&target, from("b-2", Vec::new())).unwrap().is_some(), "not noted when it failed");
+    // Copied with the base under its own id: only noted.
+    let own = save(&target, "clip-a", (1, 5)).unwrap();
+    assert_eq!(take_from_base_now(&target, from(&own.shot_id, Vec::new())).unwrap(), None);
+    assert_eq!(list_shorts(&target).unwrap().len(), 2);
+}
+
 #[test]
 fn all_the_parts_of_a_statement_are_written_at_once_or_none() {
     let (_dir, target) = project();

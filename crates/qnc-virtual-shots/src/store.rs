@@ -11,7 +11,7 @@ pub(crate) use rows::*;
 use schema::*;
 
 /// The tables this module owns; it writes no other.
-const OWNED: [&str; 3] = ["virtual_shots", "virtual_shot_numbers", "virtual_shot_parts"];
+const OWNED: [&str; 4] = ["virtual_shots", "virtual_shot_numbers", "virtual_shot_parts", "virtual_shots_from_base"];
 
 pub(crate) struct Store {
     conn: Connection,
@@ -73,6 +73,7 @@ impl Store {
             }
             Operation::TrimShort { shot_id, in_frame, out_frame, tc_in, tc_out } => self.trim_short(shot_id, *in_frame, *out_frame, (tc_in, tc_out)),
             Operation::SetCaption { shot_id, caption_name, caption_role } => self.set_caption(shot_id, caption_name, caption_role),
+            Operation::TakeFromBase(from) => self.take_from_base(from),
             Operation::AddPart { shot_id, clip_id, in_frame, out_frame, join } => self.add_part(shot_id, clip_id, *in_frame, *out_frame, *join),
             Operation::SetParts { shot_id, parts } => self.set_parts(shot_id, parts),
             Operation::ListShorts => self.list_shorts(),
@@ -382,6 +383,47 @@ impl Store {
             0 => Err(qnc_ui_text::text("story.msg.subclip_not_found").into()),
             _ => Ok(Data::Changed),
         }
+    }
+
+    /// A statement of a base, once: written with its stills, caption and parts in one step, and
+    /// noted as taken; one taken before, or copied with the base under its own id, is only noted.
+    fn take_from_base(&mut self, from: &FromBase) -> Result<Data> {
+        let taken: bool = self
+            .conn
+            .query_row("SELECT count(*) > 0 FROM virtual_shots_from_base WHERE base_id = ?1 AND base_shot_id = ?2", params![from.base_id, from.base_shot_id], |row| row.get(0))
+            .map_err(err)?;
+        if taken {
+            return Ok(Data::Changed);
+        }
+        self.conn.execute_batch("SAVEPOINT take_from_base").map_err(err)?;
+        let written = self.write_from_base(from);
+        let end = if written.is_ok() { "RELEASE take_from_base" } else { "ROLLBACK TO take_from_base; RELEASE take_from_base" };
+        self.conn.execute_batch(end).map_err(err)?;
+        written
+    }
+
+    fn write_from_base(&mut self, from: &FromBase) -> Result<Data> {
+        let note = |conn: &Connection, shot_id: &str| {
+            conn.execute("INSERT INTO virtual_shots_from_base (base_id, base_shot_id, shot_id) VALUES (?1, ?2, ?3)", params![from.base_id, from.base_shot_id, shot_id]).map_err(err)
+        };
+        // Copied with the base (the project made from it takes its rows under their own ids).
+        let copied: bool = self.conn.query_row("SELECT count(*) > 0 FROM virtual_shots WHERE shot_id = ?1", [&from.base_shot_id], |row| row.get(0)).map_err(err)?;
+        if copied {
+            note(&self.conn, &from.base_shot_id)?;
+            return Ok(Data::Changed);
+        }
+        let Data::SavedShort(saved) = self.save_short(&from.project_id, &from.clip_id, &from.name, from.in_frame, from.out_frame, ("", ""))? else { return Err(wrong()) };
+        if let Some((in_uri, out_uri)) = &from.stills {
+            self.mark_short_stills(&saved.shot_id, "ready", Some(in_uri), Some(out_uri), None)?;
+        }
+        if !from.caption_name.is_empty() || !from.caption_role.is_empty() {
+            self.set_caption(&saved.shot_id, &from.caption_name, &from.caption_role)?;
+        }
+        for part in &from.parts {
+            self.add_part(&saved.shot_id, &part.clip_id, part.in_frame, part.out_frame, part.join)?;
+        }
+        note(&self.conn, &saved.shot_id)?;
+        Ok(Data::Created(saved.shot_id))
     }
 
     fn confirm_cover_shot(&mut self, shot_id: &str) -> Result<Data> {
