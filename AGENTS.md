@@ -162,8 +162,14 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
 - AI model koji je sporiji od SigLIP-a (oko 0,45 s po slici) se ne uvodi (korisnik 2026-11-25).
 - Prijepisu ide samo zvuk u kojem Silero VAD nade govor (AI katalog racunala `vad`); racunalo bez
   njega koristi prag glasnoce prema sumu klipa. VAD govorom smatra i glas u pozadini i djecu.
-- Prioritet ingesta (korisnik 2026-11-28): val, filmstrip i prijepis su prvi, jer s njima novinar
-  moze poceti raditi; dok novinar radi, krecu ostali. Player ima prednost pred svim pozadinskim.
+- Prioritet ingesta (korisnik 2026-11-28): val, filmstrip s intra trakom i prijepis su prvi, jer s
+  njima novinar moze poceti raditi; dok novinar radi, krecu ostali. Player ima prednost pred svim
+  pozadinskim.
+- Intra traka (korisnik 2026-11-28): svaka slika klipa kao mali JPEG u velicini koju gleda SigLIP
+  (384x216), napravljena iz kopije jednim dekodiranjem originala. Sluzi kao daljinski upravljac
+  playera: slike u zoomu, slicice reza i povlacenje oznake uzimaju se iz nje, a player pusta
+  prerender ili original kao i prije. Iz nje rade i AI kadrovi, SigLIP i filmstrip. Klip bez nje
+  dekodira original kao prije.
 - AI kadrovi koriste samo slobodne resurse: rade cim je klip kopiran, i dok radi prijepis, ali ne
   smiju usporiti prijepis, val, filmstrip ni player (najnizi prioritet, a od dirigenta dobivaju
   samo jezgre koje ostanu nakon njih). Dok player svira, staju. SigLIP i opisi idu iza AI kadrova.

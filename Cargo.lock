@@ -5838,6 +5838,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-intra-strip"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "tempfile",
+]
+
+[[package]]
 name = "qnc-journal-revert"
 version = "0.1.0"
 dependencies = [

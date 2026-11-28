@@ -1,0 +1,35 @@
+{
+  "module_id": "qnc.module.intra-strip",
+  "module_name": "Intra strip",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": [
+    "intra.strip"
+  ],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": [
+    "windows",
+    "linux",
+    "macos"
+  ],
+  "supported_cpu": [
+    "x86_64",
+    "aarch64"
+  ],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": [
+    "ffprobe",
+    "business.workflow"
+  ],
+  "forbidden_dependencies": [
+    "qnc.module.media-probe",
+    "qnc.module.content-store"
+  ],
+  "state_policy": "session_local",
+  "database_write_policy": "public_db_owner_write_adapter_only",
+  "runtime_crate": "qnc-intra-strip",
+  "input": "A clip's original (only read) and the ffmpeg of the decoder catalog.",
+  "output": "The clip's intra strip in the project's filmstrip folder: every picture as a JPEG at SigLIP's size (384x216) with its index, read by frame at once.",
+  "specification": "AGENTS.md 2026-11-28 (user: the intra strip as the player's remote control)."
+}

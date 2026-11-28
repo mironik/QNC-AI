@@ -302,6 +302,7 @@ qnc-incoming = { path = "crates/qnc-incoming" }
 qnc-incoming-view = { path = "crates/qnc-incoming-view" }
 qnc-incoming-watch = { path = "crates/qnc-incoming-watch" }
 qnc-tray-presence = { path = "crates/qnc-tray-presence" }
+qnc-intra-strip = { path = "crates/qnc-intra-strip" }
 qnc-tray-menu = { path = "crates/qnc-tray-menu" }
 qnc-tray-settings-view = { path = "crates/qnc-tray-settings-view" }
 qnc-export-templates = { path = "crates/qnc-export-templates" }

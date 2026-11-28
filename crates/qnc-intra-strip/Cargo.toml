@@ -1,0 +1,11 @@
+[package]
+name = "qnc-intra-strip"
+version.workspace = true
+edition.workspace = true
+description = "QNC Wizard: the intra strip of a clip (user 2026-11-28): every picture as a small JPEG at SigLIP's size, made from the original in one decode, read by its frame at once (the player's remote control)"
+
+[dependencies]
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+tempfile = "3"
