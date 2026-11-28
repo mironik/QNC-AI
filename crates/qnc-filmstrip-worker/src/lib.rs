@@ -594,6 +594,26 @@ fn build_timeline_background(
         LocalFilmstripArtifacts::new(&context.filmstrip_root_uri, context.filmstrip_dir.clone())?;
     let ready_before = artifacts.ready(&plan);
     let extract_started = Instant::now();
+    // The intra strip first (user 2026-11-28: "filmstrip ne treba 13 sličica, može koristiti intra
+    // klip"): every picture of the original decoded once, the filmstrip's places taken from it.
+    if !ready_before {
+        match filmstrip_from_intra(&request.clip_id, &clip, context, &artifacts, cancel) {
+            Ok(Some(plan)) => {
+                let artifact = store_artifact_from_plan(&plan);
+                return Ok(GeneratedFilmstrip {
+                    artifact,
+                    source_kind: plan.source_kind,
+                    extraction_mode: plan.extraction_mode,
+                    ready_before,
+                    extract_ms: extract_started.elapsed().as_millis(),
+                    total_ms: started.elapsed().as_millis(),
+                });
+            }
+            Ok(None) => {}
+            Err(_) if cancel.load(Ordering::Acquire) => return Err(filmstrip_paused_for_playback().into()),
+            Err(error) => filmstrip_log(|| format!("qnc-filmstrip-worker: clip={} intra=failed error={error}", request.clip_id)),
+        }
+    }
     // The shot analysis of this process decoded the clip's pictures already: its thumbnails are
     // written as they are, nothing is decoded again (user 2026-11-18: AI shots and filmstrip in
     // one pass).
@@ -709,6 +729,49 @@ fn intra_pictures(
         pictures.push(picture);
     }
     Ok(Some(qnc_filmstrip::EncodedPictures { codec: codec.to_string(), pictures }))
+}
+
+/// Threads one clip's intra strip decodes on: the conductor runs several filmstrips at once.
+const INTRA_THREADS: usize = 2;
+
+/// The clip's intra strip made from its original on this computer (when it is not there yet), and
+/// the filmstrip's places taken from it, each the exact picture, made the filmstrip's size;
+/// `None` when the original is not on this computer or has no timing.
+fn filmstrip_from_intra(
+    clip_id: &str,
+    clip: &FilmstripClipRecord,
+    context: &FilmstripContext,
+    artifacts: &LocalFilmstripArtifacts,
+    cancel: &AtomicBool,
+) -> Result<Option<FilmstripPlan>, String> {
+    let Some(targets) = qnc_filmstrip::original_picture_frames(&clip.snapshot) else {
+        return Ok(None);
+    };
+    if !qnc_intra_strip::ready(&context.filmstrip_dir, clip_id) {
+        let original = &clip.snapshot.metadata.original.media_uri;
+        let Some(source) = context.source_bindings.iter().find(|source| source.matches_media_uri(original)) else {
+            return Ok(None);
+        };
+        let Some(path) = source.local_media_path(original)? else {
+            return Ok(None);
+        };
+        let extractor = qnc_decoder_catalog::installed_filmstrip_extractor().map_err(|error| error.to_string())?.ok_or("no local decoder for the intra strip")?;
+        let started = Instant::now();
+        let made = qnc_intra_strip::make(extractor.executable(), &path, &context.filmstrip_dir, clip_id, INTRA_THREADS, cancel)?;
+        filmstrip_log(|| format!("qnc-filmstrip-worker: clip={clip_id} intra pictures={made} ms={}", started.elapsed().as_millis()));
+    }
+    let mut strip = qnc_intra_strip::IntraStrip::open(&context.filmstrip_dir, clip_id).ok_or("the intra strip cannot be read")?;
+    let last = strip.frames().saturating_sub(1) as u64;
+    let mut jpegs = Vec::with_capacity(targets.len());
+    for target in targets {
+        let jpeg = strip.picture(target.min(last)).ok_or("an intra picture cannot be read")?;
+        let image = image::load_from_memory(&jpeg).map_err(|error| error.to_string())?;
+        let small = image.resize_exact(THUMB_WIDTH, THUMB_HEIGHT, image::imageops::FilterType::Triangle);
+        let mut thumb = Vec::new();
+        small.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut thumb, 90)).map_err(|error| error.to_string())?;
+        jpegs.push(thumb);
+    }
+    filmstrip_from_thumbnails(clip, context, &jpegs, artifacts).map(Some)
 }
 
 /// The filmstrip of the original from thumbnails another block of this process decoded (the shot

@@ -5179,6 +5179,7 @@ dependencies = [
  "qnc-done-count",
  "qnc-filmstrip",
  "qnc-frame-timebase",
+ "qnc-intra-strip",
  "qnc-media-decode",
  "qnc-media-metadata",
  "qnc-media-records",

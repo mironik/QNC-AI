@@ -87,6 +87,11 @@ pub struct LocalFilmstripExtractor {
 }
 
 impl LocalFilmstripExtractor {
+    /// The decoder program of the registration (the intra strip is made by it, user 2026-11-28).
+    pub fn executable(&self) -> &Path {
+        &self.deployment.executable
+    }
+
     pub fn extract_frames(
         &self,
         source: &Path,
