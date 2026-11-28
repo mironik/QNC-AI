@@ -40,6 +40,11 @@ pub struct StatementPlay {
     writing: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     pending: Vec<ShotPart>,
     wrote: bool,
+    /// The statement as its record holds it (shown again when a write fails, audit R-2), the one
+    /// being written, and the one kept while a write went on (written next, the last one wins).
+    written_block: Option<Block>,
+    pending_block: Option<Block>,
+    queued: Option<(Vec<ShotPart>, Block)>,
 }
 
 impl std::fmt::Debug for StatementPlay {
@@ -59,6 +64,8 @@ impl StatementPlay {
         self.names = clips.iter().map(|clip| (clip.clip_id.clone(), (clip.name.clone(), clip.duration_frames, clip.duration_seconds))).collect();
         self.shot_id = shot_id.to_string();
         self.written = parts.to_vec();
+        // A write of the statement open before belongs to it, never to this one.
+        (self.writing, self.pending, self.pending_block, self.queued) = (None, Vec::new(), None, None);
         let mut pieces: Vec<Piece> = parts.iter().filter_map(|part| piece(&part.clip_id, part.in_frame, part.out_frame, &self.names)).collect();
         if pieces.len() < 2 {
             return;
@@ -84,6 +91,7 @@ impl StatementPlay {
         block.id = BLOCK;
         self.edit.sync(std::slice::from_ref(&block), &self.names, self.project.as_ref(), true);
         if self.edit.open(BLOCK) {
+            self.written_block = Some(block.clone());
             self.block = Some(block);
         }
     }
@@ -109,13 +117,8 @@ impl StatementPlay {
             self.keep(drafted, preview);
         }
         if let Some(result) = self.writing.as_ref().and_then(|writing| writing.try_recv().ok()) {
-            self.writing = None;
-            match result {
-                Ok(()) => {
-                    self.written = std::mem::take(&mut self.pending);
-                    self.wrote = true;
-                }
-                Err(error) => qnc_notice::raise(error),
+            if let Some((parts, block)) = self.done(result) {
+                self.write(parts, block, preview);
             }
         }
         if !self.edit.is_open() {
@@ -177,14 +180,60 @@ impl StatementPlay {
             out_frame: piece.to_frame,
             join: join_of(&self.written, piece),
         }).collect();
-        self.block = Some(drafted);
-        if parts.is_empty() || parts == self.written {
+        if let Some((parts, block)) = self.ask(parts, drafted) {
+            self.write(parts, block, preview);
+        }
+    }
+
+    /// The draft kept is shown; what is to be written now (never two writes at once, audit R-2:
+    /// the one kept while a write goes on waits, the last one wins).
+    fn ask(&mut self, parts: Vec<ShotPart>, drafted: Block) -> Option<(Vec<ShotPart>, Block)> {
+        self.block = Some(drafted.clone());
+        // What the record will hold once the write going on is done.
+        let last = if self.writing.is_some() { self.queued.as_ref().map_or(&self.pending, |(parts, _)| parts) } else { &self.written };
+        if parts.is_empty() || &parts == last {
+            return None;
+        }
+        if self.writing.is_some() {
+            self.queued = Some((parts, drafted));
+            return None;
+        }
+        Some((parts, drafted))
+    }
+
+    /// A write is done: the record holds its parts, or (it failed) what the record holds is shown
+    /// again (audit R-2); the write kept meanwhile is the next.
+    fn done(&mut self, result: Result<(), String>) -> Option<(Vec<ShotPart>, Block)> {
+        self.writing = None;
+        match result {
+            Ok(()) => {
+                self.written = std::mem::take(&mut self.pending);
+                self.written_block = self.pending_block.take();
+                self.wrote = true;
+            }
+            Err(error) => {
+                self.pending.clear();
+                self.pending_block = None;
+                if self.queued.is_none() {
+                    self.block = self.written_block.clone();
+                }
+                qnc_notice::raise(error);
+            }
+        }
+        self.queued.take()
+    }
+
+    /// Writes `parts` to the statement's record in the background (`block` is what it then shows).
+    fn write(&mut self, parts: Vec<ShotPart>, block: Block, preview: &SourcePreview) {
+        if parts == self.written {
             return;
         }
         let Some(target) = preview.project_target().cloned() else {
+            self.block = self.written_block.clone();
             return qnc_notice::raise(qnc_ui_text::text("stills.project_subclips_initialised"));
         };
         self.pending = parts.clone();
+        self.pending_block = Some(block);
         let (send, receive) = std::sync::mpsc::channel();
         let shot_id = self.shot_id.clone();
         std::thread::spawn(move || {
@@ -268,5 +317,51 @@ mod tests {
         assert_eq!(axis_frame(&pieces, Some("b"), 160), Some(120), "the shown clip's part first");
         assert_eq!(axis_frame(&pieces, Some("a"), 160), Some(70), "a frame both clips have: the shown clip's");
         assert_eq!(axis_frame(&pieces, Some("a"), 500), None, "a word the statement does not say");
+    }
+
+    fn parts(out: u64) -> Vec<ShotPart> {
+        vec![ShotPart { clip_id: "a".into(), in_frame: 0, out_frame: out, join: JoinKind::Cut }, ShotPart { clip_id: "b".into(), in_frame: 0, out_frame: 50, join: JoinKind::Cut }]
+    }
+
+    fn block(out: u64) -> Block {
+        let names = HashMap::from([("a".to_string(), ("A".to_string(), 1000, 20.0)), ("b".to_string(), ("B".to_string(), 1000, 20.0))]);
+        let mut block = Block::of_pieces("sot", vec![piece("a", 0, out, &names).unwrap(), piece("b", 0, 50, &names).unwrap()]);
+        block.id = BLOCK;
+        block
+    }
+
+    fn shown(play: &StatementPlay) -> u64 {
+        play.block.as_ref().unwrap().pieces[0].to_frame
+    }
+
+    #[test]
+    fn a_failed_write_shows_what_the_record_holds_and_one_write_goes_at_a_time() {
+        let mut play = StatementPlay { written: parts(100), written_block: Some(block(100)), block: Some(block(100)), ..Default::default() };
+        // Kept: shown at once and written.
+        let (to_write, kept) = play.ask(parts(120), block(120)).expect("written");
+        assert_eq!(shown(&play), 120);
+        let (_send, receive) = std::sync::mpsc::channel();
+        (play.writing, play.pending, play.pending_block) = (Some(receive), to_write, Some(kept));
+        // Kept twice more while it is written: shown, and only the last waits.
+        assert!(play.ask(parts(130), block(130)).is_none());
+        assert!(play.ask(parts(140), block(140)).is_none());
+        assert_eq!(shown(&play), 140);
+        // The write fails: the last kept is written next, never the one that failed.
+        let (next, next_block) = play.done(Err("busy".into())).expect("the last kept is next");
+        assert_eq!(next, parts(140));
+        assert_eq!(play.written, parts(100));
+        let (_send, receive) = std::sync::mpsc::channel();
+        (play.writing, play.pending, play.pending_block) = (Some(receive), next, Some(next_block));
+        // It fails too, nothing waits: the statement as its record holds it is shown again.
+        assert!(play.done(Err("busy".into())).is_none());
+        assert_eq!(shown(&play), 100);
+        assert!(!play.take_written());
+        // Kept again and written.
+        let (to_write, kept) = play.ask(parts(150), block(150)).expect("written");
+        let (_send, receive) = std::sync::mpsc::channel();
+        (play.writing, play.pending, play.pending_block) = (Some(receive), to_write, Some(kept));
+        assert!(play.done(Ok(())).is_none());
+        assert_eq!((play.written.clone(), shown(&play)), (parts(150), 150));
+        assert!(play.take_written());
     }
 }
