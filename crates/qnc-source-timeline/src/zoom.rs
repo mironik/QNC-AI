@@ -49,6 +49,8 @@ pub(crate) struct SourceZoom {
     list: Option<usize>,
     last_taken: Option<bool>,
     held_from: Option<(u64, u64)>,
+    /// The clip `last_taken` and `held_from` belong to (audit R-7: they went on to the next clip).
+    held_clip: Option<String>,
 }
 
 impl SourceZoom {
@@ -89,6 +91,8 @@ impl SourceZoom {
         let taken = timeline.taken_source_mark();
         let side = self.side(taken, clip.clip_id);
         if used != ZoomUse::On {
+            // What was taken while the zoom yielded is not this zoom's edit.
+            (self.last_taken, self.held_from, self.held_clip) = (None, None, None);
             return None;
         }
         let clip_id = clip.clip_id?;
@@ -114,7 +118,9 @@ impl SourceZoom {
             curves: clip.curves,
             marks: Some(marks),
         };
-        let rows = self.entries.iter().rev().map(|entry| (entry.id, history_row(entry, clip.timecode))).collect::<Vec<_>>();
+        // A row is known by its place in the list, never by its id (audit R-6: entries not read back yet
+        // all have id 0, and a restore took the oldest of them).
+        let rows = self.entries.iter().rev().enumerate().map(|(at, entry)| (at as i64, history_row(entry, clip.timecode))).collect::<Vec<_>>();
         let zoom_history = qnc_program_view::ZoomHistory { open: self.list.is_some(), at: self.list.unwrap_or(0).min(rows.len().saturating_sub(1)), rows };
         let mut view = SegmentsView { source_edit_stills: stills, zoom_sound: Some(axis.sound()), message: clip.message.to_string(), zoom_history: Some(zoom_history), ..Default::default() };
         self.stills.give(Some(clip_id), given);
@@ -171,6 +177,12 @@ impl SourceZoom {
     /// written as the clip's marks (its first Save keeps where they were before it).
     fn keep_history(&mut self, preview: &SourcePreview, clip_id: &str, taken: Option<bool>, marks: (u64, u64)) {
         let target = preview.project_target();
+        // Another clip: what was taken on the clip before is not its edit, nor its history its
+        // entries (audit R-7).
+        if self.held_clip.as_deref() != Some(clip_id) {
+            (self.last_taken, self.held_from, self.held_clip) = (None, None, Some(clip_id.to_string()));
+            (self.entries, self.list) = (Vec::new(), None);
+        }
         if let Some(entries) = self.history.for_clip(target, Some(clip_id)) {
             self.entries = entries;
         }
@@ -199,7 +211,7 @@ impl SourceZoom {
                 self.list = if self.list.is_some() { None } else { Some(0) };
                 return Some(true);
             }
-            (qnc_edit_verbs::HISTORY_RESTORE, _) => value,
+            (qnc_edit_verbs::HISTORY_RESTORE, _) => value.and_then(|at| usize::try_from(at).ok()),
             ("step_prev_part", Some(at)) => {
                 self.list = Some(at.saturating_sub(1));
                 return Some(true);
@@ -208,7 +220,7 @@ impl SourceZoom {
                 self.list = Some((at + 1).min(count.saturating_sub(1)));
                 return Some(true);
             }
-            ("activate_focused_item", Some(at)) => self.entries.iter().rev().nth(at).map(|entry| entry.id),
+            ("activate_focused_item", Some(at)) => Some(at),
             ("clear_focus", Some(_)) => {
                 self.list = None;
                 return Some(true);
@@ -216,13 +228,13 @@ impl SourceZoom {
             _ => return None,
         };
         self.list = None;
-        let found = self.entries.iter().find(|entry| Some(entry.id) == restore)?.clone();
+        let found = self.entries.iter().rev().nth(restore?)?.clone();
         let (in_frame, out_frame) = (found.in_frame, found.out_frame);
         let side = self.open.as_ref().and_then(|(_, side)| *side).unwrap_or(true);
         timeline.source_in_frame = Some(in_frame);
         timeline.source_out_frame = Some(out_frame);
         qnc_source_mark_focus::take(timeline, side);
-        (self.last_taken, self.held_from) = (Some(side), Some((in_frame, out_frame)));
+        (self.last_taken, self.held_from, self.held_clip) = (Some(side), Some((in_frame, out_frame)), Some(found.clip_id.clone()));
         if let Some(target) = preview.project_target() {
             self.history.back(target, &found.clip_id, (in_frame, out_frame));
         }
@@ -241,7 +253,7 @@ fn label((in_frame, out_frame): (u64, u64), timecode: Option<qnc_source_timecode
 fn history_row(entry: &qnc_clip_marks::Entry, timecode: Option<qnc_source_timecode::SourceTimecode>) -> String {
     let marks = label((entry.in_frame, entry.out_frame), timecode);
     let said = if entry.back { qnc_ui_text::fill("zoom.history_back", &[("label", &marks)]) } else { marks };
-    let time = entry.made_at_utc.get(11..16).unwrap_or("");
+    let time = entry.made_at_local.get(11..16).unwrap_or("");
     if time.is_empty() { said } else { format!("{time}  {said}") }
 }
 
@@ -313,7 +325,7 @@ mod tests {
     fn a_history_entry_puts_in_and_out_back_and_takes_the_side() {
         let mut zoom = SourceZoom::default();
         zoom.side(Some(false), Some("clip-x"));
-        let entry = |id: i64, at: u64| qnc_clip_marks::Entry { id, clip_id: "clip-x".into(), in_frame: at, out_frame: at + 30, back: false, author: String::new(), made_at_utc: String::new() };
+        let entry = |id: i64, at: u64| qnc_clip_marks::Entry { id, clip_id: "clip-x".into(), in_frame: at, out_frame: at + 30, back: false, author: String::new(), made_at_utc: String::new(), made_at_local: String::new() };
         zoom.entries = vec![entry(1, 10), entry(2, 20)];
         let preview = SourcePreview::new();
         let mut timeline = TimelineProjection { duration_frames: 100, ..Default::default() };
@@ -324,5 +336,31 @@ mod tests {
         assert_eq!((timeline.source_in_frame, timeline.source_out_frame), (Some(10), Some(40)));
         assert_eq!(timeline.taken_source_mark(), Some(false), "OUT, the side the zoom shows, taken");
         assert!(zoom.list.is_none(), "the list closes");
+    }
+
+    /// Audit R-6: entries kept but not read back yet all have id 0; a click on a row restores that
+    /// row (its place in the list), never the oldest of them.
+    #[test]
+    fn a_row_not_read_back_yet_is_restored_by_its_place_in_the_list() {
+        let mut zoom = SourceZoom::default();
+        zoom.side(Some(true), Some("clip-x"));
+        let entry = |at: u64| qnc_clip_marks::Entry { id: 0, clip_id: "clip-x".into(), in_frame: at, out_frame: at + 30, back: false, author: String::new(), made_at_utc: String::new(), made_at_local: String::new() };
+        zoom.entries = vec![entry(10), entry(20), entry(30)];
+        let preview = SourcePreview::new();
+        let mut timeline = TimelineProjection { duration_frames: 100, ..Default::default() };
+        assert_eq!(zoom.history_key(qnc_edit_verbs::HISTORY_RESTORE, Some(0), &preview, &mut timeline), Some(true));
+        assert_eq!(timeline.source_in_frame, Some(30), "the newest row (the top of the list)");
+        assert_eq!(zoom.history_key(qnc_edit_verbs::HISTORY_RESTORE, Some(2), &preview, &mut timeline), Some(true));
+        assert_eq!(timeline.source_in_frame, Some(10));
+    }
+
+    /// Audit R-7: a mark taken on one clip is not an edit of the next one, nor its history its rows.
+    #[test]
+    fn another_clip_forgets_what_was_taken_on_the_clip_before() {
+        let mut zoom = SourceZoom { last_taken: Some(true), held_from: Some((1, 2)), held_clip: Some("a".into()), list: Some(0), ..Default::default() };
+        zoom.entries = vec![qnc_clip_marks::Entry { id: 1, clip_id: "a".into(), in_frame: 1, out_frame: 2, back: false, author: String::new(), made_at_utc: String::new(), made_at_local: String::new() }];
+        zoom.keep_history(&SourcePreview::new(), "b", Some(true), (50, 80));
+        assert_eq!((zoom.held_from, zoom.held_clip.as_deref(), zoom.last_taken), (Some((50, 80)), Some("b"), Some(true)), "taken on b: held from b's marks");
+        assert!(zoom.entries.is_empty() && zoom.list.is_none(), "a's rows are not b's");
     }
 }

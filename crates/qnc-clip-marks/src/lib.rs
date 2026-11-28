@@ -37,6 +37,9 @@ pub struct Entry {
     pub author: String,
     /// When it was written (UTC, as the database keeps it).
     pub made_at_utc: String,
+    /// The same time on this computer's clock (audit R-10: the list showed UTC).
+    #[serde(default)]
+    pub made_at_local: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -170,7 +173,7 @@ impl ClipHistory {
 }
 
 fn unwritten(clip_id: &str, (in_frame, out_frame): (u64, u64), back: bool) -> Entry {
-    Entry { id: 0, clip_id: clip_id.into(), in_frame, out_frame, back, author: String::new(), made_at_utc: String::new() }
+    Entry { id: 0, clip_id: clip_id.into(), in_frame, out_frame, back, author: String::new(), made_at_utc: String::new(), made_at_local: String::new() }
 }
 
 fn log(line: String) {
