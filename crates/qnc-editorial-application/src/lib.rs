@@ -384,13 +384,21 @@ impl EditorialApplication {
                 let marks = self.view.preview.timeline.visible_source_marks();
                 if let Err(message) = self.short_save.start(self.view.chosen_clip_id(), &self.view.clips, marks, target, self.shown_project.as_deref(), &self.view.shorts) {
                     self.view.message = qnc_notice::raised(message);
-                } else if self.short_save.question().is_none() { let clip = self.view.chosen_clip_id().map(str::to_owned); let picture = clip.as_deref().zip(marks).and_then(|(clip, (in_frame, _))| self.short_stills.poster_now(clip, in_frame)); qnc_virtual_short_cards::saving(&mut self.view.shorts, &self.view.clips, clip.as_deref(), marks, picture) } // the card at once (user 2026-11-15)
+                }
                 true
             }
             qnc_pool_tabs::REMOVE_SHORT => { self.pool_shots.remove(self.content_target.as_ref().map(|targets| &targets.1), target); self.view.chosen_shot_id = None; self.view.shown_shot_id = None; true }
             qnc_short_save::ADD_PART => self.short_save.add_part(qnc_virtual_short_cards::chosen(&self.view.shorts, self.view.chosen_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
             qnc_short_save::UPDATE => self.short_save.update(qnc_virtual_short_cards::chosen_single(&self.view.shorts, self.view.shown_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
-            other => self.short_save.answer(other, target), // Overwrite or Cancel of the same statement (user 2026-11-01), the caption of a new one
+            other => {
+                let answered = self.short_save.answer(other, target); // Overwrite or Cancel of the same statement (user 2026-11-01), the caption of a new one
+                // The card of a new statement at once, once its caption is given (user 2026-11-15, 2026-11-28).
+                if let Some((clip, marks)) = self.short_save.take_started_new() {
+                    let picture = self.short_stills.poster_now(&clip, marks.0);
+                    qnc_virtual_short_cards::saving(&mut self.view.shorts, &self.view.clips, Some(&clip), Some(marks), picture);
+                }
+                answered
+            }
         }
     }
 
@@ -400,11 +408,12 @@ impl EditorialApplication {
             Ok(saved) => saved,
             Err(error) => { qnc_virtual_short_cards::drop_saving(&mut self.view.shorts); return self.view.message = qnc_notice::raised(error) }
         };
-        if !saved.part { self.store_short_stills(Some((&saved.shot_id, &saved.clip_id, saved.marks))) } // a part keeps the statement's own stills
-        self.reload_shorts(); self.view.preview.timeline.clear_source_marks(); self.pending_marks.clear(); // IN/OUT and the transcript's text let go for the next one (user 2026-11-27)
+        if !saved.part() { self.store_short_stills(Some((&saved.shot_id, &saved.clip_id, saved.marks))) } // a part keeps the statement's own stills
+        self.reload_shorts();
+        if saved.lets_marks_go() { self.view.preview.timeline.clear_source_marks(); self.pending_marks.clear() } // IN/OUT and the transcript's text let go for the next one (user 2026-11-27); an Update or a tuning keeps them (2026-11-28)
         if self.statements_tab && self.view.library_tab != LibraryTab::Transcript { self.view.library_tab = LibraryTab::Virtual } // the keyboard stays on the panel last clicked (user 2026-11-15); from the transcript more follow (2026-11-01)
         self.view.message = qnc_ui_text::fill("story.msg.subclip_saved", &[("shot", &saved.shot_id)]);
-        if !saved.part { self.view.shown_shot_id = None } self.view.chosen_shot_id = Some(saved.shot_id); // a new statement is chosen, not shown (user 2026-11-27)
+        if saved.kind == qnc_short_save::Kind::New { self.view.shown_shot_id = None } self.view.chosen_shot_id = Some(saved.shot_id); // a new statement is chosen, not shown (user 2026-11-27); an Update leaves it shown (2026-11-28)
     }
 
     /// The stills of a saved short (`Some`) or the posters of the covers just saved.

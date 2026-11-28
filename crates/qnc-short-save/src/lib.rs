@@ -17,8 +17,33 @@ pub struct Saved {
     pub shot_id: String,
     pub clip_id: String,
     pub marks: (u64, u64),
+    pub kind: Kind,
+}
+
+/// What a save was (AGENTS 3a "Izjave", user 2026-11-28): a new statement and a part added let go
+/// of the source timeline's IN/OUT; a new statement is chosen, not shown; an Update, a fine tuning
+/// and an Overwrite leave the statement as it is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    New,
     /// A part added to the statement (its own stills stay; user 2026-11-19).
-    pub part: bool,
+    Part,
+    /// The statement already there written again (Add statement on its own IN/OUT).
+    Overwrite,
+    /// Update or fine tuning of the statement shown.
+    Trim,
+}
+
+impl Saved {
+    /// A part added to the statement (its own stills stay).
+    pub fn part(&self) -> bool {
+        self.kind == Kind::Part
+    }
+
+    /// IN/OUT of the source timeline are let go for the next statement.
+    pub fn lets_marks_go(&self) -> bool {
+        matches!(self.kind, Kind::New | Kind::Part | Kind::Overwrite)
+    }
 }
 
 /// A write of a statement, run in the background.
@@ -44,6 +69,8 @@ pub struct ShortSave {
     captioning: Option<Writing>,
     /// A part waiting for how it joins the part before it (user 2026-11-23).
     joining: Option<Joining>,
+    /// The clip and IN/OUT of a new statement whose write just started (its card is shown at once).
+    started_new: Option<(String, (u64, u64))>,
 }
 
 /// A part of a statement asked about: the statement, the clip and IN/OUT, the database.
@@ -135,7 +162,7 @@ impl ShortSave {
         self.written = Some((shot.clone(), cut));
         let (tc_in, tc_out) = self.labels(clip_id, cut);
         let (target, clip_id) = (target.clone(), clip_id.to_string());
-        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false }));
+        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, kind: Kind::Trim }));
     }
 
     /// Update of the open statement (user 2026-11-09): the IN/OUT its source timeline shows now
@@ -153,7 +180,7 @@ impl ShortSave {
     fn write_part(&mut self, joining: Joining, join: qnc_virtual_shots::JoinKind) {
         let Joining { shot_id: shot, clip_id, marks: cut, target } = joining;
         log(&format!("short-save part {shot} {clip_id} {cut:?} join={}", join.code()));
-        self.run("qnc-short-part", move || qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: true }));
+        self.run("qnc-short-part", move || qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, kind: Kind::Part }));
     }
 
     pub fn update(&mut self, open: Option<OpenShort<'_>>, shown_clip: Option<&str>, marks: Option<(u64, u64)>, target: Option<&ProjectDbTarget>) -> bool {
@@ -162,7 +189,7 @@ impl ShortSave {
         self.written = Some((shot.to_string(), cut));
         let (tc_in, tc_out) = self.labels(clip_id, cut);
         let (target, shot, clip_id) = (target.clone(), shot.to_string(), clip_id.to_string());
-        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false }));
+        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, kind: Kind::Trim }));
         true
     }
 
@@ -205,12 +232,14 @@ impl ShortSave {
     fn write(&mut self, writing: Writing) -> Result<(), String> {
         let (tc_in, tc_out) = self.labels(&writing.clip_id, writing.marks);
         let Writing { clip_id, name, marks: (in_frame, out_frame), target, project_id, caption: (caption_name, caption_role) } = writing;
+        // Its card is shown at once, while it is written (user 2026-11-28).
+        self.started_new = Some((clip_id.clone(), (in_frame, out_frame)));
         self.run("qnc-short-save", move || {
             let saved = qnc_virtual_shots::save_short_now(&target, &project_id, &clip_id, &name, in_frame, out_frame, (&tc_in, &tc_out)).and_then(|shot| {
                     if !caption_name.trim().is_empty() || !caption_role.trim().is_empty() {
                         qnc_virtual_shots::set_caption_now(&target, &shot.shot_id, &caption_name, &caption_role)?;
                     }
-                    Ok(Saved { shot_id: shot.shot_id, clip_id, marks: (in_frame, out_frame), part: false })
+                    Ok(Saved { shot_id: shot.shot_id, clip_id, marks: (in_frame, out_frame), kind: Kind::New })
                 });
             saved.map_err(|error| error.to_string())
         });
@@ -298,7 +327,7 @@ impl ShortSave {
         self.run("qnc-short-overwrite", move || {
             let (in_frame, out_frame) = asked.marks;
             qnc_virtual_shots::trim_short_now(&asked.target, &asked.shot_id, in_frame, out_frame, (&tc_in, &tc_out))
-                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, part: false })
+                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, kind: Kind::Overwrite })
         });
         true
     }
@@ -321,6 +350,13 @@ impl ShortSave {
         }
         self.next();
         Some(outcome)
+    }
+
+    /// The clip and IN/OUT of a new statement whose write started since last asked, once (its
+    /// card goes into the statements at once, user 2026-11-28; before, it was asked before the
+    /// caption and never shown).
+    pub fn take_started_new(&mut self) -> Option<(String, (u64, u64))> {
+        self.started_new.take()
     }
 
     /// `job` is written after the writes asked before it, one at a time.
@@ -362,13 +398,23 @@ mod tests {
         ClipRow { clip_id: "c".into(), name: "C".into(), imported, ..ClipRow::default() }
     }
 
+    /// Audit R-5, user 2026-11-28: a new statement and a part let IN/OUT go; an Update or a tuning
+    /// keeps them; only a part keeps the statement's stills.
+    #[test]
+    fn a_new_statement_or_a_part_lets_the_marks_go_an_update_keeps_them() {
+        let saved = |kind| Saved { shot_id: "s".into(), clip_id: "c".into(), marks: (1, 2), kind };
+        let said = [Kind::New, Kind::Part, Kind::Overwrite, Kind::Trim].map(|kind| (saved(kind).lets_marks_go(), saved(kind).part()));
+        assert_eq!(said, [(true, false), (true, true), (true, false), (false, false)]);
+        assert!(ShortSave::new().take_started_new().is_none(), "no card before a write starts");
+    }
+
     /// Audit R-4: writes asked while one goes on wait their turn, each gives its outcome in order,
     /// and a cut that failed is not remembered as written.
     #[test]
     fn every_write_gives_its_outcome_in_turn_and_a_failed_cut_can_be_written_again() {
         let mut save = ShortSave::new();
         let (go, wait) = mpsc::channel::<()>();
-        let saved = |id: &str| Saved { shot_id: id.into(), clip_id: "c".into(), marks: (1, 2), part: false };
+        let saved = |id: &str| Saved { shot_id: id.into(), clip_id: "c".into(), marks: (1, 2), kind: Kind::Trim };
         let first = saved("first");
         save.run("t", move || {
             let _ = wait.recv();
