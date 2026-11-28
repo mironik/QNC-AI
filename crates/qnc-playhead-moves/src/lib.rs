@@ -135,10 +135,11 @@ impl PlayheadMoves {
     /// "Space plays from where the playhead is"): a play from the playhead, never a jump to the
     /// part's start (only a click on the player in the middle of the zoom goes there). With the
     /// playhead inside the part the zoom shows (`from` to `to`, exclusive) the play stops on its last
-    /// picture; outside it, or with no playhead, false: the plain play goes on.
+    /// picture; outside it, on its last picture (where such a play stopped: the plain play goes on,
+    /// as on the source timeline), or with no playhead, false: the plain play goes on.
     pub fn play_part(&mut self, from: u64, to: u64, preview: &mut SourcePreview) -> bool {
         let at = preview.playing_at().map(|(_, frame, _)| frame);
-        let Some(at) = at.filter(|at| (from..to).contains(at)) else { return false };
+        let Some(at) = at.filter(|at| inside_part(from, to, *at)) else { return false };
         self.shuttle.stop();
         self.around = None;
         preview.set_scrubbing(false);
@@ -159,7 +160,7 @@ impl PlayheadMoves {
             return;
         }
         if let Some(frame) = frame {
-            if frame + 1 >= to && last.is_some_and(|last| last + 1 < to) {
+            if part_ends(to, last, frame) {
                 self.part = None;
                 preview.pause();
                 preview.cue(to - 1);
@@ -167,5 +168,33 @@ impl PlayheadMoves {
             }
             self.part = Some((to, Some(frame)));
         }
+    }
+}
+
+/// A play of the part `from`..`to` starts at `at`: inside it and before its last picture (audit
+/// R-9: a play from the last picture never saw itself cross it and went on past OUT).
+fn inside_part(from: u64, to: u64, at: u64) -> bool {
+    from <= at && at + 1 < to
+}
+
+/// The play of a part that started before its last picture reached it: at `frame`, the frame seen
+/// before being `last` (none: the first frame seen, the play having started before the last picture).
+fn part_ends(to: u64, last: Option<u64>, frame: u64) -> bool {
+    frame + 1 >= to && last.is_none_or(|last| last + 1 < to)
+}
+
+#[cfg(test)]
+mod part_tests {
+    use super::*;
+
+    #[test]
+    fn a_part_plays_to_its_last_picture_and_from_there_the_plain_play_goes_on() {
+        assert!(inside_part(100, 200, 100) && inside_part(100, 200, 198));
+        assert!(!inside_part(100, 200, 199), "on its last picture: the plain play");
+        assert!(!inside_part(100, 200, 99) && !inside_part(100, 200, 200));
+        assert!(!part_ends(200, None, 150) && !part_ends(200, Some(150), 151));
+        assert!(part_ends(200, Some(198), 199), "it reaches the last picture");
+        assert!(part_ends(200, Some(197), 203), "it passes it between two frames seen");
+        assert!(part_ends(200, None, 205), "the first frame seen already past it");
     }
 }
