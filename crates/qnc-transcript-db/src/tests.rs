@@ -294,3 +294,19 @@ fn a_word_heard_twice_at_the_same_time_is_read_once_a_word_said_again_stays() {
     let read = without_echoes(&[line]);
     assert_eq!(read[0].text, "ne ne igrača,", "the echo goes, the 'ne' said again after it stays");
 }
+
+/// Audit R-11: the copy that carries Parakeet's writing stays even when the fine copy comes first,
+/// and an echo across two lines is read once.
+#[test]
+fn of_a_word_heard_twice_the_one_with_its_punctuation_and_capital_stays() {
+    let word = |from: u64, to: u64, text: &str| Word { from, to, text: text.into() };
+    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: String::new(), words };
+    let read = without_echoes(&[line(vec![word(0, 10, "danas"), word(9, 20, "radimo"), word(10, 21, "radimo.")]), line(vec![word(30, 40, "sutra"), word(32, 41, "Sutra,"), word(45, 60, "ne")])]);
+    let said: Vec<&str> = read.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(said, ["danas radimo.", "Sutra, ne"]);
+    let across = without_echoes(&[line(vec![word(0, 10, "kraj"), word(11, 20, "priče")]), line(vec![word(12, 20, "Priče."), word(25, 30, "Dalje")])]);
+    let said: Vec<&str> = across.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(said, ["kraj Priče.", "Dalje"], "the first word of a line against the last one of the line before");
+    let only = without_echoes(&[line(vec![word(0, 10, "Da.")]), line(vec![word(2, 9, "da")])]);
+    assert_eq!(only.len(), 1, "a line that was only an echo goes");
+}
