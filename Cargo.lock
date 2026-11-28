@@ -7746,6 +7746,7 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-filmstrip",
  "qnc-image-assets",
+ "qnc-intra-strip",
  "qnc-media-records",
  "qnc-mp4-sound",
  "qnc-mxf-index",

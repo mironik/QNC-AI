@@ -151,6 +151,13 @@ pub fn plan_from_original(
 }
 
 /// The original's picture numbers a filmstrip shows (`plan_from_original`'s frames).
+/// The original's pictures a second, from its saved frame count and duration.
+pub fn original_rate(snapshot: &Snapshot) -> Option<f64> {
+    let timing = representation_timing(&snapshot.metadata.original)?;
+    let seconds = representation_duration_sec(&snapshot.metadata.original).filter(|seconds| *seconds > 0.0)?;
+    Some(timing.frames as f64 / seconds)
+}
+
 pub fn original_picture_frames(snapshot: &Snapshot) -> Option<Vec<u64>> {
     let timing = representation_timing(&snapshot.metadata.original)?;
     Some(picture_frames(timing.frames))

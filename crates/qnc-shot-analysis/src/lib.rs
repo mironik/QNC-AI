@@ -125,6 +125,8 @@ pub fn analyse_missing(project: &ShotProject, local_media: &LocalMedia<'_>, leas
     // (user 2026-11-18: "koliko bi nas koštalo da sve slike spremamo"); without it the analysis
     // goes on and keeps none.
     let strips = strip_folder(reader, settings);
+    // The intra strips are in the project's filmstrip folder (user 2026-11-28).
+    let intra_root: Option<PathBuf> = reader.local_workspace_dir(settings).ok().flatten().map(|dir| settings.product_local_dir(&dir, qnc_work_settings::ProductArea::Filmstrip));
     let content = ContentTarget::for_project(reader, settings)?;
     let remaining = std::sync::Mutex::new(remaining);
     let kept = std::sync::atomic::AtomicUsize::new(0);
@@ -134,7 +136,7 @@ pub fn analyse_missing(project: &ShotProject, local_media: &LocalMedia<'_>, leas
     let fail = |error: String| *failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
     std::thread::scope(|scope| {
         for worker in 0..most_workers() {
-            let (remaining, kept, busy, strips, content, shots_db, lease, failed, fail) = (&remaining, &kept, &busy, &strips, &content, &shots_db, &lease, &failed, &fail);
+            let (remaining, kept, busy, strips, intra_root, content, shots_db, lease, failed, fail) = (&remaining, &kept, &busy, &strips, &intra_root, &content, &shots_db, &lease, &failed, &fail);
             scope.spawn(move || {
                 let mut client = match content.open(Access::ReadOnly) {
                     Ok(client) => client,
@@ -161,7 +163,7 @@ pub fn analyse_missing(project: &ShotProject, local_media: &LocalMedia<'_>, leas
                         remaining.remove(at)
                     };
                     busy.fetch_add(1, Ordering::Relaxed);
-                    let done = analyse_one(&mut client, &clip_id, local_media, strips, shots_db, lease, pace, busy);
+                    let done = analyse_one(&mut client, &clip_id, local_media, strips, intra_root, shots_db, lease, pace, busy);
                     busy.fetch_sub(1, Ordering::Relaxed);
                     match done {
                         Ok(true) => {
@@ -187,6 +189,7 @@ fn analyse_one(
     clip_id: &str,
     local_media: &LocalMedia<'_>,
     strips: &Option<(PathBuf, String)>,
+    intra_root: &Option<PathBuf>,
     shots_db: &ProjectDbTarget,
     lease: &Option<WriteLease>,
     pace: &Pace<'_>,
@@ -195,11 +198,18 @@ fn analyse_one(
     let Some(clip) = client.read(clip_id)? else { return Ok(false) };
     let started = Instant::now();
     let original = clip.clip.snapshot.metadata.original.media_uri.clone();
-    let Some(path) = local_media(&original) else {
-        log(format!("shot-analysis clip={clip_id} skipped: the original is not on this computer"));
-        return Ok(false);
+    // The clip's intra strip when it has one (user 2026-11-28): nothing of the original is read.
+    let intra = intra_root.as_ref().and_then(|root| qnc_intra_strip::IntraStrip::open(root, clip_id)).zip(qnc_filmstrip::original_rate(&clip.clip.snapshot));
+    let found = match intra {
+        Some((mut strip, rate)) => analyse_intra(&mut strip, rate, pace),
+        None => {
+            let Some(path) = local_media(&original) else {
+                log(format!("shot-analysis clip={clip_id} skipped: the original is not on this computer"));
+                return Ok(false);
+            };
+            analyse(clip_id, &clip.clip.snapshot, &path, pace)
+        }
     };
-    let found = analyse(clip_id, &clip.clip.snapshot, &path, pace);
     if pace.cancel.load(Ordering::Relaxed) {
         return Ok(false);
     }
@@ -352,6 +362,35 @@ pub fn analyse_file_with(clip_id: &str, codec: &str, path: &Path, pace: &Pace<'_
     })();
     let _ = fs::remove_dir_all(&temp);
     let pictures = result?;
+    let filmstrip = (!nearest.is_empty()).then(|| nearest.iter().map(|entry| kept.get(entry).cloned()).collect::<Option<Vec<_>>>()).flatten();
+    detect(pictures, frames, rate, filmstrip, every_jpeg)
+}
+
+/// The shots of a clip from its intra strip (user 2026-11-28: the AI shots from the intra strip):
+/// about `MOST_A_SECOND` of its pictures a second, as the original's intra pictures were taken,
+/// nothing decoded but their small JPEGs; `rate`: the clip's frames a second.
+pub fn analyse_intra(strip: &mut qnc_intra_strip::IntraStrip, rate: f64, pace: &Pace<'_>) -> Result<Found, String> {
+    let frames = strip.frames() as u64;
+    let apart = (rate / MOST_A_SECOND).round().max(1.0) as u64;
+    let mut pictures = Vec::new();
+    let mut every_jpeg = Vec::new();
+    let mut frame = 0;
+    while frame < frames {
+        if pictures.len() % BATCH == 0 && !wait_for_player(pace) {
+            return Err(qnc_ui_text::text("shots.stopped").into());
+        }
+        let jpeg = strip.picture(frame).ok_or_else(|| qnc_ui_text::text("shots.no_pictures").to_string())?;
+        let image = image::load_from_memory(&jpeg).map_err(|e| e.to_string())?;
+        let grey = image.resize_exact(PICTURE[0], PICTURE[1], image::imageops::FilterType::Triangle).into_luma8();
+        pictures.push(qnc_shot_detect::Picture { frame, width: grey.width() as usize, height: grey.height() as usize, luma: grey.into_raw() });
+        every_jpeg.push((frame, jpeg));
+        frame += apart;
+    }
+    detect(pictures, frames, rate, None, every_jpeg)
+}
+
+/// The shots and usable parts found in `pictures` (small grey pictures of the clip).
+fn detect(pictures: Vec<qnc_shot_detect::Picture>, frames: u64, rate: f64, filmstrip: Option<Vec<Vec<u8>>>, every_jpeg: Vec<(u64, Vec<u8>)>) -> Result<Found, String> {
     if pictures.is_empty() {
         return Err(qnc_ui_text::text("shots.no_pictures").into());
     }
@@ -373,7 +412,6 @@ pub fn analyse_file_with(clip_id: &str, codec: &str, path: &Path, pace: &Pace<'_
             motion: shot.motion,
         })
         .collect();
-    let filmstrip = (!nearest.is_empty()).then(|| nearest.iter().map(|entry| kept.get(entry).cloned()).collect::<Option<Vec<_>>>()).flatten();
     Ok(Found { pictures: count, shots, parts, filmstrip, decoded: every_jpeg })
 }
 
