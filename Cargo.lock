@@ -8955,6 +8955,7 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-fine-wave",
  "qnc-image-assets",
+ "qnc-intra-strip",
  "qnc-media-decode",
  "qnc-media-metadata",
  "qnc-media-stream",
@@ -8962,6 +8963,7 @@ dependencies = [
  "qnc-source-preview",
  "qnc-still-locator",
  "qnc-ui-text",
+ "qnc-work-settings",
  "qnc-zoom-words",
 ]
 

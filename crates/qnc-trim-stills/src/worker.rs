@@ -90,6 +90,11 @@ pub(crate) fn decode_run(
     located: &Located,
     cancel: &AtomicBool,
 ) -> Result<Vec<(StillPicture, Arc<RgbaImage>)>, String> {
+    // The clip's intra strip first (user 2026-11-28: "remote kontroler za player"): every picture is
+    // there as a small JPEG, read by its frame at once; nothing is located or decoded.
+    if let Some(made) = from_intra(picture, first, count, locator) {
+        return Ok(made);
+    }
     let known = located.lock().ok().and_then(|map| map.get(&picture.clip_id).cloned());
     let place = match known {
         Some(place) => place,
@@ -136,6 +141,22 @@ pub(crate) fn decode_run(
     })();
     let _ = std::fs::remove_dir_all(&scratch);
     result
+}
+
+/// `count` pictures of the clip from `first` read from its intra strip (the project's filmstrip
+/// folder); `None` when the clip has none, or it lacks the picture asked (the original is decoded).
+fn from_intra(picture: &StillPicture, first: u64, count: u32, locator: &StillLocator) -> Option<Vec<(StillPicture, Arc<RgbaImage>)>> {
+    let settings = locator.settings();
+    let project_dir = locator.reader().local_workspace_dir(settings).ok().flatten()?;
+    let root = settings.product_local_dir(&project_dir, qnc_work_settings::ProductArea::Filmstrip);
+    let mut strip = qnc_intra_strip::IntraStrip::open(&root, &picture.clip_id)?;
+    let mut made = Vec::with_capacity(count as usize);
+    for frame in first..first + u64::from(count.max(1)) {
+        let Some(jpeg) = strip.picture(frame) else { break };
+        let image = qnc_image_assets::decode_thumbnail_within(&jpeg, qnc_intra_strip::SIZE).ok()?;
+        made.push((StillPicture { clip_id: picture.clip_id.clone(), source_frame: frame }, Arc::new(image)));
+    }
+    made.iter().any(|(made, _)| made == picture).then_some(made)
 }
 
 pub(crate) fn read_picture(file: &Path) -> Result<Arc<RgbaImage>, String> {
