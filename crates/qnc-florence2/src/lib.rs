@@ -38,6 +38,18 @@ pub struct Florence {
     decoder: Session,
     tokenizer: tokenizers::Tokenizer,
     task: Vec<i64>,
+    /// How long the parts of the last caption took (user 2026-11-28: "izmjeri gdje Florence troši vrijeme").
+    pub last: Times,
+}
+
+/// How long the parts of a caption took (milliseconds) and how many tokens it said.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Times {
+    pub picture_ms: u128,
+    pub vision_ms: u128,
+    pub encoder_ms: u128,
+    pub decoder_ms: u128,
+    pub tokens: usize,
 }
 
 impl Florence {
@@ -65,11 +77,12 @@ impl Florence {
         let task = tokenizer.encode(TASK, true).map_err(err)?.get_ids().iter().map(|&id| i64::from(id)).collect();
         // The decoder with its cache stays on the processor: on DirectML it wrote nonsense (live
         // 2026-11-17, Iris Xe); the vision encoder carries the heavy work.
-        Ok(Self { vision: open("vision_encoder", true)?, embed: open("embed_tokens", false)?, encoder: open("encoder_model", ENCODER_ON_CARD)?, decoder: open("decoder_model_merged", false)?, tokenizer, task })
+        Ok(Self { vision: open("vision_encoder", true)?, embed: open("embed_tokens", false)?, encoder: open("encoder_model", ENCODER_ON_CARD)?, decoder: open("decoder_model_merged", false)?, tokenizer, task, last: Times::default() })
     }
 
     /// A few sentences of what `picture` shows (English).
     pub fn caption(&mut self, picture: &image::RgbImage) -> Result<String, String> {
+        let clock = std::time::Instant::now();
         let picture = image::imageops::resize(picture, SIDE, SIDE, image::imageops::FilterType::CatmullRom);
         let (mean, std) = ([0.485f32, 0.456, 0.406], [0.229f32, 0.224, 0.225]);
         let mut pixels = Vec::with_capacity(3 * (SIDE * SIDE) as usize);
@@ -77,10 +90,14 @@ impl Florence {
             pixels.extend(picture.pixels().map(|p| (f32::from(p.0[c]) / 255.0 - mean[c]) / std[c]));
         }
         let side = SIDE as usize;
+        self.last = Times { picture_ms: clock.elapsed().as_millis(), ..Times::default() };
+        let clock = std::time::Instant::now();
         let mut joined = {
             let out = self.vision.run(ort::inputs!["pixel_values" => Tensor::from_array(([1usize, 3, side, side], pixels)).map_err(err)?]).map_err(err)?;
             out["image_features"].try_extract_tensor::<f32>().map_err(err)?.1.to_vec()
         };
+        self.last.vision_ms = clock.elapsed().as_millis();
+        let clock = std::time::Instant::now();
         joined.extend(self.embed_ids(self.task.clone())?);
         let length = joined.len() / WIDTH;
         let mask = vec![1i64; length];
@@ -94,6 +111,8 @@ impl Florence {
                 .map_err(err)?;
             out["last_hidden_state"].try_extract_tensor::<f32>().map_err(err)?.1.to_vec()
         };
+        self.last.encoder_ms = clock.elapsed().as_millis();
+        let clock = std::time::Instant::now();
         // The cache before the first step is not read (its branch is off); it only needs a shape.
         let mut cache: Vec<(Vec<usize>, Vec<f32>)> = (0..LAYERS * KINDS.len()).map(|_| (vec![1, HEADS, 1, HEAD], vec![0.0; HEADS * HEAD])).collect();
         let (mut last, mut said) = (START, Vec::<i64>::new());
@@ -135,6 +154,8 @@ impl Florence {
             said.push(next);
             last = next;
         }
+        self.last.decoder_ms = clock.elapsed().as_millis();
+        self.last.tokens = said.len();
         let ids: Vec<u32> = said.iter().filter_map(|&id| u32::try_from(id).ok()).collect();
         Ok(plain(&self.tokenizer.decode(&ids, true).map_err(err)?))
     }
