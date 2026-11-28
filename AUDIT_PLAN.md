@@ -368,6 +368,9 @@
 - **Lokacija:** `crates/qnc-db-broker/src/database.rs` `with_companion` (≈126-141), `connect` (≈294-320).
 - **Opis problema:** `story-draft-N.db` i `ai.db` uvijek rade s čitačima koji blokiraju pisače (AI radnici pišu `ai.db`
   dok ga forme čitaju). Nedosljedan `synchronous` (broker FULL, project-store NORMAL na istoj datoteci).
+- **Nalaz 2026-11-28 (pokušaj vraćen):** pratilac napravljen u WAL-u lomi kopiju baze u priču: `qnc-ingest-base`
+  `copy_tables` priključuje bazin `ai.db` s `mode=ro`, a WAL baza bez otvorene veze tako se ne otvara ("disk I/O
+  error"). Prije WAL-a za pratioce treba promijeniti način čitanja baze u kopiji.
 - **Zaštićena logika (NE DIRATI):** PERSIST za bazu u zaštićenoj mapi kad nije WAL (journal se ne smije brisati);
   `keep_wal_file`.
 - **Točan plan popravka:** pri **stvaranju** pratioca (`CREATE`) postaviti `journal_mode=WAL` (WAL datoteke se ne brišu uz
