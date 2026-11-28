@@ -32,13 +32,20 @@ struct Open {
     next: u64,
 }
 
+/// The place of a clip's decoder: empty until it is opened (under this place's own lock, never
+/// under the lock of all of them).
+type Slot = Arc<Mutex<Option<Open>>>;
+
 /// The decoders of the zoom, by clip; `in_process` is learned at the first open.
 #[derive(Default)]
 pub(crate) struct OpenDecoders {
-    clips: HashMap<String, Arc<Mutex<Open>>>,
+    clips: HashMap<String, Slot>,
     order: VecDeque<String>,
     in_process: Option<bool>,
 }
+
+/// How often a pass waiting for a clip's decoder another pass holds looks whether it is cancelled.
+const WAIT_STEP: std::time::Duration = std::time::Duration::from_millis(5);
 
 pub(crate) type Shared = Arc<Mutex<OpenDecoders>>;
 
@@ -58,39 +65,86 @@ pub(crate) fn decode(
     decoders: &Shared,
     cancel: &AtomicBool,
 ) -> Option<Result<Vec<(StillPicture, Arc<RgbaImage>)>, String>> {
-    let open = {
-        let mut all = decoders.lock().ok()?;
-        if all.in_process == Some(false) {
-            return None;
+    let slot = slot_of(decoders, &picture.clip_id)?;
+    let mut open = match wait(&slot, cancel) {
+        Some(open) => open,
+        None => {
+            if slot.is_poisoned() {
+                forget(decoders, &picture.clip_id, &slot);
+            }
+            return Some(Err(qnc_ui_text::text("story.msg.still_decoder_unavailable").into()));
         }
-        match all.clips.get(&picture.clip_id) {
-            Some(open) => open.clone(),
-            None => match open_decoder(place, first) {
-                Ok(Some(open)) => {
+    };
+    if open.is_none() {
+        match open_decoder(place, first) {
+            Ok(Some(made)) => {
+                if let Ok(mut all) = decoders.lock() {
                     all.in_process = Some(true);
-                    let open = Arc::new(Mutex::new(open));
-                    all.clips.insert(picture.clip_id.clone(), open.clone());
-                    all.order.push_back(picture.clip_id.clone());
-                    while all.order.len() > OPEN {
-                        if let Some(old) = all.order.pop_front() {
-                            all.clips.remove(&old);
-                        }
-                    }
-                    open
                 }
-                Ok(None) => {
+                *open = Some(made);
+            }
+            Ok(None) => {
+                drop(open);
+                if let Ok(mut all) = decoders.lock() {
                     all.in_process = Some(false);
-                    return None;
                 }
-                Err(error) => return Some(Err(error)),
-            },
+                forget(decoders, &picture.clip_id, &slot);
+                return None;
+            }
+            Err(error) => {
+                drop(open);
+                // An open that failed is tried again by the next pass.
+                forget(decoders, &picture.clip_id, &slot);
+                return Some(Err(error));
+            }
         }
-    };
-    let mut open = match open.lock() {
-        Ok(open) => open,
-        Err(_) => return Some(Err(qnc_ui_text::text("story.msg.still_decoder_unavailable").into())),
-    };
-    Some(read(&mut open, picture, first, count, place, cancel))
+    }
+    let Some(open) = open.as_mut() else { return Some(Err(qnc_ui_text::text("story.msg.still_decoder_unavailable").into())) };
+    Some(read(open, picture, first, count, place, cancel))
+}
+
+/// The place of the clip's decoder, made empty when it has none (`None`: this program has no
+/// in-process decoder). The lock of all the decoders is held only for this (audit C-1): a decoder
+/// opened from a card or the network never holds up the pictures of another clip.
+fn slot_of(decoders: &Shared, clip_id: &str) -> Option<Slot> {
+    let mut all = decoders.lock().ok()?;
+    if all.in_process == Some(false) {
+        return None;
+    }
+    if let Some(slot) = all.clips.get(clip_id) {
+        return Some(slot.clone());
+    }
+    let slot = Slot::default();
+    all.clips.insert(clip_id.to_string(), slot.clone());
+    all.order.push_back(clip_id.to_string());
+    while all.order.len() > OPEN {
+        if let Some(old) = all.order.pop_front() {
+            all.clips.remove(&old);
+        }
+    }
+    Some(slot)
+}
+
+/// The place taken; waiting for it while another pass holds it ends when the pass is cancelled
+/// (`None`, as for a place whose holder failed): a pass let go never stays blocked.
+fn wait<'a>(slot: &'a Slot, cancel: &AtomicBool) -> Option<std::sync::MutexGuard<'a, Option<Open>>> {
+    loop {
+        match slot.try_lock() {
+            Ok(open) => return Some(open),
+            Err(std::sync::TryLockError::WouldBlock) if !cancel.load(Ordering::Acquire) => std::thread::sleep(WAIT_STEP),
+            Err(_) => return None,
+        }
+    }
+}
+
+/// The clip's place let go when it is still this one (a pass may have made a new one since).
+fn forget(decoders: &Shared, clip_id: &str, slot: &Slot) {
+    if let Ok(mut all) = decoders.lock() {
+        if all.clips.get(clip_id).is_some_and(|kept| Arc::ptr_eq(kept, slot)) {
+            all.clips.remove(clip_id);
+            all.order.retain(|clip| clip != clip_id);
+        }
+    }
 }
 
 /// A decoder of the clip from `first`; `None` when it is a decoder process.
@@ -210,7 +264,37 @@ fn small_rgba(bytes: &[u8], width: usize, height: usize) -> Result<RgbaImage, St
 
 #[cfg(test)]
 mod tests {
-    use super::small_rgba;
+    use super::*;
+
+    /// Audit C-1: a clip's decoder being opened (its place held) holds up neither the places of other
+    /// clips nor the lock of all of them, and a pass waiting for that place stops when cancelled.
+    #[test]
+    fn a_clip_being_opened_holds_up_no_other_and_a_cancelled_wait_ends() {
+        let decoders = Shared::default();
+        let held = slot_of(&decoders, "a").unwrap();
+        let (taken, release) = (std::sync::mpsc::channel::<()>(), std::sync::mpsc::channel::<()>());
+        let holder = {
+            let held = held.clone();
+            std::thread::spawn(move || {
+                let _open = held.lock().unwrap(); // as a decoder opening from a slow card
+                taken.0.send(()).unwrap();
+                let _ = release.1.recv();
+            })
+        };
+        taken.1.recv().unwrap();
+        let other = slot_of(&decoders, "b").expect("the lock of all is free while a is held");
+        assert!(wait(&other, &AtomicBool::new(false)).is_some(), "another clip's place is taken at once");
+        let same = slot_of(&decoders, "a").unwrap();
+        assert!(Arc::ptr_eq(&same, &held), "the same clip's place");
+        let started = std::time::Instant::now();
+        assert!(wait(&same, &AtomicBool::new(true)).is_none(), "a cancelled pass does not wait");
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        release.0.send(()).unwrap();
+        holder.join().unwrap();
+        assert!(wait(&same, &AtomicBool::new(false)).is_some(), "the place let go is taken");
+        forget(&decoders, "a", &same);
+        assert!(!Arc::ptr_eq(&slot_of(&decoders, "a").unwrap(), &same), "a place forgotten is made anew");
+    }
 
     #[test]
     fn a_grey_picture_stays_grey_and_small() {

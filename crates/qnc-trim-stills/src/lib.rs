@@ -68,6 +68,14 @@ struct Job {
     cancel: Arc<AtomicBool>,
 }
 
+/// A job let go (another project, the zoom closed with its form) is cancelled: its worker stops
+/// at its next look instead of decoding for nobody (audit C-1).
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Release);
+    }
+}
+
 #[derive(Default)]
 pub struct TrimStills {
     project_id: Option<String>,

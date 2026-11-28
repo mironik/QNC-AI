@@ -104,6 +104,8 @@ pub(crate) fn decode_run(
     // A decoder that stays open (in-process) first; a program without it uses the extractor.
     match open_run::decode(picture, first, count, &place, &open_run::shared(), cancel) {
         Some(Ok(made)) => return Ok(made),
+        // A pass let go stops here, not in the extractor (audit C-1).
+        Some(Err(error)) if cancel.load(Ordering::Acquire) => return Err(error),
         // Never a black place: the extractor makes it the way it always did.
         Some(Err(error)) => log(&format!("trim-stills open decoder {}:{} {error}", picture.clip_id, picture.source_frame)),
         None => {}
