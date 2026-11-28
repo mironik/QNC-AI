@@ -177,14 +177,23 @@ impl ProjectStore {
             projects_root,
         };
         let conn = store.open_registry()?;
-        init_registry_schema(&conn)?;
-        ensure_templates_seeded(&conn)?;
-        sanitize_project_templates(&conn)?;
+        // The registry is made ready once a process (audit S-5): forms and the import window open
+        // the store every second, and each open wrote every system template and ran ACL checks.
+        let registry = store.project_registry_db_path()?;
+        let first = !prepared(&registry) || !has_registry_schema(&conn);
+        if first {
+            init_registry_schema(&conn)?;
+            ensure_templates_seeded(&conn)?;
+            sanitize_project_templates(&conn)?;
+        }
         if let Some(projects_root) = get_local_setting(&conn, PROJECTS_ROOT_KEY)? {
             store.projects_root = PathBuf::from(projects_root);
         }
-        ensure_selected_template(&conn)?;
-        store.lock_registered_project_dirs(&conn)?;
+        if first {
+            ensure_selected_template(&conn)?;
+            store.lock_registered_project_dirs(&conn)?;
+            mark_prepared(registry);
+        }
         Ok(store)
     }
 
@@ -1432,6 +1441,12 @@ fn set_project_hidden(path: &Path, _hidden: bool) -> Result<(), String> {
 }
 
 fn validate_db_contracts() -> Result<(), String> {
+    // The contracts are built in, so they are checked once a process (audit S-5).
+    static CHECKED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    CHECKED.get_or_init(check_db_contracts).clone()
+}
+
+fn check_db_contracts() -> Result<(), String> {
     for (name, contents) in [
         (
             "contracts/databases/project-registry.database.json",
@@ -1693,6 +1708,10 @@ fn ensure_templates_seeded(conn: &Connection) -> Result<(), String> {
         qnc_ui_text::fill("project.store.seed_invalid", &[("error", &(error).to_string())])
     })?;
     let now = now_str();
+    // One write transaction for every template, and a row is written only when the seed differs
+    // (audit S-5), so opening the store does not stamp the system templates again.
+    let tx = conn.unchecked_transaction().map_err(|error| error.to_string())?;
+    let conn = &tx;
 
     for source in seed.source_templates {
         let source_template_id = value_string(&source, "source_template_id");
@@ -1710,7 +1729,12 @@ fn ensure_templates_seeded(conn: &Connection) -> Result<(), String> {
                 source_kind = excluded.source_kind,
                 system = 1,
                 config_json = excluded.config_json,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at
+             WHERE source_templates.name IS NOT excluded.name
+                OR source_templates.description IS NOT excluded.description
+                OR source_templates.source_kind IS NOT excluded.source_kind
+                OR source_templates.system IS NOT 1
+                OR source_templates.config_json IS NOT excluded.config_json",
             params![
                 source_template_id,
                 value_string_or(&source, "name", &source_template_id),
@@ -1747,7 +1771,12 @@ fn ensure_templates_seeded(conn: &Connection) -> Result<(), String> {
                 system = 1,
                 settings_json = excluded.settings_json,
                 source_template_ids_json = excluded.source_template_ids_json,
-                updated_at = excluded.updated_at",
+                updated_at = excluded.updated_at
+             WHERE project_templates.name IS NOT excluded.name
+                OR project_templates.description IS NOT excluded.description
+                OR project_templates.system IS NOT 1
+                OR project_templates.settings_json IS NOT excluded.settings_json
+                OR project_templates.source_template_ids_json IS NOT excluded.source_template_ids_json",
             params![
                 template_id,
                 value_string_or(&template, "name", &template_id),
@@ -1760,7 +1789,7 @@ fn ensure_templates_seeded(conn: &Connection) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     }
 
-    Ok(())
+    tx.commit().map_err(|error| error.to_string())
 }
 
 fn sanitize_project_templates(conn: &Connection) -> Result<(), String> {
@@ -2578,6 +2607,24 @@ mod tests {
         let rows = store.list_projects().expect("rows");
         assert_eq!(rows.len(), 1);
         assert!(rows[0].active);
+        cleanup_temp_root(&root);
+    }
+
+    #[test]
+    fn opening_the_store_again_writes_no_system_template() {
+        let root = temp_root("open_again");
+        let store = ProjectStore::open(&root).expect("store");
+        let stamps = |store: &ProjectStore| -> Vec<(String, String)> {
+            let conn = store.open_registry().unwrap();
+            let mut statement = conn.prepare("SELECT template_id, updated_at FROM project_templates WHERE system = 1 ORDER BY template_id").unwrap();
+            statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(Result::unwrap).collect()
+        };
+        let before = stamps(&store);
+        assert!(!before.is_empty());
+        std::thread::sleep(Duration::from_millis(1_100));
+        let store = ProjectStore::open(&root).expect("store again");
+        store.list_project_templates().expect("templates");
+        assert_eq!(stamps(&store), before);
         cleanup_temp_root(&root);
     }
 
@@ -3722,4 +3769,32 @@ mod tests {
         permissions.set_readonly(read_only);
         fs::set_permissions(path, permissions).expect("set readonly");
     }
+}
+
+/// Registries this process has made ready (schema, system templates, chosen template, folder
+/// protection); a registry made ready is only opened again (audit S-5).
+fn prepared_registries() -> &'static std::sync::Mutex<std::collections::HashSet<PathBuf>> {
+    static PREPARED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> = std::sync::OnceLock::new();
+    PREPARED.get_or_init(Default::default)
+}
+
+fn prepared(registry: &Path) -> bool {
+    prepared_registries().lock().map(|set| set.contains(registry)).unwrap_or(false)
+}
+
+fn mark_prepared(registry: PathBuf) {
+    if let Ok(mut set) = prepared_registries().lock() {
+        set.insert(registry);
+    }
+}
+
+/// The registry's tables are there (a registry made again at the same path is made ready again).
+fn has_registry_schema(conn: &Connection) -> bool {
+    conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('local_runtime_settings', 'project_templates', 'projects')",
+        [],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count == 3)
+    .unwrap_or(false)
 }
