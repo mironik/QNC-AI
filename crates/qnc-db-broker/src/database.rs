@@ -216,8 +216,12 @@ impl ProjectDb {
     /// in the database the module writes (the project's, or a draft story's), made on a plain
     /// connection, and the module's connection catching the rows of its edit tables.
     fn start_journal(&self, module: &dyn TableModule, tables: &[&str]) -> Result<()> {
-        let file = self.draft.as_deref().unwrap_or(&self.file);
-        qnc_project_journal::ensure_schema(&connect(file, Access::ReadWrite)?)?;
+        // A journal that is there is only read on the module's own connection (audit S-3: a module
+        // joins again after every idle release); a plain connection makes what is missing.
+        if !qnc_project_journal::current(module.connection()) {
+            let file = self.draft.as_deref().unwrap_or(&self.file);
+            qnc_project_journal::ensure_schema(&connect(file, Access::ReadWrite)?)?;
+        }
         qnc_change_capture::install(module.connection(), tables)
     }
 }

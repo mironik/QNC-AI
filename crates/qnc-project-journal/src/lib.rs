@@ -89,9 +89,41 @@ pub struct Commit {
     pub changes: Vec<RowChange>,
 }
 
-/// Creates the journal's tables when missing (on a connection that may create tables); a journal
-/// of the first day gets the columns of undo.
+/// The public view of the journal, as it is made.
+const VIEW: &str = "CREATE VIEW public_project_journal AS SELECT id, made_at_utc, author, module, action, undoable, refers FROM project_journal";
+
+/// Whether the journal's schema is there as [`ensure_schema`] makes it: its tables, the columns of
+/// undo, its index and its view. Only reads (any connection, also one whose writes are guarded).
+pub fn current(conn: &Connection) -> bool {
+    let object = |kind: &str, name: &str| -> Option<String> {
+        conn.query_row("SELECT sql FROM sqlite_master WHERE type = ?1 AND name = ?2", [kind, name], |row| row.get::<_, Option<String>>(0)).ok().map(Option::unwrap_or_default)
+    };
+    let has_undo = conn
+        .query_row("SELECT count(*) FROM pragma_table_info('project_journal') WHERE name IN ('undoable', 'refers')", [], |row| row.get::<_, i64>(0))
+        .is_ok_and(|count| count == 2);
+    let squeezed = |sql: &str| sql.split_whitespace().collect::<Vec<_>>().join(" ");
+    has_undo
+        && object("table", "project_journal_changes").is_some()
+        && object("index", "project_journal_module").is_some()
+        && object("view", "public_project_journal").is_some_and(|sql| squeezed(&sql) == VIEW)
+}
+
+/// Creates the journal's schema when it is not there as it should be (on a connection that may
+/// create tables); a journal of the first day gets the columns of undo. A schema that is there is
+/// left untouched (audit S-3): no write, so no change of the schema every other connection would
+/// have to notice, and no wait for the write lock. What is made is made in one transaction.
 pub fn ensure_schema(conn: &Connection) -> Result<()> {
+    if current(conn) {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE").map_err(err)?;
+    let made = make_schema(conn);
+    let end = if made.is_ok() { "COMMIT" } else { "ROLLBACK" };
+    let ended = conn.execute_batch(end).map_err(err);
+    made.and(ended)
+}
+
+fn make_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS project_journal (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,13 +153,12 @@ pub fn ensure_schema(conn: &Connection) -> Result<()> {
     if !columns.iter().any(|column| column == "undoable") {
         conn.execute_batch("ALTER TABLE project_journal ADD COLUMN undoable INTEGER NOT NULL DEFAULT 0; ALTER TABLE project_journal ADD COLUMN refers INTEGER;").map_err(err)?;
     }
-    conn.execute_batch(
-        "CREATE INDEX IF NOT EXISTS project_journal_module ON project_journal (module, id);
-        DROP VIEW IF EXISTS public_project_journal;
-        CREATE VIEW public_project_journal AS
-            SELECT id, made_at_utc, author, module, action, undoable, refers FROM project_journal;",
-    )
-    .map_err(err)
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS project_journal_module ON project_journal (module, id);").map_err(err)?;
+    let view: Option<String> = conn.query_row("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'public_project_journal'", [], |row| row.get(0)).ok();
+    if view.as_deref().map(|sql| sql.split_whitespace().collect::<Vec<_>>().join(" ")) != Some(VIEW.to_string()) {
+        conn.execute_batch(&format!("DROP VIEW IF EXISTS public_project_journal; {VIEW};")).map_err(err)?;
+    }
+    Ok(())
 }
 
 /// Whether the journal's tables are there.
@@ -316,6 +347,28 @@ fn err(error: impl std::fmt::Display) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit S-3: a journal that is there is left untouched (the schema keeps its version), one
+    /// made by the code before (its view written over lines) counts as there, and a journal of the
+    /// first day gets what it lacks.
+    #[test]
+    fn a_journal_that_is_there_is_not_made_again() {
+        let conn = Connection::open_in_memory().unwrap();
+        assert!(!current(&conn));
+        ensure_schema(&conn).unwrap();
+        assert!(current(&conn));
+        let version = |conn: &Connection| conn.query_row("PRAGMA schema_version", [], |row| row.get::<_, i64>(0)).unwrap();
+        let made = version(&conn);
+        ensure_schema(&conn).unwrap();
+        assert_eq!(version(&conn), made, "nothing written");
+        conn.execute_batch("DROP VIEW public_project_journal; CREATE VIEW public_project_journal AS\n            SELECT id, made_at_utc, author, module, action, undoable, refers FROM project_journal;").unwrap();
+        assert!(current(&conn), "the view as the code before wrote it");
+        let first_day = Connection::open_in_memory().unwrap();
+        first_day.execute_batch("CREATE TABLE project_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, made_at_utc TEXT NOT NULL, author TEXT NOT NULL, module TEXT NOT NULL, action TEXT NOT NULL);").unwrap();
+        assert!(!current(&first_day));
+        ensure_schema(&first_day).unwrap();
+        assert!(current(&first_day), "the columns of undo, the changes, the index and the view made");
+    }
 
     /// The rows an edit changed are one commit, with who and what; a write that changed nothing
     /// is no commit.
