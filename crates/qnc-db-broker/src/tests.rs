@@ -245,6 +245,9 @@ fn every_write_of_an_edit_is_a_commit_of_the_journal() {
     assert_eq!((commits[0].module.as_str(), commits[0].action.as_str()), ("test.notes", "put"));
     assert_eq!(commits[0].author, local_author());
     assert_eq!((commits[0].changes[0].before["text"].as_str(), commits[0].changes[0].after["text"].as_str()), (Some("first"), Some("second")));
+    // Audit S-4: the module's guarded connection keeps the key of the row too.
+    let keys: Vec<Option<String>> = rusqlite::Connection::open(&file).unwrap().prepare("SELECT row_key FROM project_journal_changes").unwrap().query_map([], |row| row.get(0)).unwrap().map(|row| row.unwrap()).collect();
+    assert_eq!(keys, [Some("n".to_string()), Some("n".to_string())]);
 }
 
 /// Audit S-1: the write of an edit and its commit of the journal are one transaction. A journal that

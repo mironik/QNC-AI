@@ -101,10 +101,14 @@ pub fn current(conn: &Connection) -> bool {
     let has_undo = conn
         .query_row("SELECT count(*) FROM pragma_table_info('project_journal') WHERE name IN ('undoable', 'refers')", [], |row| row.get::<_, i64>(0))
         .is_ok_and(|count| count == 2);
+    let has_row_key = conn
+        .query_row("SELECT count(*) FROM pragma_table_info('project_journal_changes') WHERE name = 'row_key'", [], |row| row.get::<_, i64>(0))
+        .is_ok_and(|count| count == 1);
     let squeezed = |sql: &str| sql.split_whitespace().collect::<Vec<_>>().join(" ");
     has_undo
-        && object("table", "project_journal_changes").is_some()
+        && has_row_key
         && object("index", "project_journal_module").is_some()
+        && object("index", "project_journal_changes_row").is_some()
         && object("view", "public_project_journal").is_some_and(|sql| squeezed(&sql) == VIEW)
 }
 
@@ -141,10 +145,34 @@ fn make_schema(conn: &Connection) -> Result<()> {
             op TEXT NOT NULL CHECK (op IN ('insert', 'update', 'delete')),
             before_row TEXT,
             after_row TEXT,
+            row_key TEXT,
             PRIMARY KEY (commit_id, seq)
         );",
     )
     .map_err(err)?;
+    // The key of the row a change changed (audit S-4): the history of one row is found by an index,
+    // not by reading the JSON of every change. A journal made before gets it once, for its rows.
+    let has_row_key: bool = conn
+        .query_row("SELECT count(*) = 1 FROM pragma_table_info('project_journal_changes') WHERE name = 'row_key'", [], |row| row.get(0))
+        .map_err(err)?;
+    if !has_row_key {
+        conn.execute_batch("ALTER TABLE project_journal_changes ADD COLUMN row_key TEXT;").map_err(err)?;
+        let tables: Vec<String> = {
+            let mut statement = conn.prepare("SELECT DISTINCT tbl FROM project_journal_changes").map_err(err)?;
+            let names = statement.query_map([], |row| row.get(0)).map_err(err)?;
+            names.collect::<rusqlite::Result<Vec<_>>>().map_err(err)?
+        };
+        for table in tables {
+            if let Some(key) = key_column(conn, &table) {
+                conn.execute(
+                    "UPDATE project_journal_changes SET row_key = CAST(json_extract(coalesce(after_row, before_row), ?2) AS TEXT) WHERE tbl = ?1 AND row_key IS NULL",
+                    params![table, format!("$.{key}")],
+                )
+                .map_err(err)?;
+            }
+        }
+    }
+    conn.execute_batch("CREATE INDEX IF NOT EXISTS project_journal_changes_row ON project_journal_changes (tbl, row_key, commit_id);").map_err(err)?;
     let columns: Vec<String> = {
         let mut statement = conn.prepare("SELECT name FROM pragma_table_info('project_journal')").map_err(err)?;
         let names = statement.query_map([], |row| row.get(0)).map_err(err)?;
@@ -178,14 +206,38 @@ pub fn append(conn: &Connection, commit: &NewCommit) -> Result<Option<i64>> {
     .map_err(err)?;
     let id = conn.last_insert_rowid();
     let text = |value: &serde_json::Value| (!value.is_null()).then(|| value.to_string());
+    let mut keys: std::collections::HashMap<&str, Option<String>> = std::collections::HashMap::new();
     for (seq, change) in commit.changes.iter().enumerate() {
+        let key = keys.entry(change.table.as_str()).or_insert_with(|| key_column(conn, &change.table));
+        let row_key = key.as_deref().and_then(|key| key_value(change, key));
         conn.execute(
-            "INSERT INTO project_journal_changes (commit_id, seq, tbl, op, before_row, after_row) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![id, seq as i64, change.table, change.op, text(&change.before), text(&change.after)],
+            "INSERT INTO project_journal_changes (commit_id, seq, tbl, op, before_row, after_row, row_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![id, seq as i64, change.table, change.op, text(&change.before), text(&change.after), row_key],
         )
         .map_err(err)?;
     }
     Ok(Some(id))
+}
+
+/// The column of `table`'s primary key when it is one column (a key of several columns, or none,
+/// is no key of a row here).
+fn key_column(conn: &Connection, table: &str) -> Option<String> {
+    let mut statement = conn.prepare_cached("SELECT name FROM pragma_table_info(?1, 'main') WHERE pk > 0").ok()?;
+    let names = statement.query_map([table], |row| row.get::<_, String>(0)).ok()?.collect::<rusqlite::Result<Vec<_>>>().ok()?;
+    match names.as_slice() {
+        [one] => Some(one.clone()),
+        _ => None,
+    }
+}
+
+/// The key of the row a change changed, as text (as a key is asked for): after it, else before.
+fn key_value(change: &RowChange, key: &str) -> Option<String> {
+    let value = change.after.get(key).filter(|value| !value.is_null()).or_else(|| change.before.get(key))?;
+    match value {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Null => None,
+        other => Some(other.to_string()),
+    }
 }
 
 const HEAD: &str = "SELECT id, made_at_utc, author, module, action, undoable, refers FROM project_journal";
@@ -310,17 +362,28 @@ pub fn row_history(conn: &Connection, table: &str, key: &str, value: &str, limit
         return Err(format!("not a column name: {key}"));
     }
     let path = format!("$.{key}");
+    // The row asked by the table's key is found by its index (audit S-4); a change kept without a
+    // key (by a program before it) and a row asked by another column are read from their JSON.
+    let by_key = current(conn) && key_column(conn, table).as_deref() == Some(key);
+    let (matches, matches_c) = if by_key {
+        (
+            "(row_key = ?3 OR (row_key IS NULL AND (json_extract(after_row, ?2) = ?3 OR json_extract(before_row, ?2) = ?3)))",
+            "(c.row_key = ?3 OR (c.row_key IS NULL AND (json_extract(c.after_row, ?2) = ?3 OR json_extract(c.before_row, ?2) = ?3)))",
+        )
+    } else {
+        ("(json_extract(after_row, ?2) = ?3 OR json_extract(before_row, ?2) = ?3)", "(json_extract(c.after_row, ?2) = ?3 OR json_extract(c.before_row, ?2) = ?3)")
+    };
     let mut statement = conn
-        .prepare(
+        .prepare(&format!(
             "SELECT j.id, j.made_at_utc, j.author, j.module, j.action, j.undoable, j.refers, c.op, c.before_row, c.after_row
              FROM project_journal_changes c JOIN project_journal j ON j.id = c.commit_id
              WHERE c.commit_id IN (
                  SELECT DISTINCT commit_id FROM project_journal_changes
-                 WHERE tbl = ?1 AND (json_extract(after_row, ?2) = ?3 OR json_extract(before_row, ?2) = ?3)
+                 WHERE tbl = ?1 AND {matches}
                  ORDER BY commit_id DESC LIMIT ?4)
-               AND c.tbl = ?1 AND (json_extract(c.after_row, ?2) = ?3 OR json_extract(c.before_row, ?2) = ?3)
-             ORDER BY c.commit_id, c.seq",
-        )
+               AND c.tbl = ?1 AND {matches_c}
+             ORDER BY c.commit_id, c.seq"
+        ))
         .map_err(err)?;
     let rows = statement
         .query_map(params![table, path, value, limit as i64], |row| {
@@ -406,6 +469,46 @@ mod tests {
         let a = row_history(&conn, "t", "id", "a", 10).unwrap();
         assert_eq!(a.iter().map(|commit| commit.changes.iter().map(|change| change.after["v"].as_i64().unwrap()).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![1], vec![2]]);
         assert_eq!(row_history(&conn, "t", "id", "a", 1).unwrap()[0].changes[0].after["v"], 2, "the newest ones");
+        // Audit S-4: each change keeps the key of its row, and the history of a row is found by the
+        // index, not by reading every change's JSON.
+        let keys: Vec<String> = conn.prepare("SELECT row_key FROM project_journal_changes ORDER BY commit_id, seq").unwrap().query_map([], |row| row.get(0)).unwrap().map(|row| row.unwrap()).collect();
+        assert_eq!(keys, ["a", "b", "a", "b"]);
+        let plan: Vec<String> = conn
+            .prepare("EXPLAIN QUERY PLAN SELECT DISTINCT commit_id FROM project_journal_changes WHERE tbl = 't' AND (row_key = 'a' OR (row_key IS NULL AND json_extract(after_row, '$.id') = 'a'))")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect();
+        assert!(plan.iter().any(|step| step.contains("project_journal_changes_row")), "{plan:?}");
+        // A change kept without a key (by a program before) is still found, and a row asked by a
+        // column that is not the table's key too.
+        conn.execute("UPDATE project_journal_changes SET row_key = NULL WHERE commit_id = 2", []).unwrap();
+        assert_eq!(row_history(&conn, "t", "id", "a", 10).unwrap().len(), 2);
+        assert_eq!(row_history(&conn, "t", "v", "9", 10).unwrap().len(), 0, "9 is a number, asked as text");
+    }
+
+    /// A journal made before the key of a row was kept gets it once, for the rows it has.
+    #[test]
+    fn a_journal_made_before_gets_the_keys_of_its_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE t (id TEXT PRIMARY KEY, v INTEGER);
+             CREATE TABLE pair (a TEXT, b TEXT, PRIMARY KEY (a, b));
+             CREATE TABLE project_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, made_at_utc TEXT NOT NULL, author TEXT NOT NULL, module TEXT NOT NULL, action TEXT NOT NULL, undoable INTEGER NOT NULL DEFAULT 0, refers INTEGER);
+             CREATE TABLE project_journal_changes (commit_id INTEGER NOT NULL, seq INTEGER NOT NULL, tbl TEXT NOT NULL, op TEXT NOT NULL, before_row TEXT, after_row TEXT, PRIMARY KEY (commit_id, seq));
+             INSERT INTO project_journal VALUES (1, 'now', 'u', 'm', 'set', 1, NULL);
+             INSERT INTO project_journal_changes VALUES (1, 0, 't', 'insert', NULL, '{\"id\":\"a\",\"v\":1}');
+             INSERT INTO project_journal_changes VALUES (1, 1, 't', 'delete', '{\"id\":\"b\",\"v\":2}', NULL);
+             INSERT INTO project_journal_changes VALUES (1, 2, 'pair', 'insert', NULL, '{\"a\":\"x\",\"b\":\"y\"}');",
+        )
+        .unwrap();
+        assert!(!current(&conn));
+        ensure_schema(&conn).unwrap();
+        assert!(current(&conn));
+        let keys: Vec<Option<String>> = conn.prepare("SELECT row_key FROM project_journal_changes ORDER BY seq").unwrap().query_map([], |row| row.get(0)).unwrap().map(|row| row.unwrap()).collect();
+        assert_eq!(keys, [Some("a".to_string()), Some("b".to_string()), None], "a key of several columns is none");
+        assert_eq!(row_history(&conn, "t", "id", "b", 10).unwrap()[0].changes[0].op, "delete");
     }
 
     /// Undo takes the newest undoable commit back onto Redo, Redo makes it again, a new edit
