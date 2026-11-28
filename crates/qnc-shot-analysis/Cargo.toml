@@ -21,3 +21,6 @@ qnc-shot-db = { workspace = true }
 qnc-shot-detect = { workspace = true }
 qnc-work-settings = { workspace = true }
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+
+[dev-dependencies]
+qnc-image-assets = { workspace = true }
