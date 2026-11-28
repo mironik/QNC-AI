@@ -119,7 +119,9 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
         qnc_ingest_conductor::Step::new(Step::Transcripts.code(), programs).keeping(programs).costing(program_threads).balanced(),
         qnc_ingest_conductor::Step::new(Step::Waves.code(), 4).balanced(),
         qnc_ingest_conductor::Step::new(Step::Filmstrips.code(), cores).keeping(1).balanced(),
-        qnc_ingest_conductor::Step::new(Step::Shots.code(), 1),
+        // The AI shots use only free resources (user 2026-11-28): the threads the transcription, the
+        // waves and the filmstrips leave, a clip costing the decoders it runs.
+        qnc_ingest_conductor::Step::new(Step::Shots.code(), cores).costing(qnc_shot_analysis::decoders_per_clip()).leftover(),
         qnc_ingest_conductor::Step::new(Step::Content.code(), 1),
         qnc_ingest_conductor::Step::new(Step::Captions.code(), 1),
     ]
@@ -140,7 +142,10 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
     let ai_before_busy = |step: Step| match step {
         // SigLIP's look at the card's posters too (2026-11-17 measurement: 0.3-0.6 of a core the
         // whole copy long).
-        Step::PosterLook | Step::Shots => editing_busy(),
+        Step::PosterLook => editing_busy(),
+        // The AI shots do not wait for the steps before: they take only what those leave (user
+        // 2026-11-28: "AI kadrovi mogu koristiti samo slobodne resurse i kad radi prijepis").
+        Step::Shots => false,
         Step::Content => editing_busy() || not_done(Step::Shots),
         Step::Captions => editing_busy() || not_done(Step::Shots) || not_done(Step::Content),
         _ => false,
@@ -160,7 +165,9 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
         let waves = not_done(Step::Waves);
         match step {
             Step::Waves | Step::Filmstrips => false,
-            Step::PosterLook | Step::Shots => waves,
+            Step::PosterLook => waves,
+            // Only free resources, beside the waves and the filmstrips too (user 2026-11-28).
+            Step::Shots => false,
             Step::Content => waves || not_done(Step::Shots),
             // The statements are heard with the waves, from their sound (user 2026-11-19); the queue
             // takes the clips they did not decide once the waves are done.
@@ -407,7 +414,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             }
                         }
                         Step::Posters => crate::make_posters(root, config, lease, stops) > 0,
-                        Step::PosterLook | Step::Shots | Step::Content | Step::Captions => crate::make_shots(root, config, lease, stops, step, &|| places(step) == 0 || held(step), breaking, &|| not_done(Step::Transcripts)) > 0,
+                        Step::PosterLook | Step::Shots | Step::Content | Step::Captions => crate::make_shots(root, config, lease, stops, step, &|| places(step) == 0 || held(step), breaking, &|| not_done(Step::Transcripts), &|| places(step)) > 0,
                         // The copy waits for the posters (user 2026-11-22, a card on the network:
                         // the 207 posters, small files, waited about three minutes behind the copy
                         // of the originals on the same link; QNC-pro shows them first).

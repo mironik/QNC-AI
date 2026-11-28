@@ -42,6 +42,11 @@ const BATCH: usize = 16;
 /// laptop: 4 at once 2.1x faster than one); never more than half the threads of this computer.
 const MOST_DECODERS: usize = 4;
 
+/// How many decoder calls one clip's analysis runs at once (the threads a clip's place costs).
+pub fn decoders_per_clip() -> usize {
+    decoders()
+}
+
 /// How many decoder calls run at once on this computer.
 fn decoders() -> usize {
     let threads = std::thread::available_parallelism().map_or(2, usize::from);

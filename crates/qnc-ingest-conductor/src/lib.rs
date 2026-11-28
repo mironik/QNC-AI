@@ -36,11 +36,14 @@ pub struct Step {
     pub least: usize,
     pub cost: usize,
     pub balanced: bool,
+    /// It gets only the threads the other steps leave (user 2026-11-28: the AI shots use only free
+    /// resources and never slow the transcription, the waves or the filmstrips).
+    pub leftover: bool,
 }
 
 impl Step {
     pub fn new(code: &str, most: usize) -> Self {
-        Self { code: code.to_string(), most: most.max(1), least: 0, cost: 1, balanced: false }
+        Self { code: code.to_string(), most: most.max(1), least: 0, cost: 1, balanced: false, leftover: false }
     }
 
     /// With work it holds `least` places at least.
@@ -58,6 +61,13 @@ impl Step {
     /// Its share of work done is kept level with the other balanced steps.
     pub fn balanced(mut self) -> Self {
         self.balanced = true;
+        self
+    }
+
+    /// It gets only the places the threads left after every other step pay for, up to `most`.
+    pub fn leftover(mut self) -> Self {
+        self.leftover = true;
+        self.balanced = false;
         self
     }
 }
@@ -169,6 +179,8 @@ impl Conductor {
             .iter()
             .map(|state| match (state.can, state.step.balanced) {
                 (false, _) => 0,
+                // What is left is given last, below.
+                (true, false) if state.step.leftover => 0,
                 (true, true) => state.step.least,
                 // Not balanced (the AI, held back by the worker until the others are done).
                 (true, false) => state.step.most,
@@ -185,6 +197,12 @@ impl Conductor {
             let Some(i) = next else { break };
             places[i] += 1;
             spent += self.steps[i].step.cost;
+        }
+        // The threads no other step takes go to the steps that use only what is left.
+        for (i, state) in self.steps.iter().enumerate().filter(|(_, state)| state.can && state.step.leftover) {
+            let free = self.threads.saturating_sub(spent) / state.step.cost;
+            places[i] = free.min(state.step.most);
+            spent += places[i] * state.step.cost;
         }
         for (state, places) in self.steps.iter_mut().zip(places) {
             state.places = places;
@@ -253,6 +271,34 @@ mod tests {
         c.work("shots", 0.0, 5.0, true);
         c.tick(0.0);
         assert_eq!(c.places("shots"), 1);
+    }
+
+    /// User 2026-11-28: the AI shots use only free resources and never slow the transcription, the
+    /// waves or the filmstrips: they get the threads left after them, all of them once those are done.
+    #[test]
+    fn a_step_of_what_is_left_gets_only_the_threads_the_others_leave() {
+        let mut c = Conductor::new(
+            vec![
+                Step::new("transcripts", 3).keeping(3).costing(2).balanced(),
+                Step::new("filmstrips", 8).keeping(1).balanced(),
+                Step::new("shots", 8).leftover(),
+            ],
+            8,
+        )
+        .unwrap();
+        c.work("transcripts", 10.0, 100.0, true);
+        c.work("filmstrips", 100.0, 100.0, false);
+        c.work("shots", 0.0, 50.0, true);
+        c.tick(0.0);
+        assert_eq!(c.places("transcripts"), 3, "the transcription keeps what it needs");
+        assert_eq!(c.places("shots"), 2, "the shots the two threads left");
+        c.work("transcripts", 100.0, 100.0, false);
+        c.tick(2.0);
+        assert_eq!(c.places("shots"), 8, "the transcription done: every thread");
+        c.work("filmstrips", 10.0, 100.0, true);
+        c.tick(4.0);
+        assert!(c.places("filmstrips") >= 1 && c.places("filmstrips") + c.places("shots") <= 8, "the filmstrips come first again");
+        assert!(c.places("shots") < 8);
     }
 
     #[test]

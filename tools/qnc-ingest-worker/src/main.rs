@@ -341,8 +341,10 @@ pub(crate) fn make_shots(
     // Breaking news (the tray's setting): the transcription comes last, so the AI never waits for
     // it and judges a statement by its picture first (user 2026-11-18).
     breaking: bool,
-    // The transcription of the clips runs now: the AI shots get no worker.
+    // The transcription of the clips runs now: what the shots show (SigLIP) gets no worker.
     transcription_runs: &(dyn Fn() -> bool + Sync),
+    // The places the conductor gives the step now (the AI shots: the clips the free threads pay for).
+    places: &(dyn Fn() -> usize + Sync),
 ) -> usize {
     let config = &sources_now(root, config);
     let result = (|| -> Result<usize, String> {
@@ -374,7 +376,9 @@ pub(crate) fn make_shots(
         // From the copies the AI shots and content wait for it too: the transcription has the
         // processor first (user 2026-11-17: "neka AI kadrovi i sadržaj čekaju dok prijepis ne
         // završi, prijepisu daj prednost"); the look from the posters does not wait.
-        let waits_for_it = !breaking && (!copying || matches!(step, Step::Shots | Step::Content));
+        // The AI shots never wait for it (user 2026-11-28: only free resources, also while the
+        // transcription runs; the conductor gives them only what it leaves).
+        let waits_for_it = step != Step::Shots && !breaking && (!copying || step == Step::Content);
         let transcribing = || waits_for_it && qnc_playback_activity::is_fresh(&target, qnc_transcribe_queue::LEASE, qnc_playback_activity::WORKER_FRESH_SECONDS);
         let player_plays = || level() == qnc_playback_activity::PlaybackLevel::Playing || transcribing() || earlier_busy();
         let wanted = || qnc_playback_activity::read(&target, qnc_playback_activity::PLAYBACK_CLIP);
@@ -387,7 +391,13 @@ pub(crate) fn make_shots(
         // ("kad završi prijepis AI kadrovima daš maksimalnu raspoloživu snagu").
         // In Breaking news the AI never waits for the transcription (it comes last), so the shots
         // keep their workers while it runs.
-        let workers = || if !breaking && transcription_runs() { 0 } else { qnc_shot_analysis::most_workers() };
+        // The AI shots as many clips as the free threads pay for (user 2026-11-28), never more than
+        // the computer runs at once.
+        let workers = || match step {
+            Step::Shots => places().min(qnc_shot_analysis::most_workers()),
+            _ if !breaking && transcription_runs() => 0,
+            _ => qnc_shot_analysis::most_workers(),
+        };
         let pace = |function| {
             let takes: &(dyn Fn(&str) -> bool + Sync) = if function == qnc_stopped_work::SHOTS { &*takes.shots } else { &*takes.content };
             qnc_shot_analysis::Pace { player_plays: &player_plays, wanted: &wanted, takes, workers: &workers, cancel: stops.flag(function) }
