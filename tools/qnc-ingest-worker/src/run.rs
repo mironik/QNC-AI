@@ -230,7 +230,10 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             (progress, up(heard, 1))
                         })
                     });
-                    let mut conductor = conductor.lock().unwrap_or_else(|e| e.into_inner());
+                    // Everything slow (the base, the playback level, the list of programs, the log) is
+                    // read before the conductor is locked; the steps take it many times a second
+                    // (`places`) and never wait for this look (audit C-2).
+                    let mut works: Vec<(&'static str, f64, f64, bool)> = Vec::new();
                     if let Some(Some((progress, heard))) = progress {
                         // The transcription takes a block while its queue works.
                         let hearing = qnc_playback_activity::is_fresh(&stop_target, qnc_transcribe_queue::LEASE, qnc_playback_activity::WORKER_FRESH_SECONDS);
@@ -254,7 +257,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             // 2026-11-18 log: two clips whose probe failed held four places of the
                             // waves to the end).
                             let nothing = matches!(step, Step::Waves | Step::Filmstrips) && idle[at(*step)].load(Relaxed);
-                            conductor.work(step.code(), done, all, can && !stopped && !nothing && !held(*step));
+                            works.push((step.code(), done, all, can && !stopped && !nothing && !held(*step)));
                         }
                     }
                     // The processor measured beside the decision: the log shows what the places did.
@@ -276,22 +279,34 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             trace(format!("cpu cores {} | others {} | all={all:.2} job={job} of {cores}", ours.join(" "), others.join(" ")));
                         }
                     }
-                    if let Some(decision) = conductor.tick(now) {
+                    // Why the AI waits (2026-11-19: the AI shots held while nothing seemed to play),
+                    // and whether the transcription is held, read before the lock too.
+                    let now_playing = playing();
+                    let why = format!("playing={now_playing} waves={} import={} shots={}", not_done(Step::Waves), not_done(Step::Import), not_done(Step::Shots));
+                    let transcripts_held = conducted_step(Step::Transcripts) && (breaking || now_playing) && held(Step::Transcripts);
+                    let (decision, transcript_places) = {
+                        let mut conductor = conductor.lock().unwrap_or_else(|e| e.into_inner());
+                        for (code, done, all, can) in &works {
+                            conductor.work(code, *done, *all, *can);
+                        }
+                        let decision = conductor.tick(now);
+                        let places = conducted_step(Step::Transcripts).then(|| conductor.places(Step::Transcripts.code()));
+                        (decision, places)
+                    };
+                    if let Some(decision) = decision {
                         let busy = busy.map_or_else(|| "?".to_string(), |busy| format!("{:.0} %", busy * 100.0));
                         let steps: Vec<String> = decision.steps.iter().map(|(code, places, left, all)| format!("{code} left={left}/{all} places={places}")).collect();
-                        // Why the AI waits (2026-11-19: the AI shots held while nothing seemed to play).
-                        let why = format!("playing={} waves={} import={} shots={}", playing(), not_done(Step::Waves), not_done(Step::Import), not_done(Step::Shots));
                         trace(format!("conductor processor={busy} | {} | held {why}", steps.join(" | ")));
                     }
                     // The background transcription waits while it has no place.
-                    if conducted_step(Step::Transcripts) {
+                    if let Some(conducted_places) = transcript_places {
                         // Never held by the count: a clip with part of its transcript saved counts as done while its
                         // queue still hears it (2026-11-17 test: the last two clips held for ever); the queue ends
                         // the transcription itself.
                         // In Breaking news it waits for the steps before it.
                         // At least as many as the fast engine has programs: the statements heard with the
                         // waves (one clip a program) take no place of the conductor's steps.
-                        let places = if (breaking || playing()) && held(Step::Transcripts) { 0 } else { conductor.places(Step::Transcripts.code()).max(hear_programs) };
+                        let places = if transcripts_held { 0 } else { conducted_places.max(hear_programs) };
                         qnc_transcribe_run::set_places(places);
                     }
                 }
@@ -363,7 +378,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                     let did = match step {
                         Step::Records => {
                             let waiting = crate::records_waiting(root).unwrap_or_default();
-                            let mut stuck = stuck.lock().expect("stuck records");
+                            let mut stuck = stuck.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                             let fresh = waiting.iter().any(|clip| !stuck.contains(clip));
                             if fresh {
                                 idle.store(false, Relaxed);
@@ -409,7 +424,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                                     summary.imported + summary.failed > 0
                                 }
                                 Err(error) => {
-                                    *failure.lock().expect("failure") = Some(error);
+                                    *failure.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error);
                                     false
                                 }
                             },
@@ -421,7 +436,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             drop(in_round);
                             begun.store(true, Relaxed);
                             if let Err(error) = crate::run_artifacts(root, lease, closed, going, stops, step, idle, &|| places(step)) {
-                                *failure.lock().expect("failure") = Some(error);
+                                *failure.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error);
                             }
                             idle.store(true, Relaxed);
                             return;
@@ -457,7 +472,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
         return Ok(false);
     }
     crate::describe_base(root, &reader, &snapshot.settings);
-    match failure.into_inner().expect("failure") {
+    match failure.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner()) {
         Some(error) => Err(error),
         None => Ok(true),
     }

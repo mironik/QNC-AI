@@ -244,9 +244,10 @@ impl Statements {
         let waiting = self.waiting.clone();
         Arc::new(move |first: qnc_wave_worker::FirstChannel| match qnc_transcribe_jobs::to_whisper_rate(&first.samples, first.rate) {
             Ok(samples) => {
-                let mut clips = waiting.clips.lock().unwrap_or_else(|e| e.into_inner());
-                clips.0.push((first.clip_id, samples));
-                waiting.ready.notify_one();
+                let clip_id = first.clip_id;
+                if !waiting.offer(clip_id.clone(), samples) {
+                    crate::trace(format!("statement {clip_id} left to the queue: {MOST_WAITING_SECONDS} s of sound wait already"));
+                }
             }
             Err(error) => crate::trace(format!("statement {} not heard: {error}", first.clip_id)),
         })
@@ -272,22 +273,74 @@ impl Drop for Statements {
     }
 }
 
+/// The sound that may wait to be heard here at most (audit C-3: a clip's first channel at 16 kHz is
+/// about 230 MB an hour, and the waves are made faster than the statements are heard).
+const MOST_WAITING_SECONDS: usize = 30 * 60;
+
 impl Waiting {
-    /// The next clip to hear, the one a preview has open first; none once no more come.
-    fn next(&self, preview: Option<&qnc_content_store::ContentTarget>) -> Option<(String, Vec<f32>)> {
+    /// A clip's first channel (16 kHz) to hear; refused when the sound waiting would pass
+    /// `MOST_WAITING_SECONDS` (one clip always waits): a clip not heard here is left to the queue,
+    /// which hears it from its medium, as a clip whose hearing failed.
+    fn offer(&self, clip_id: String, samples: Vec<f32>) -> bool {
+        let most = MOST_WAITING_SECONDS * qnc_transcribe_jobs::WHISPER_RATE as usize;
         let mut clips = self.clips.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            if !clips.0.is_empty() {
-                let shown = preview.and_then(|target| qnc_playback_activity::read(target, qnc_playback_activity::PLAYBACK_CLIP));
-                let at = shown.and_then(|shown| clips.0.iter().position(|(clip, _)| *clip == shown)).unwrap_or(0);
-                self.hearing.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                return Some(clips.0.remove(at));
-            }
-            if clips.1 {
-                return None;
-            }
-            clips = self.ready.wait(clips).unwrap_or_else(|e| e.into_inner());
+        let waiting: usize = clips.0.iter().map(|(_, samples)| samples.len()).sum();
+        if !clips.0.is_empty() && waiting + samples.len() > most {
+            return false;
         }
+        clips.0.push((clip_id, samples));
+        self.ready.notify_one();
+        true
+    }
+
+    /// The next clip to hear, the one a preview has open first; none once no more come. Which clip
+    /// the preview has open is read outside the lock (audit C-3): the wave worker handing a clip
+    /// over, and `busy`, never wait for that read.
+    fn next(&self, preview: Option<&qnc_content_store::ContentTarget>) -> Option<(String, Vec<f32>)> {
+        loop {
+            {
+                let mut clips = self.clips.lock().unwrap_or_else(|e| e.into_inner());
+                while clips.0.is_empty() {
+                    if clips.1 {
+                        return None;
+                    }
+                    clips = self.ready.wait(clips).unwrap_or_else(|e| e.into_inner());
+                }
+            }
+            let shown = preview.and_then(|target| qnc_playback_activity::read(target, qnc_playback_activity::PLAYBACK_CLIP));
+            let mut clips = self.clips.lock().unwrap_or_else(|e| e.into_inner());
+            if clips.0.is_empty() {
+                continue; // another hearer took it meanwhile
+            }
+            let at = shown.and_then(|shown| clips.0.iter().position(|(clip, _)| *clip == shown)).unwrap_or(0);
+            self.hearing.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return Some(clips.0.remove(at));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Audit C-3: the sound waiting is bounded (one clip always waits, a clip past the bound is left
+    /// to the queue), the clips are taken in their order, and none once no more come.
+    #[test]
+    fn the_sound_waiting_to_be_heard_is_bounded() {
+        let waiting = Waiting::default();
+        let rate = qnc_transcribe_jobs::WHISPER_RATE as usize;
+        let minutes = |m: usize| vec![0.0f32; m * 60 * rate];
+        assert!(waiting.offer("long".into(), minutes(40)), "one clip always waits, however long");
+        assert!(!waiting.offer("more".into(), minutes(1)), "past the bound, left to the queue");
+        assert_eq!(waiting.next(None).map(|(clip, _)| clip).as_deref(), Some("long"));
+        waiting.hearing.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        assert!(waiting.offer("a".into(), minutes(20)));
+        assert!(waiting.offer("b".into(), minutes(10)), "within the bound");
+        assert!(!waiting.offer("c".into(), minutes(1)));
+        assert_eq!(waiting.next(None).map(|(clip, _)| clip).as_deref(), Some("a"));
+        assert_eq!(waiting.next(None).map(|(clip, _)| clip).as_deref(), Some("b"));
+        waiting.clips.lock().unwrap().1 = true;
+        assert!(waiting.next(None).is_none(), "no more come");
     }
 }
 

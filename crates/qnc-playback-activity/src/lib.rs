@@ -62,15 +62,8 @@ impl PlaybackLevel {
 /// The level of player work, refreshed recently enough; asks the database at most twice
 /// a second.
 pub fn playback_level(target: ContentTarget) -> Arc<dyn Fn() -> PlaybackLevel + Send + Sync> {
-    let last: Mutex<Option<(Instant, PlaybackLevel)>> = Mutex::new(None);
-    Arc::new(move || {
-        let mut last = last.lock().expect("level state");
-        if let Some((at, value)) = *last {
-            if at.elapsed() < Duration::from_millis(500) {
-                return value;
-            }
-        }
-        let value = target
+    let read = move || {
+        target
             .open(Access::ReadOnly)
             .and_then(|mut client| client.get_runtime(PLAYBACK))
             .ok()
@@ -80,8 +73,33 @@ pub fn playback_level(target: ContentTarget) -> Arc<dyn Fn() -> PlaybackLevel + 
                 ON => PlaybackLevel::Playing,
                 EDITING => PlaybackLevel::Editing,
                 _ => PlaybackLevel::Idle,
-            });
-        *last = Some((Instant::now(), value));
+            })
+    };
+    every_half_second(read)
+}
+
+/// What `read` gives, asked at most twice a second and shared by every caller (audit C-8): the
+/// database is read outside the lock, so the callers never queue behind it; while one caller reads,
+/// the others take the value known last. A caller that panicked leaves the value as it was, never a
+/// lock that makes every later call panic.
+fn every_half_second<T: Copy + Send + 'static>(read: impl Fn() -> T + Send + Sync + 'static) -> Arc<dyn Fn() -> T + Send + Sync> {
+    struct Known<T> {
+        last: Option<(Instant, T)>,
+        reading: bool,
+    }
+    let known: Mutex<Known<T>> = Mutex::new(Known { last: None, reading: false });
+    Arc::new(move || {
+        {
+            let mut state = known.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            match state.last {
+                Some((at, value)) if at.elapsed() < Duration::from_millis(500) || state.reading => return value,
+                _ => state.reading = true,
+            }
+        }
+        let value = read();
+        let mut state = known.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.last = Some((Instant::now(), value));
+        state.reading = false;
         value
     })
 }
@@ -127,18 +145,7 @@ pub fn playback_plays(target: ContentTarget) -> Arc<dyn Fn() -> bool + Send + Sy
 
 /// A pause decision that asks the database at most twice a second.
 pub fn playback_pause(target: ContentTarget) -> Arc<dyn Fn() -> bool + Send + Sync> {
-    let last: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
-    Arc::new(move || {
-        let mut last = last.lock().expect("pause state");
-        if let Some((at, value)) = *last {
-            if at.elapsed() < Duration::from_millis(500) {
-                return value;
-            }
-        }
-        let value = is_fresh(&target, PLAYBACK, PLAYBACK_FRESH_SECONDS);
-        *last = Some((Instant::now(), value));
-        value
-    })
+    every_half_second(move || is_fresh(&target, PLAYBACK, PLAYBACK_FRESH_SECONDS))
 }
 
 /// One writer over the serialized content write transport.
