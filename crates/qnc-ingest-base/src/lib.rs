@@ -473,18 +473,19 @@ pub fn copy_base_records(base_file: &Path, story_file: &Path) -> Result<usize, S
 fn copy_tables(from: &Path, into: &Path, tables: &[&str]) -> Result<usize, String> {
     let mut conn = rusqlite::Connection::open(into).map_err(|error| error.to_string())?;
     conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(|error| error.to_string())?;
-    // A path of the registry carries Windows' long-path prefix, which a file URI may not.
-    let path = from.to_string_lossy();
-    let path = path.strip_prefix(r"\\?\").unwrap_or(&path).replace('\\', "/");
-    let source = format!("file:/{}?mode=ro", path.trim_start_matches('/'));
-    conn.execute("ATTACH DATABASE ?1 AS base", [&source]).map_err(|error| error.to_string())?;
-    // A project's folder may not delete a journal (its protection): it is kept, as the owners keep it.
-    // Set before anything is read: a journal left behind is rolled back and kept, not deleted.
-    let _ = conn.query_row("PRAGMA main.journal_mode = PERSIST", [], |row| row.get::<_, String>(0));
+    conn.execute("ATTACH DATABASE ?1 AS base", [&read_only_uri(from)]).map_err(|error| error.to_string())?;
+    // A project's folder may not delete a journal (its protection): a rollback journal is kept, as the
+    // owners keep it, set before anything is read. A database in WAL stays in WAL (audit S-2): asking
+    // it for PERSIST would take it out of WAL for good, and every reader would then block its writers.
+    let mode: String = conn.query_row("PRAGMA main.journal_mode", [], |row| row.get(0)).map_err(|error| error.to_string())?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        conn.query_row("PRAGMA main.journal_mode = PERSIST", [], |row| row.get::<_, String>(0)).map_err(|error| error.to_string())?;
+    }
     // The tables reference each other (the media records): the rows go in as they are, unchecked.
-    let _ = conn.execute_batch("PRAGMA foreign_keys = OFF");
+    conn.execute_batch("PRAGMA foreign_keys = OFF").map_err(|error| error.to_string())?;
     let result = (|| {
-        let tx = conn.transaction().map_err(|error| error.to_string())?;
+        // The write lock first (it reads before it writes): no reader's snapshot refuses it later.
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(|error| error.to_string())?;
         let mut copied = 0;
         // Only rows: the tables are their owners' (`prepare_story`), never made here.
         for table in tables {
@@ -516,6 +517,30 @@ fn copy_tables(from: &Path, into: &Path, tables: &[&str]) -> Result<usize, Strin
     })();
     let _ = conn.execute("DETACH DATABASE base", []);
     result
+}
+
+/// The SQLite URI of `file` opened read only. A path of the registry carries Windows' long-path
+/// prefix, which a file URI may not (`\\?\C:\...`, and a share as `\\?\UNC\server\share\...`); the
+/// characters a URI gives a meaning (`%`, `?`, `#`) are escaped, so a folder named so is still its own.
+fn read_only_uri(file: &Path) -> String {
+    let path = file.to_string_lossy();
+    let path = match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(&path).to_string(),
+    };
+    let path = path.replace('\\', "/");
+    let escaped: String = path.chars().map(|c| match c {
+        '%' => "%25".to_string(),
+        '?' => "%3f".to_string(),
+        '#' => "%23".to_string(),
+        c => c.to_string(),
+    }).collect();
+    // A share keeps its two slashes as the authority-less `file:////server/share`; a drive is `file:/C:/`.
+    if escaped.starts_with("//") {
+        format!("file://{escaped}?mode=ro")
+    } else {
+        format!("file:/{}?mode=ro", escaped.trim_start_matches('/'))
+    }
 }
 
 /// The clips of the base `base_id` the user chose for the story `story_id` (Uvezi of the Ingest
@@ -1067,6 +1092,41 @@ fn selection() -> SelectionSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Audit S-2: a copy of a base into a story's database leaves a database in WAL in WAL, and a base
+    /// in a folder whose name has the characters a URI gives a meaning is still read.
+    #[test]
+    fn a_copy_keeps_a_story_in_wal_and_reads_a_base_in_any_folder() {
+        let root = std::env::temp_dir().join(format!("qnc-copy-tables-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("base #1 50%"); // `?` is no character of a Windows name
+        std::fs::create_dir_all(&folder).unwrap();
+        let base = folder.join("project.db");
+        let story = root.join("project.db");
+        let made = rusqlite::Connection::open(&base).unwrap();
+        made.execute_batch("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('a', '1'), ('b', '2');").unwrap();
+        drop(made);
+        let made = rusqlite::Connection::open(&story).unwrap();
+        let mode: String = made.query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0)).unwrap();
+        assert_eq!(mode, "wal");
+        made.execute_batch("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('a', 'mine');").unwrap();
+        drop(made);
+        assert_eq!(copy_tables(&base, &story, &["t", "absent"]).unwrap(), 1, "only the row the story lacks");
+        let read = rusqlite::Connection::open(&story).unwrap();
+        let mode: String = read.query_row("PRAGMA journal_mode", [], |row| row.get(0)).unwrap();
+        assert_eq!(mode, "wal", "the story stays in WAL");
+        let kept: String = read.query_row("SELECT v FROM t WHERE id = 'a'", [], |row| row.get(0)).unwrap();
+        assert_eq!(kept, "mine", "a row the story has is left as it is");
+        drop(read);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_long_path_of_this_computer_or_of_a_share_is_a_read_only_uri() {
+        assert_eq!(read_only_uri(Path::new(r"\\?\C:\Bases\a#b\project.db")), "file:/C:/Bases/a%23b/project.db?mode=ro");
+        assert_eq!(read_only_uri(Path::new(r"C:\Bases\100%\project.db")), "file:/C:/Bases/100%25/project.db?mode=ro");
+        assert_eq!(read_only_uri(Path::new(r"\\?\UNC\server\share\b\project.db")), "file:////server/share/b/project.db?mode=ro");
+    }
 
     #[test]
     fn a_base_is_shown_by_its_time_and_number_without_the_word_ingest() {
