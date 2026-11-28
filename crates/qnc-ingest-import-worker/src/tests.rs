@@ -125,8 +125,7 @@ fn fixture_with(queued: bool) -> Fixture {
     client.select(ids.clone(), true).unwrap();
     if queued {
         client.queue_selected(qnc_import_fit::Needs::original_only()).unwrap();
-    }
-    let first = client.read(&ids[0]).unwrap().unwrap();
+    }    let first = client.read(&ids[0]).unwrap().unwrap();
     let original = first.clip.snapshot.binding.original_uri.clone();
     let proxy = first.clip.snapshot.binding.proxy_uri.unwrap();
     let mut media = BTreeMap::new();
@@ -176,6 +175,10 @@ fn nothing() -> AtomicBool {
 fn settings_decide_the_action_for_every_media_mode() {
     let mut f = fixture();
     let clip = f.client.claim_next().unwrap().unwrap();
+    // The media of the clip the queue gave (its ids are random: the first id is not the first
+    // claimed, so the test failed about every other run).
+    f.original = clip.clip.snapshot.binding.original_uri.clone();
+    f.proxy = clip.clip.snapshot.binding.proxy_uri.clone().unwrap();
     assert_eq!(
         action_for(&clip, &plan("original", "original")).unwrap(),
         Action::Copy {
@@ -565,6 +568,13 @@ fn launching_while_the_lease_in_the_database_is_alive_starts_nothing() {
 
 #[test]
 fn without_a_lease_and_without_its_executable_launching_says_so() {
+    // The worker built beside the tests (the same target folder as `deps`, or its parent) would
+    // be started: the case is not there, so nothing is tried (it depended on what was built).
+    let file = format!("{WORKER_EXECUTABLE}{}", std::env::consts::EXE_SUFFIX);
+    let exe = std::env::current_exe().unwrap();
+    if exe.ancestors().skip(1).take(2).any(|dir| dir.join(&file).is_file()) {
+        return;
+    }
     let f = fixture();
     let error = launch_worker(std::path::Path::new("unused"), &f.target).unwrap_err();
     assert!(error.contains("is missing"), "{error}");

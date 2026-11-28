@@ -134,6 +134,7 @@ impl ContentStore {
             ensure_lease_column(&tx)?;
             ensure_copy_column(&tx)?;
             ensure_runtime_table(&tx)?;
+            ensure_indexes(&tx)?;
             tx.commit().map_err(err)?;
         }
         let has_thumbnail_uri = schema && has_column(&conn, "clips", "thumbnail_uri")?;
@@ -977,6 +978,16 @@ fn ensure_lease_column(conn: &Connection) -> Result<()> {
 }
 /// The kind of a clip (user 2026-10-30): `camera` (from a card, by Select) or `voice` (a
 /// voice-over record the script made). The views are made again when it is added.
+/// The queue of the import and the clips of a source found without reading every clip (audit S-8:
+/// every claim scanned and sorted the whole table inside its write transaction).
+fn ensure_indexes(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS clips_import_queue ON clips(import_status);
+         CREATE INDEX IF NOT EXISTS clips_of_source ON clips(source_uri, clip_id);",
+    )
+    .map_err(err)
+}
+
 fn ensure_kind_column(conn: &Connection) -> Result<()> {
     if !has_column(conn, "clips", "clip_kind")? {
         conn.execute("ALTER TABLE clips ADD COLUMN clip_kind TEXT NOT NULL DEFAULT 'camera' CHECK (clip_kind IN ('camera','voice'))", []).map_err(err)?;

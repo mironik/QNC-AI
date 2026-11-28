@@ -36,6 +36,25 @@ fn read_one_clip_is_read_only_and_schema_version_is_unchanged() {
     );
 }
 
+/// Audit S-8: the claim of the import finds the queued clips by an index, not by reading them all.
+#[test]
+fn the_import_queue_and_a_sources_clips_are_found_by_an_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("content.db");
+    let mut writer = ContentClient::from_owner_binding(&file, URI, Access::ReadWrite).unwrap();
+    writer.publish(clip("c1")).unwrap();
+    drop(writer);
+    let db = Connection::open_with_flags(file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let plan = |sql: &str| -> String {
+        let mut statement = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+        statement.query_map([], |row| row.get::<_, String>(3)).unwrap().map(|detail| detail.unwrap()).collect::<Vec<_>>().join("; ")
+    };
+    let indexes: Vec<String> = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='clips'").unwrap().query_map([], |row| row.get(0)).unwrap().map(|name| name.unwrap()).collect();
+    let queue = plan("SELECT clip_id FROM clips WHERE import_status='queued' ORDER BY created_at_utc IS NULL, name LIMIT 1");
+    assert!(queue.contains("clips_import_queue"), "{queue} / {indexes:?}");
+    assert!(plan("SELECT clip_id FROM clips WHERE source_uri = 'qnc://local/source/card-a'").contains("clips_of_source"));
+}
+
 #[test]
 fn list_summary_reads_catalog_columns_without_loading_snapshot_json() {
     let dir = tempfile::tempdir().unwrap();
