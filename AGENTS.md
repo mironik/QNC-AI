@@ -155,6 +155,16 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
   svakog dijela, sve odjednom ili nista. Pauza, J/L i A1 dijela izjava ne cuva.
 - Uz otvorenu slozenu izjavu tipke idu njoj samo dok je ona ono sto stoji na mjestu source
   timelinea.
+- U prikazu slozene izjave (korisnik 2026-11-28) uklanjanje dijela, premjestanje dijela i vrsta
+  spoja zapisuju se u izjavu kao i rubovi; kanal, razina, OFF i pauza dijela u tom prikazu ne rade
+  (izjava ih ne cuva), pa tipka ne izgleda prihvacena.
+- Dodaj izjavu (korisnik 2026-11-28): nakon potpisa kartica nove izjave stoji u stupcu Izjave
+  odmah, dok se zapis pise. Azuriraj, fino podesavanje i Prepisi prikazane izjave ostavljaju je
+  prikazanu i ne brisu IN/OUT; samo nova izjava i dodani dio brisu IN/OUT source timelinea.
+- Izjave Ingest baze kopiraju se u projekt jednom (korisnik 2026-11-28): projekt pamti koje je
+  izjave baze dobio i nikad ih ne kopira ponovno, pa izjava obrisana ili promijenjena u projektu
+  ostaje kakva je. Klip izjave nalazi se po svom originalu, ne po nazivu; izjava i njezini dijelovi
+  upisuju se zajedno ili nista.
 
 ### Ingest, tray, AI
 
@@ -1384,3 +1394,4 @@ Ispravak 2026-11-28 (audit `AUDIT_PLAN.md` R-6, R-7, R-10): povijest zooma po kl
 Ispravak 2026-11-28 (audit `AUDIT_PLAN.md` R-11): od dvije iste rijeci u isto vrijeme (`qnc-transcript-db` `without_echoes`) ostaje ona koja nosi Parakeetovo pisanje (interpunkcija, veliko slovo), gdje god stoji; prije je ostajala prva, a ponekad je to bila rijec hrvatskog modela bez tocke. Prva rijec retka usporeduje se i sa zadnjom rijeci prethodnog retka; redak koji je bio samo jeka nestaje. Test `of_a_word_heard_twice_the_one_with_its_punctuation_and_capital_stays`. Conformance 15. Uzivo nije provjereno.
 Ispravak 2026-11-28 (audit `AUDIT_PLAN.md` R-9): play dijela u zoomu (`qnc-playhead-moves` `play_part`) staje na zadnjoj slici dijela i kad prvi vidjeni frame vec stoji iza nje; s playheadom na zadnjoj slici dijela (gdje je prethodni play stao) Space je obican play dalje, kao na source timelineu (s OUT-a svira dalje). Prije play sa zadnje slike nikad nije vidio prijelaz i svirao je preko OUT-a. Test `a_part_plays_to_its_last_picture_and_from_there_the_plain_play_goes_on`. Conformance 15. Uzivo nije provjereno.
 Ispravak 2026-11-28 (audit `AUDIT_PLAN.md` R-4): spremanje izjave (`qnc-short-save`) ima red upisa: upisi trazeni dok jedan radi (nova izjava, dio, Azuriraj, fino podesavanje, Prepisi) cekaju i rade redom, jedan po jedan, i svaki daje svoj ishod. Prije je nova izjava zamijenila upis koji je radio (njegov ishod i slike IN/OUT su se gubili), a Azuriraj, dio ili fino podesavanje trazeni u medjuvremenu tiho su se odbacivali. Rez koji nije upisan zaboravlja se kao upisan, pa se moze upisati ponovno. Test `every_write_gives_its_outcome_in_turn_and_a_failed_cut_can_be_written_again`. Conformance 15. Uzivo nije provjereno.
+Izmjena 2026-11-28 (audit `AUDIT_PLAN.md` R-3; korisnik: "da, slazem se s prijedlozima"; pravilo u 3a "Izjave"): u prikazu slozene izjave (`qnc-side-pieces` `statement.rs` `edited`, `kept`) uklanjanje dijela, premjestanje dijela i vrsta spoja (Smooth ukljucen/iskljucen, Rez) zapisuju se u izjavu kao rubovi (izjava zadrzava barem jedan dio; prvi dio nema spoj; rub 1/13 nije dio i ide uz klip novog prvog ili zadnjeg dijela; spoj ide s dijelom). Kanal, razina, OFF i pauza dijela u tom prikazu ne rade. Prije su se radnje slale scenariju i bacale, pa je tipka izgledala prihvacena, a nista se nije promijenilo. Spoj se cita iz onoga sto ce zapis drzati nakon upisa koji rade (`known`). Test `a_part_left_moved_or_joined_otherwise_is_the_statements_its_sound_is_not`. Conformance 15. Uzivo nije provjereno.
