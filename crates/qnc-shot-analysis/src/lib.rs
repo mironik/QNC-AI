@@ -34,7 +34,11 @@ pub type LocalMedia<'a> = dyn Fn(&str) -> Option<PathBuf> + Sync + 'a;
 /// The pictures a shot analysis looks at: their size and at most how many a second (two: a
 /// camera's long GOP gives about two intra pictures a second; user 2026-11-18 "spusti na 2", an
 /// all-intra original was looked at four times a second for nothing).
+/// The shots are found, and the filmstrip's thumbnails made, at the filmstrip's size.
 const PICTURE: [u32; 2] = qnc_filmstrip::handed::THUMB_SIZE;
+/// The size every picture is decoded and kept at (user 2026-11-28: "SigLIP bi trebao gledati AI
+/// kadrove"): the size SigLIP looks at, so it decodes nothing again; the strip keeps it.
+pub const LOOK_SIZE: [u32; 2] = [384, 216];
 const MOST_A_SECOND: f64 = 2.0;
 /// Pictures decoded in one decoder call.
 const BATCH: usize = 16;
@@ -320,7 +324,7 @@ pub fn analyse_file_with(clip_id: &str, codec: &str, path: &Path, pace: &Pace<'_
             let decoded: Vec<Result<(), String>> = std::thread::scope(|scope| {
                 let running: Vec<_> = work
                     .iter()
-                    .map(|(folder, inputs)| scope.spawn(|| extractor.decode_pictures_with_cancel(codec, inputs, PICTURE, folder, pace.cancel).map_err(|e| e.to_string())))
+                    .map(|(folder, inputs)| scope.spawn(|| extractor.decode_pictures_with_cancel(codec, inputs, LOOK_SIZE, folder, pace.cancel).map_err(|e| e.to_string())))
                     .collect();
                 running.into_iter().map(|thread| thread.join().unwrap_or_else(|_| Err("a decoder thread failed".into()))).collect()
             });
@@ -330,14 +334,16 @@ pub fn analyse_file_with(clip_id: &str, codec: &str, path: &Path, pace: &Pace<'_
                     let file = folder.join(format!("{n:03}.jpg"));
                     let Ok(image) = image::open(&file) else { continue };
                     let entry = (g * decoders() + b) * BATCH + n;
-                    // Every picture's JPEG is kept (the clip's strip); the filmstrip's places take theirs.
+                    // The shots are found, and the filmstrip's thumbnails made, at the filmstrip's
+                    // size as before; every picture's JPEG is kept at SigLIP's size (the clip's strip).
+                    let small = image.resize_exact(PICTURE[0], PICTURE[1], image::imageops::FilterType::Triangle);
                     if let Ok(jpeg) = fs::read(&file) {
                         if nearest.contains(&entry) {
-                            kept.insert(entry, jpeg.clone());
+                            kept.insert(entry, small_jpeg(&small)?);
                         }
                         every_jpeg.push((shown, jpeg));
                     }
-                    let grey = image.into_luma8();
+                    let grey = small.into_luma8();
                     pictures.push(qnc_shot_detect::Picture { frame: shown, width: grey.width() as usize, height: grey.height() as usize, luma: grey.into_raw() });
                 }
             }
@@ -394,6 +400,13 @@ fn strip_folder(reader: &SettingsReader, settings: &WorkSettings) -> Option<(Pat
         .and_then(|dir| dir.ok_or_else(|| qnc_ui_text::text("import.import_needs_local_access_project_folder").to_string()))
         .and_then(|dir| settings.ai_shots_location(&dir).map_err(|e| e.message));
     found.map_err(|error| log(format!("shot-analysis strips not kept: {error}"))).ok()
+}
+
+/// A filmstrip thumbnail as JPEG.
+fn small_jpeg(image: &image::DynamicImage) -> Result<Vec<u8>, String> {
+    let mut jpeg = Vec::new();
+    image.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)).map_err(|e| e.to_string())?;
+    Ok(jpeg)
 }
 
 /// The file of the clip's strip in the AI shots folder (its own folder, beside the shots' posters).

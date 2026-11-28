@@ -28,7 +28,7 @@ pub const MODULE_ID: &str = "qnc.module.shot-content-run";
 
 /// The pictures decoded for a shot: its poster and what the model is given (the model makes it
 /// square itself).
-const PICTURE: [u32; 2] = [384, 216];
+const PICTURE: [u32; 2] = qnc_shot_analysis::LOOK_SIZE;
 
 /// Looks at every clip of the project whose usable parts are not looked at yet by the model of
 /// this host; returns how many it kept. Nothing is done when the project has AI off or this host
@@ -115,26 +115,41 @@ pub fn look_missing(reader: &SettingsReader, settings: &WorkSettings, local_medi
             qnc_shot_content_db::save(&db, ClipContent { clip_id, model: model.clone(), parts: Vec::new(), error: why, took_ms: 0 }, lease.clone())?;
             continue;
         }
-        let Some(path) = local_media(&shots.media_uri) else {
-            log(format!("shot-content clip={clip_id} skipped: the original is not on this computer"));
-            continue;
+        // The pictures the shot analysis kept at SigLIP's size (user 2026-11-28: "SigLIP bi trebao
+        // gledati AI kadrove"): nothing is decoded again and the original is not needed. A clip
+        // analysed before has its strip at the filmstrip's size: its original is decoded as before.
+        let strip = large_strip(&shots, &ai_shots);
+        let file = match &strip {
+            Some(_) => None,
+            None => {
+                let Some(path) = local_media(&shots.media_uri) else {
+                    log(format!("shot-content clip={clip_id} skipped: the original is not on this computer"));
+                    continue;
+                };
+                // The picture codec as the clip's saved record has it (never a probe).
+                let codec = catalog.read(&clip_id)?.and_then(|clip| qnc_filmstrip::original_picture_codec(&clip.clip.snapshot));
+                let Some(codec) = codec else {
+                    qnc_shot_content_db::save(&db, ClipContent { clip_id, model: model.clone(), parts: Vec::new(), error: qnc_ui_text::text("shots.codec_not_read").into(), took_ms: 0 }, lease.clone())?;
+                    continue;
+                };
+                Some((path, codec))
+            }
         };
-        // The picture codec as the clip's saved record has it (never a probe).
-        let codec = catalog.read(&clip_id)?.and_then(|clip| qnc_filmstrip::original_picture_codec(&clip.clip.snapshot));
-        let Some(codec) = codec else {
-            qnc_shot_content_db::save(&db, ClipContent { clip_id, model: model.clone(), parts: Vec::new(), error: qnc_ui_text::text("shots.codec_not_read").into(), took_ms: 0 }, lease.clone())?;
-            continue;
+        let look = |parts: &[PartRecord], count: u8, posters: Option<(&Path, &str)>| match (&strip, &file) {
+            (Some(pictures), _) => look_strip(pictures, parts, count, &engine.model, &client, pace, posters),
+            (None, Some((path, codec))) => look_file(&clip_id, codec, path, parts, count, &engine.model, &client, pace, posters),
+            (None, None) => Err(qnc_ui_text::text("shots.no_pictures").to_string()),
         };
         let started = Instant::now();
         let looked = if quick {
             let folder = ai_shots.0.join(&clip_id);
             let base = format!("{}/{clip_id}", ai_shots.1.trim_end_matches('/'));
-            look_file(&clip_id, codec, &path, &units, 1, &engine.model, &client, pace, Some((&folder, &base)))
+            look(&units, 1, Some((&folder, &base)))
         } else {
             // Finely: the parts with more pictures; a shot without one keeps its quick look.
             let before = qnc_shot_content_db::read_clip(&db, &clip_id)?.map(|clip| clip.parts).unwrap_or_default();
             let parts: Vec<PartRecord> = units.iter().filter(|unit| is_part(&unit.camera)).cloned().collect();
-            look_file(&clip_id, codec, &path, &parts, engine.pictures, &engine.model, &client, pace, None).map(|finer| {
+            look(&parts, engine.pictures, None).map(|finer| {
                 before
                     .into_iter()
                     .map(|old| match finer.iter().find(|new| new.from == old.from && new.to == old.to) {
@@ -476,11 +491,73 @@ pub fn look_file(clip_id: &str, codec: &str, path: &Path, parts: &[PartRecord], 
     })();
     let _ = fs::remove_dir_all(&temp);
     let vectors = result?;
-    Ok(parts
+    let wanted: Vec<(usize, u64)> = wanted.iter().map(|&(part, _, at)| (part, at)).collect();
+    Ok(contents(parts, &wanted, &vectors, count, posters))
+}
+
+/// The pictures of a clip's strip when the shot analysis kept them at SigLIP's size (user
+/// 2026-11-28), read from the project's AI shots folder; `None` for a strip made before (its
+/// pictures at the filmstrip's size), or none.
+fn large_strip(shots: &qnc_shot_db::ClipShots, ai_shots: &(PathBuf, String)) -> Option<Vec<(u64, Vec<u8>)>> {
+    let strip = shots.strip.as_ref()?;
+    let relative = strip.uri.strip_prefix(ai_shots.1.trim_end_matches('/'))?.trim_start_matches('/');
+    if relative.split('/').any(|part| part.is_empty() || part == "..") {
+        return None;
+    }
+    let bytes = fs::read(relative.split('/').fold(ai_shots.0.clone(), |path, part| path.join(part))).ok()?;
+    let pictures: Vec<(u64, Vec<u8>)> = strip.pictures.iter().filter_map(|picture| Some((picture.frame, bytes.get(picture.offset as usize..)?.get(..picture.len as usize)?.to_vec()))).collect();
+    let width = pictures.first().and_then(|(_, jpeg)| image::ImageReader::new(std::io::Cursor::new(jpeg)).with_guessed_format().ok()?.into_dimensions().ok()).map(|(width, _)| width)?;
+    (width >= PICTURE[0]).then_some(pictures)
+}
+
+/// As `look_file`, from the pictures the shot analysis kept (`pictures`: frame and JPEG, in the
+/// order of the clip): each chosen frame takes the kept picture nearest it inside the part.
+fn look_strip(pictures: &[(u64, Vec<u8>)], parts: &[PartRecord], count: u8, model: &Path, client: &qnc_shot_content::ContentClient, pace: &Pace<'_>, posters: Option<(&Path, &str)>) -> Result<Vec<PartContent>, String> {
+    let nearest = |frame: u64| pictures.iter().enumerate().min_by_key(|(_, (at, _))| at.abs_diff(frame)).map(|(index, (at, _))| (index, *at));
+    let mut wanted: Vec<(usize, usize, u64)> = Vec::new(); // (part, picture, shown frame)
+    for (n, part) in parts.iter().enumerate() {
+        let mut taken: Vec<usize> = Vec::new();
+        for frame in chosen_frames(part, count) {
+            let Some((index, at)) = nearest(frame) else { continue };
+            if (part.from..=part.to).contains(&at) && !taken.contains(&index) {
+                taken.push(index);
+                wanted.push((n, index, at));
+            }
+        }
+    }
+    if wanted.is_empty() {
+        return Err(qnc_ui_text::text("shots.no_pictures").into());
+    }
+    let mut vectors = Vec::with_capacity(wanted.len());
+    for batch in wanted.chunks(qnc_shot_content::MOST_AT_ONCE) {
+        if !wait_for_player(pace) {
+            return Err(qnc_ui_text::text("shots.stopped").into());
+        }
+        // The first picture of a shot is its poster (the sharpest), kept in the project.
+        if let Some((folder, _)) = posters {
+            fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+            for (part, index, _) in batch {
+                let poster = folder.join(poster_name(&parts[*part]));
+                if !poster.is_file() {
+                    fs::write(&poster, &pictures[*index].1).map_err(|e| e.to_string())?;
+                }
+            }
+        }
+        let request = qnc_shot_content::PicturesRequest { model: qnc_ai_catalog::model_name(model), pictures: batch.iter().map(|(_, index, _)| qnc_plugin_process::Bytes(pictures[*index].1.clone())).collect() };
+        vectors.extend(client.pictures(&request)?);
+    }
+    let wanted: Vec<(usize, u64)> = wanted.iter().map(|&(part, _, at)| (part, at)).collect();
+    Ok(contents(parts, &wanted, &vectors, count, posters))
+}
+
+/// The content of each part from the vectors of its pictures (`wanted`: the part and the frame of
+/// each picture, in the order of `vectors`).
+fn contents(parts: &[PartRecord], wanted: &[(usize, u64)], vectors: &[Vec<f32>], count: u8, posters: Option<(&Path, &str)>) -> Vec<PartContent> {
+    parts
         .iter()
         .enumerate()
         .filter_map(|(n, part)| {
-            let of_part: Vec<(&Vec<f32>, u64)> = wanted.iter().zip(&vectors).filter(|((p, _, _), _)| *p == n).map(|((_, _, at), vector)| (vector, *at)).collect();
+            let of_part: Vec<(&Vec<f32>, u64)> = wanted.iter().zip(vectors).filter(|((p, _), _)| *p == n).map(|((_, at), vector)| (vector, *at)).collect();
             (!of_part.is_empty()).then(|| PartContent {
                 from: part.from,
                 to: part.to,
@@ -491,7 +568,7 @@ pub fn look_file(clip_id: &str, codec: &str, path: &Path, parts: &[PartRecord], 
                 fine: count > 1,
             })
         })
-        .collect())
+        .collect()
 }
 
 /// The file name of a shot's poster.
@@ -536,6 +613,25 @@ fn log(line: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// User 2026-11-28 ("SigLIP bi trebao gledati AI kadrove"): a strip the shot analysis kept at
+    /// SigLIP's size is looked at, one kept at the filmstrip's size (made before) is not.
+    #[test]
+    fn a_strip_at_siglips_size_is_looked_at_one_at_the_filmstrips_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = "qnc://local/source/project-p/file/products/ai_shots";
+        let jpeg = |[width, height]: [u32; 2]| {
+            let mut bytes = Vec::new();
+            image::RgbImage::new(width, height).write_with_encoder(image::codecs::jpeg::JpegEncoder::new(&mut bytes)).unwrap();
+            (0u64, bytes)
+        };
+        let shots = |strip| qnc_shot_db::ClipShots { clip_id: "c".into(), media_uri: "qnc://x".into(), pictures: 1, shots: Vec::new(), parts: Vec::new(), error: String::new(), took_ms: 0, strip: Some(strip) };
+        let ai_shots = (dir.path().to_path_buf(), base.to_string());
+        let large = qnc_shot_analysis::write_strip(dir.path(), base, "c", &[jpeg(PICTURE)]).unwrap();
+        assert_eq!(large_strip(&shots(large), &ai_shots).map(|pictures| pictures.len()), Some(1));
+        let small = qnc_shot_analysis::write_strip(dir.path(), base, "c", &[jpeg(qnc_filmstrip::handed::THUMB_SIZE)]).unwrap();
+        assert!(large_strip(&shots(small), &ai_shots).is_none(), "a strip made before: the original is decoded");
+    }
 
     fn part(from: u64, to: u64, key: u64) -> PartRecord {
         PartRecord { from, to, camera: "steady".into(), key_frame: key }

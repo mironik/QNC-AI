@@ -18,10 +18,31 @@ impl Engine {
         let folder = qnc_ai_catalog::installed_model(name)?;
         let folder = folder.as_path();
         if self.model.as_ref().map(|(loaded, _)| loaded.as_path()) != Some(folder) {
-            self.model = Some((folder.to_path_buf(), Siglip::load(folder)?));
+            let mut model = Siglip::load(folder)?;
+            // The pictures on ONNX Runtime when the model has its picture side as ONNX and the
+            // runtime is beside this program (user 2026-11-28: SigLIP 2.3x faster, the same
+            // vectors); else on candle as before.
+            match runtime().and_then(|runtime| model.use_onnx(folder, &runtime)) {
+                Ok(()) => log("siglip pictures on onnx runtime".into()),
+                Err(error) => log(format!("siglip pictures on candle: {error}")),
+            }
+            self.model = Some((folder.to_path_buf(), model));
         }
         Ok(&self.model.as_ref().expect("just loaded").1)
     }
+}
+
+/// The ONNX Runtime library beside this program (named as this system names it), as Florence-2
+/// finds it.
+fn runtime() -> Result<PathBuf, String> {
+    let name = format!("{}onnxruntime{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX);
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("the program has no folder")?;
+    Some(dir.join(&name)).filter(|path| path.is_file()).ok_or_else(|| format!("{name} is not in {}", dir.display()))
+}
+
+fn log(line: String) {
+    qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, line);
 }
 
 impl qnc_shot_content::Engine for Engine {

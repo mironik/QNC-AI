@@ -337,7 +337,9 @@ fn placed_pictures(clip_id: &str, total: u64, jpegs: &[(u64, Vec<u8>)]) -> Optio
     let pictures: Vec<(u64, FilmstripFrameAsset)> = jpegs
         .iter()
         .filter_map(|(frame, jpeg)| {
-            let image = qnc_image_assets::decode_thumbnail(jpeg).ok()?;
+            // The strip keeps its pictures at SigLIP's size (user 2026-11-28); the timeline holds
+            // them at the filmstrip's.
+            let image = qnc_image_assets::decode_thumbnail_within(jpeg, qnc_filmstrip::handed::THUMB_SIZE).ok()?;
             Some((*frame, FilmstripFrameAsset { index: 0, seek_sec: 0.0, uri: format!("ai-strip:{clip_id}:{frame}"), image }))
         })
         .collect();

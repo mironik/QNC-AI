@@ -24,7 +24,13 @@ pub struct Siglip {
     max_len: usize,
     lowercase: bool,
     device: Device,
+    /// The picture side on ONNX Runtime (user 2026-11-28: measured 137 ms a picture against candle's
+    /// 320, the same vectors); `None`: candle.
+    vision: Option<std::sync::Mutex<ort::session::Session>>,
 }
+
+/// The picture side of the model on ONNX Runtime, beside the safetensors (the Florence-2 layout).
+pub const VISION_ONNX: &str = "onnx/vision_model.onnx";
 
 impl Siglip {
     /// The model of `folder`.
@@ -57,7 +63,28 @@ impl Siglip {
             max_len: config.text_config.max_position_embeddings,
             lowercase: second,
             device,
+            vision: None,
         })
+    }
+
+    /// The pictures looked at on ONNX Runtime (`runtime`: its library) when the model folder has
+    /// the picture side as ONNX (`VISION_ONNX`); the texts stay on candle. A computer without them
+    /// keeps candle: the error says why.
+    pub fn use_onnx(&mut self, folder: &Path, runtime: &Path) -> Result<(), String> {
+        let model = folder.join(VISION_ONNX);
+        if !model.is_file() {
+            return Err(format!("{} is not there", model.display()));
+        }
+        ort::init_from(runtime.to_string_lossy()).commit().map_err(err)?;
+        let threads = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+        let session = ort::session::Session::builder().and_then(|builder| builder.with_intra_threads(threads)).and_then(|builder| builder.commit_from_file(&model)).map_err(err)?;
+        self.vision = Some(std::sync::Mutex::new(session));
+        Ok(())
+    }
+
+    /// Whether the pictures are looked at on ONNX Runtime.
+    pub fn on_onnx(&self) -> bool {
+        self.vision.is_some()
     }
 
     /// The vector of each picture (unit length), in the order given.
@@ -73,6 +100,14 @@ impl Siglip {
             for channel in 0..3 {
                 data.extend(square.pixels().map(|p| f32::from(p.0[channel]) / 127.5 - 1.0));
             }
+        }
+        if let Some(vision) = &self.vision {
+            let mut session = vision.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let input = ort::value::Tensor::from_array(([pictures.len(), 3, side, side], data)).map_err(err)?;
+            let out = session.run(ort::inputs!["pixel_values" => input]).map_err(err)?;
+            let (shape, values) = out["pooler_output"].try_extract_tensor::<f32>().map_err(err)?;
+            let width = shape.get(1).copied().unwrap_or(0).max(1) as usize;
+            return Ok(values.chunks(width).map(unit).collect());
         }
         let input = Tensor::from_vec(data, (pictures.len(), 3, side, side), &self.device).map_err(err)?;
         rows(&self.model.get_image_features(&input).map_err(err)?)
@@ -111,13 +146,13 @@ impl Siglip {
 /// The rows of a 2-D tensor, each made unit length.
 fn rows(tensor: &Tensor) -> Result<Vec<Vec<f32>>, String> {
     let rows: Vec<Vec<f32>> = tensor.to_vec2::<f32>().map_err(err)?;
-    Ok(rows
-        .into_iter()
-        .map(|row| {
-            let norm = row.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
-            row.into_iter().map(|v| v / norm).collect()
-        })
-        .collect())
+    Ok(rows.iter().map(|row| unit(row)).collect())
+}
+
+/// A vector made unit length.
+fn unit(row: &[f32]) -> Vec<f32> {
+    let norm = row.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
+    row.iter().map(|v| v / norm).collect()
 }
 
 fn err(error: impl std::fmt::Display) -> String {

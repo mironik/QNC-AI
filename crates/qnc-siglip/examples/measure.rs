@@ -8,6 +8,8 @@ fn main() -> Result<(), String> {
         return Err("measure <model folder> <folder of .jpg> [count]".into());
     };
     let count: usize = rest.first().and_then(|count| count.parse().ok()).unwrap_or(32);
+    // With an ONNX Runtime library after the count, the pictures are timed on it too and compared.
+    let runtime = rest.get(1).map(std::path::PathBuf::from);
     let started = std::time::Instant::now();
     let model = qnc_siglip::Siglip::load(std::path::Path::new(folder))?;
     println!("load {} ms, threads {}", started.elapsed().as_millis(), std::thread::available_parallelism().map_or(0, |n| n.get()));
@@ -28,6 +30,17 @@ fn main() -> Result<(), String> {
         }
         let ms = started.elapsed().as_secs_f64() * 1000.0;
         println!("batch {batch:>2}: {:.0} ms for {} pictures, {:.0} ms a picture", ms, images.len(), ms / images.len() as f64);
+    }
+    if let Some(runtime) = runtime {
+        let candle: Vec<Vec<f32>> = images.chunks(8).map(|chunk| model.pictures(chunk)).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect();
+        let mut onnx = qnc_siglip::Siglip::load(std::path::Path::new(folder))?;
+        onnx.use_onnx(std::path::Path::new(folder), &runtime)?;
+        onnx.pictures(&images[..1])?;
+        let started = std::time::Instant::now();
+        let vectors: Vec<Vec<f32>> = images.iter().map(|image| onnx.pictures(std::slice::from_ref(image))).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect();
+        let ms = started.elapsed().as_secs_f64() * 1000.0 / images.len() as f64;
+        let least = vectors.iter().zip(&candle).map(|(a, b)| a.iter().zip(b).map(|(x, y)| x * y).sum::<f32>()).fold(1.0f32, f32::min);
+        println!("onnx: {ms:.0} ms a picture, least cosine to candle {least:.4}");
     }
     Ok(())
 }

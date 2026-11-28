@@ -7822,6 +7822,7 @@ dependencies = [
 name = "qnc-shot-content-run"
 version = "0.1.0"
 dependencies = [
+ "image",
  "qnc-ai-catalog",
  "qnc-ai-features",
  "qnc-content-read",
@@ -7994,6 +7995,7 @@ dependencies = [
  "candle-nn",
  "candle-transformers",
  "image",
+ "ort",
  "serde_json",
  "tokenizers",
 ]

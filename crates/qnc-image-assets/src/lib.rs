@@ -15,6 +15,12 @@ pub struct RgbaImage {
 }
 
 pub fn decode_thumbnail(bytes: &[u8]) -> Result<RgbaImage, String> {
+    decode_thumbnail_within(bytes, [320, 180])
+}
+
+/// As [`decode_thumbnail`], made no larger than `most` (its sides kept in proportion): a picture
+/// kept large (the AI shots' strip at SigLIP's size, user 2026-11-28) is held at the size it is shown.
+pub fn decode_thumbnail_within(bytes: &[u8], most: [u32; 2]) -> Result<RgbaImage, String> {
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
         return Err("thumbnail input exceeds limit".into());
     }
@@ -35,7 +41,7 @@ pub fn decode_thumbnail(bytes: &[u8]) -> Result<RgbaImage, String> {
     let decoded = reader
         .decode()
         .map_err(|_| "invalid or oversized thumbnail")?
-        .thumbnail(320, 180)
+        .thumbnail(most[0], most[1])
         .into_rgba8();
     let size = [decoded.width() as usize, decoded.height() as usize];
     let mut key = std::collections::hash_map::DefaultHasher::new();
