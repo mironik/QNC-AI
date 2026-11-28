@@ -3770,6 +3770,7 @@ dependencies = [
  "qnc-title-bar",
  "qnc-tray",
  "qnc-tray-mode",
+ "qnc-tray-presence",
  "qnc-ui-kit",
  "qnc-window-front",
  "qnc-wizard-open",
@@ -4015,6 +4016,7 @@ dependencies = [
  "qnc-tray",
  "qnc-tray-menu",
  "qnc-tray-mode",
+ "qnc-tray-presence",
  "qnc-wizard-open",
  "qnc-wizard-text",
  "qnc-work-settings",
@@ -5812,6 +5814,7 @@ dependencies = [
  "qnc-transcribe-run",
  "qnc-transcript-db",
  "qnc-tray-mode",
+ "qnc-tray-presence",
  "qnc-ui-text",
  "qnc-wave-worker",
  "qnc-work-progress",
@@ -8889,6 +8892,13 @@ dependencies = [
  "qnc-dev-diagnostics",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qnc-tray-presence"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
