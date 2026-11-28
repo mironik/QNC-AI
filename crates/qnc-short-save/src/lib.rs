@@ -21,10 +21,16 @@ pub struct Saved {
     pub part: bool,
 }
 
-/// The save of one short at a time.
+/// A write of a statement, run in the background.
+type Job = Box<dyn FnOnce() -> Result<Saved, String> + Send>;
+
+/// The save of one short at a time: the writes asked meanwhile wait their turn, in order, and each
+/// gives its outcome (audit R-4: a new write replaced the one going on and its outcome was lost,
+/// and a tuning or an Update asked meanwhile was dropped).
 #[derive(Default)]
 pub struct ShortSave {
     pending: Option<Receiver<Result<Saved, String>>>,
+    jobs: std::collections::VecDeque<(&'static str, Job)>,
     /// The SubClip whose IN or OUT was taken on the source timeline: `(shot, clip)`.
     fine_tuning: Option<(String, String)>,
     /// The cut last written for a SubClip (its row is read again after the write).
@@ -122,28 +128,21 @@ impl ShortSave {
         let Some((shot, _)) = self.fine_tuning.take() else { return };
         let (Some((open_shot, clip_id, saved)), Some(cut), Some(target)) = (open, marks, target) else { return };
         let already = self.written.as_ref().is_some_and(|(id, written)| *id == shot && *written == cut);
-        if open_shot != shot || cut == saved || already || self.pending.is_some() {
+        if open_shot != shot || cut == saved || already {
             return;
         }
         log(&format!("short-save fine tuning {shot} {saved:?} -> {cut:?}"));
         self.written = Some((shot.clone(), cut));
         let (tc_in, tc_out) = self.labels(clip_id, cut);
         let (target, clip_id) = (target.clone(), clip_id.to_string());
-        let (sender, receiver) = mpsc::channel();
-        let started = std::thread::Builder::new().name("qnc-short-trim".into()).spawn(move || {
-            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false });
-            let _ = sender.send(trimmed);
-        });
-        if started.is_ok() {
-            self.pending = Some(receiver);
-        }
+        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false }));
     }
 
     /// Update of the open statement (user 2026-11-09): the IN/OUT its source timeline shows now
     /// become its IN/OUT, however they got there (keys, a drag).
     /// Adds the shown clip's IN/OUT as a part of the chosen statement, in the background.
     pub fn add_part(&mut self, open: Option<OpenShort<'_>>, shown_clip: Option<&str>, marks: Option<(u64, u64)>, target: Option<&ProjectDbTarget>) -> bool {
-        let (true, Some((shot, _, _)), Some(clip), Some(cut), Some(target), None) = (can_add_part(open, shown_clip, marks), open, shown_clip, marks, target, &self.pending) else { return true };
+        let (true, Some((shot, _, _)), Some(clip), Some(cut), Some(target)) = (can_add_part(open, shown_clip, marks), open, shown_clip, marks, target) else { return true };
         // How it joins the part before it is asked first (user 2026-11-23: Cut, Smooth or Blic,
         // "odmah pri dodavanju"); nothing is written until it is answered.
         self.joining = Some(Joining { shot_id: shot.to_string(), clip_id: clip.to_string(), marks: cut, target: target.clone() });
@@ -154,30 +153,16 @@ impl ShortSave {
     fn write_part(&mut self, joining: Joining, join: qnc_virtual_shots::JoinKind) {
         let Joining { shot_id: shot, clip_id, marks: cut, target } = joining;
         log(&format!("short-save part {shot} {clip_id} {cut:?} join={}", join.code()));
-        let (sender, receiver) = mpsc::channel();
-        let started = std::thread::Builder::new().name("qnc-short-part".into()).spawn(move || {
-            let added = qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: true });
-            let _ = sender.send(added);
-        });
-        if started.is_ok() {
-            self.pending = Some(receiver);
-        }
+        self.run("qnc-short-part", move || qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: true }));
     }
 
     pub fn update(&mut self, open: Option<OpenShort<'_>>, shown_clip: Option<&str>, marks: Option<(u64, u64)>, target: Option<&ProjectDbTarget>) -> bool {
-        let (Some((shot, clip_id, _)), Some(cut), Some(target), None) = (open.filter(|open| changed(Some(*open), shown_clip, marks)), marks, target, &self.pending) else { return true };
+        let (Some((shot, clip_id, _)), Some(cut), Some(target)) = (open.filter(|open| changed(Some(*open), shown_clip, marks)), marks, target) else { return true };
         log(&format!("short-save update {shot} -> {cut:?}"));
         self.written = Some((shot.to_string(), cut));
         let (tc_in, tc_out) = self.labels(clip_id, cut);
         let (target, shot, clip_id) = (target.clone(), shot.to_string(), clip_id.to_string());
-        let (sender, receiver) = mpsc::channel();
-        let started = std::thread::Builder::new().name("qnc-short-trim".into()).spawn(move || {
-            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false });
-            let _ = sender.send(trimmed);
-        });
-        if started.is_ok() {
-            self.pending = Some(receiver);
-        }
+        self.run("qnc-short-trim", move || qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false }));
         true
     }
 
@@ -220,20 +205,15 @@ impl ShortSave {
     fn write(&mut self, writing: Writing) -> Result<(), String> {
         let (tc_in, tc_out) = self.labels(&writing.clip_id, writing.marks);
         let Writing { clip_id, name, marks: (in_frame, out_frame), target, project_id, caption: (caption_name, caption_role) } = writing;
-        let (sender, receiver) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("qnc-short-save".into())
-            .spawn(move || {
-                let saved = qnc_virtual_shots::save_short_now(&target, &project_id, &clip_id, &name, in_frame, out_frame, (&tc_in, &tc_out)).and_then(|shot| {
+        self.run("qnc-short-save", move || {
+            let saved = qnc_virtual_shots::save_short_now(&target, &project_id, &clip_id, &name, in_frame, out_frame, (&tc_in, &tc_out)).and_then(|shot| {
                     if !caption_name.trim().is_empty() || !caption_role.trim().is_empty() {
                         qnc_virtual_shots::set_caption_now(&target, &shot.shot_id, &caption_name, &caption_role)?;
                     }
                     Ok(Saved { shot_id: shot.shot_id, clip_id, marks: (in_frame, out_frame), part: false })
                 });
-                let _ = sender.send(saved.map_err(|error| error.to_string()));
-            })
-            .map_err(|error| error.to_string())?;
-        self.pending = Some(receiver);
+            saved.map_err(|error| error.to_string())
+        });
         Ok(())
     }
 
@@ -310,21 +290,16 @@ impl ShortSave {
             return false;
         }
         let Some(asked) = self.asked.take() else { return true };
-        if action_id == CANCEL || self.pending.is_some() {
+        if action_id == CANCEL {
             return true;
         }
         log(&format!("short-save overwrites {}", asked.shot_id));
         let (tc_in, tc_out) = self.labels(&asked.clip_id, asked.marks);
-        let (sender, receiver) = mpsc::channel();
-        let started = std::thread::Builder::new().name("qnc-short-overwrite".into()).spawn(move || {
+        self.run("qnc-short-overwrite", move || {
             let (in_frame, out_frame) = asked.marks;
-            let written = qnc_virtual_shots::trim_short_now(&asked.target, &asked.shot_id, in_frame, out_frame, (&tc_in, &tc_out))
-                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, part: false });
-            let _ = sender.send(written);
+            qnc_virtual_shots::trim_short_now(&asked.target, &asked.shot_id, in_frame, out_frame, (&tc_in, &tc_out))
+                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, part: false })
         });
-        if started.is_ok() {
-            self.pending = Some(receiver);
-        }
         true
     }
 
@@ -338,9 +313,34 @@ impl ShortSave {
         self.pending = None;
         match &outcome {
             Ok(saved) => log(&format!("short-save saved {} clip={} marks={:?}", saved.shot_id, saved.clip_id, saved.marks)),
-            Err(error) => log(&format!("short-save failed: {error}")),
+            Err(error) => {
+                log(&format!("short-save failed: {error}"));
+                // The cut not written is not remembered as written: it can be written again.
+                self.written = None;
+            }
         }
+        self.next();
         Some(outcome)
+    }
+
+    /// `job` is written after the writes asked before it, one at a time.
+    fn run(&mut self, name: &'static str, job: impl FnOnce() -> Result<Saved, String> + Send + 'static) {
+        self.jobs.push_back((name, Box::new(job)));
+        self.next();
+    }
+
+    /// The next write waiting, once none goes on.
+    fn next(&mut self) {
+        while self.pending.is_none() {
+            let Some((name, job)) = self.jobs.pop_front() else { return };
+            let (sender, receiver) = mpsc::channel();
+            match std::thread::Builder::new().name(name.into()).spawn(move || {
+                let _ = sender.send(job());
+            }) {
+                Ok(_) => self.pending = Some(receiver),
+                Err(error) => log(&format!("short-save not started: {error}")),
+            }
+        }
     }
 }
 
@@ -360,6 +360,34 @@ mod tests {
 
     fn clip(imported: bool) -> ClipRow {
         ClipRow { clip_id: "c".into(), name: "C".into(), imported, ..ClipRow::default() }
+    }
+
+    /// Audit R-4: writes asked while one goes on wait their turn, each gives its outcome in order,
+    /// and a cut that failed is not remembered as written.
+    #[test]
+    fn every_write_gives_its_outcome_in_turn_and_a_failed_cut_can_be_written_again() {
+        let mut save = ShortSave::new();
+        let (go, wait) = mpsc::channel::<()>();
+        let saved = |id: &str| Saved { shot_id: id.into(), clip_id: "c".into(), marks: (1, 2), part: false };
+        let first = saved("first");
+        save.run("t", move || {
+            let _ = wait.recv();
+            Ok(first)
+        });
+        let second = saved("second");
+        save.run("t", move || Ok(second));
+        save.run("t", || Err("busy".into()));
+        save.written = Some(("shot".into(), (1, 2)));
+        assert_eq!(save.jobs.len(), 2, "one write at a time, the others wait");
+        assert!(save.poll().is_none());
+        go.send(()).unwrap();
+        let mut outcomes = Vec::new();
+        let started = std::time::Instant::now();
+        while outcomes.len() < 3 && started.elapsed().as_secs() < 5 {
+            outcomes.extend(save.poll());
+        }
+        assert_eq!(outcomes, [Ok(saved("first")), Ok(saved("second")), Err("busy".to_string())]);
+        assert!(save.written.is_none(), "the cut that failed can be written again");
     }
 
     #[test]
