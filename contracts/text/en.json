@@ -1000,6 +1000,7 @@
     "sheet.tv_prilog": "TV package (OFF / editing)",
     "header.no_sheet": "There is no story sheet to fill in.",
     "header.slug_needed": "Write the name of the story: the project is named by it.",
+    "header.base_copy_failed": "The project is made, but the clips and statements of its base are not copied yet ({error}). Confirm the header again to copy them.",
     "header.title": "Header of the story",
     "header.add_name": "+ add",
     "header.write": "Write the story",

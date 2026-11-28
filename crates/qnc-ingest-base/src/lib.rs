@@ -425,7 +425,9 @@ pub fn copy_base_into_story(root: &Path, base_id: &str, story_id: &str) -> Resul
     let (base_file, _) = store.project_db_binding(base_id)?;
     let (story_file, story_uri) = store.project_db_binding(story_id)?;
     prepare_story(&story_file, &story_uri)?;
-    copy_base_records(&base_file, &story_file)
+    let copied = copy_base_records(&base_file, &story_file)?;
+    copy_done(&store, story_id, base_id)?;
+    Ok(copied)
 }
 
 /// The story's databases made by the same schema as the base's (user 2026-11-27: "uskladi baze po
@@ -623,6 +625,86 @@ fn write_one_story_base(store: &ProjectStore, story_id: &str, base: &qnc_project
     )
     .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+/// The table of a story's own database with the copies of bases into it (audit R-1): a row is written
+/// before a copy (`copied_at_utc` empty) and completed when the copy is done, so a copy that failed is
+/// known and done again. A story made before has no such table: nothing is due in it.
+const COPIES_TABLE: &str = "CREATE TABLE IF NOT EXISTS story_base_copies (
+    base_id TEXT PRIMARY KEY,
+    copied_at_utc TEXT
+)";
+
+fn story_connection(store: &ProjectStore, story_id: &str) -> Result<rusqlite::Connection, String> {
+    let (file, _) = store.project_db_binding(story_id)?;
+    let conn = rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|error| error.to_string())?;
+    conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
+    // As the owners keep it: a rollback journal is kept (a project's folder may not delete it), WAL stays.
+    let mode: String = conn.query_row("PRAGMA journal_mode", [], |row| row.get(0)).map_err(|error| error.to_string())?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        conn.query_row("PRAGMA journal_mode = PERSIST", [], |row| row.get::<_, String>(0)).map_err(|error| error.to_string())?;
+    }
+    Ok(conn)
+}
+
+/// The copy of the base `base_id` into the story `story_id` is due: said in the story before the copy
+/// is made, so a copy that fails (or a process that ends in between) is done again
+/// ([`finish_copies`]).
+pub fn copy_due(root: &Path, story_id: &str, base_id: &str) -> Result<(), String> {
+    let conn = story_connection(&ProjectStore::open(root)?, story_id)?;
+    conn.execute_batch(COPIES_TABLE).map_err(|error| error.to_string())?;
+    conn.execute("INSERT OR IGNORE INTO story_base_copies (base_id, copied_at_utc) VALUES (?1, NULL)", [base_id]).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn copy_done(store: &ProjectStore, story_id: &str, base_id: &str) -> Result<(), String> {
+    let conn = story_connection(store, story_id)?;
+    conn.execute_batch(COPIES_TABLE).map_err(|error| error.to_string())?;
+    conn.execute(
+        "INSERT INTO story_base_copies (base_id, copied_at_utc) VALUES (?1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+         ON CONFLICT(base_id) DO UPDATE SET copied_at_utc = excluded.copied_at_utc",
+        [base_id],
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+/// The copies of bases into the story `story_id` that are due and not done (a copy that failed),
+/// made now. Gives how many rows were copied.
+pub fn finish_copies(root: &Path, story_id: &str) -> Result<usize, String> {
+    let store = ProjectStore::open(root)?;
+    let due: Vec<String> = {
+        let conn = story_connection(&store, story_id)?;
+        let has: bool = conn
+            .query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='story_base_copies')", [], |row| row.get(0))
+            .map_err(|error| error.to_string())?;
+        if !has {
+            return Ok(0);
+        }
+        let mut statement = conn.prepare("SELECT base_id FROM story_base_copies WHERE copied_at_utc IS NULL ORDER BY base_id").map_err(|error| error.to_string())?;
+        let rows = statement.query_map([], |row| row.get(0)).map_err(|error| error.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|error| error.to_string())?
+    };
+    let mut copied = 0;
+    for base_id in due {
+        copied += copy_base_into_story(root, &base_id, story_id)?;
+    }
+    Ok(copied)
+}
+
+/// The active project when it is a story's (not an Ingest base): its id.
+pub fn active_story(root: &Path) -> Option<String> {
+    let file = root.join("data").join("qnc-projects.db");
+    let conn = rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    conn.busy_timeout(std::time::Duration::from_secs(5)).ok()?;
+    conn.query_row(
+        "SELECT project_id, name FROM public_projects WHERE project_id = (SELECT value FROM public_app_settings WHERE key = 'active_project_id')",
+        [],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+    )
+    .ok()
+    .filter(|(_, name)| !name.starts_with(NAME_PREFIX))
+    .map(|(id, _)| id)
 }
 
 /// The story worked on last: the project that took a base last, a base other than `but` (its id
@@ -1175,6 +1257,16 @@ mod tests {
         assert_eq!(all(&root).unwrap().len(), 1, "the story's project is no base");
         // The copy of the base makes the story by the owners' schema first (user 2026-11-27: AI Media
         // Assist read no clips, the copy had made the tables without the content store's views).
+        // Audit R-1: the copy is said to be due before it is made; a story that has one due gets it
+        // when it is finished, once, and a copy that cannot be made stays due.
+        assert_eq!(active_story(&root).as_deref(), Some(story.as_str()));
+        assert_eq!(finish_copies(&root, &story).unwrap(), 0, "a story with no copy due");
+        copy_due(&root, &story, &base.id).unwrap();
+        assert!(finish_copies(&root, &story).is_ok(), "the copy due is made");
+        assert_eq!(finish_copies(&root, &story).unwrap(), 0, "and is due no more");
+        copy_due(&root, &story, "a base that is gone").unwrap();
+        assert!(finish_copies(&root, &story).is_err(), "a copy that cannot be made is said");
+        assert!(finish_copies(&root, &story).is_err(), "and stays due");
         copy_base_into_story(&root, &base.id, &story).unwrap();
         {
             let store = ProjectStore::open(&root).unwrap();

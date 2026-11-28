@@ -96,6 +96,8 @@ pub struct StoryHeader {
     asks: bool,
     /// A confirm was kept in the project.
     done: bool,
+    /// What was kept before the confirm being written: put back when it is refused (audit R-1).
+    kept_before: Option<BTreeMap<String, Value>>,
 }
 
 impl std::fmt::Debug for StoryHeader {
@@ -135,7 +137,9 @@ impl StoryHeader {
             // it made opens without the overlay (it was just filled).
             let (made, saving) = (self.made.take(), self.saving.take());
             let just_made = saving.is_some() || (made.is_some() && made == key);
-            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, asks: self.asks, done: self.done, ..Self::default() };
+            // What was typed stays while that keep runs: a refused one opens the overlay with it.
+            let draft = if saving.is_some() { std::mem::take(&mut self.draft) } else { BTreeMap::new() };
+            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, draft, asks: self.asks, done: self.done, ..Self::default() };
             self.quiet = just_made;
             if let Some(target) = target.cloned() {
                 let (send, receive) = mpsc::channel();
@@ -164,9 +168,14 @@ impl StoryHeader {
                     self.message.clear();
                     self.made = made;
                     self.done = true;
+                    self.kept_before = None;
                 }
                 Err(error) => {
-                    // Not kept: the overlay opens again with what was typed.
+                    // Not kept: the overlay opens again with what was typed, and the header shown is
+                    // what the project keeps.
+                    if let Some(kept) = self.kept_before.take() {
+                        self.kept = kept;
+                    }
                     self.message = error;
                     self.open = true;
                 }
@@ -244,7 +253,7 @@ impl StoryHeader {
             };
             values.insert(field.path.clone(), value);
         }
-        self.kept = values.clone();
+        self.kept_before = Some(std::mem::replace(&mut self.kept, values.clone()));
         self.open = false;
         // The name of the story (`slug`) names a project made from a base.
         let name = values.get(SLUG).and_then(Value::as_str).unwrap_or_default().trim().to_string();
@@ -313,6 +322,14 @@ fn keep_story(target: &ProjectDbTarget, story: StorySheet, name: &str) -> Result
         false => None,
     };
     let Some(base) = base else {
+        // A story whose base was not copied whole when it was made (audit R-1) gets the copy now,
+        // before its header is kept.
+        if let Some(story) = qnc_ingest_base::active_story(&root) {
+            let copied = qnc_ingest_base::finish_copies(&root, &story).map_err(|error| qnc_ui_text::fill("header.base_copy_failed", &[("error", &error)]))?;
+            if copied > 0 {
+                qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("story-header story {story}: base copy finished ({copied} records)"));
+            }
+        }
         return qnc_newsroom_sheet_db::save(target, story).map(|_| None);
     };
     if name.is_empty() {
@@ -323,8 +340,10 @@ fn keep_story(target: &ProjectDbTarget, story: StorySheet, name: &str) -> Result
     qnc_ingest_base::name_base_by_story(&root, &base.id, name)?;
     let project = qnc_ingest_base::take_for_story(&root, &base.id, name, "")?;
     // What the base holds of its source and AI work goes into the project's own database; the
-    // media stay where the import put them (user 2026-11-27: "bazu možeš kopirati").
-    let copied = qnc_ingest_base::copy_base_into_story(&root, &base.id, &project)?;
+    // media stay where the import put them (user 2026-11-27: "bazu možeš kopirati"). The copy is
+    // said to be due first: one that fails is done when the header is confirmed again (audit R-1).
+    qnc_ingest_base::copy_due(&root, &project, &base.id).map_err(|error| qnc_ui_text::fill("header.base_copy_failed", &[("error", &error)]))?;
+    let copied = qnc_ingest_base::copy_base_into_story(&root, &base.id, &project).map_err(|error| qnc_ui_text::fill("header.base_copy_failed", &[("error", &error)]))?;
     let reader = qnc_work_settings::SettingsReader::from_root(&root).map_err(|error| error.to_string())?.with_project(&project);
     let settings = qnc_active_project_read::ActiveProjectReader::from_settings_reader(reader.clone()).read().map_err(|error| error.to_string())?.settings;
     let made = ProjectDbTarget::for_project(&reader, &settings)?;
