@@ -239,7 +239,7 @@ impl Player {
                         active = None;
                         initial_preview = None;
                     }
-                    let pending = state.load.lock().unwrap().take();
+                    let pending = state.load.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
                     if let Some((generation, first_frame, load)) = pending {
                         // Selection may arrive after the generation check above.
                         // Reap the preceding process before reading/preparing its replacement.
@@ -297,7 +297,7 @@ impl Player {
                             initial_preview = None;
                         }
                         let action = action.or_else(|| {
-                            let view = state.view.lock().unwrap().clone();
+                            let view = state.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
                             initial_preview_action(&mut initial_preview, *generation, &view)
                         });
                         match connection.poll(action) {
@@ -351,18 +351,18 @@ impl Player {
         first_frame: u64,
         load: impl FnOnce() -> Result<Launch> + Send + 'static,
     ) {
-        let mut view = self.shared.view.lock().unwrap();
+        let mut view = self.shared.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let generation = self.shared.generation.fetch_add(1, Ordering::AcqRel) + 1;
         *view = View {
             preparing: true,
             ..View::default()
         };
-        *self.shared.load.lock().unwrap() = Some((generation, first_frame, Box::new(load)));
+        *self.shared.load.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((generation, first_frame, Box::new(load)));
     }
     pub fn close(&self) {
-        let mut view = self.shared.view.lock().unwrap();
+        let mut view = self.shared.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.shared.generation.fetch_add(1, Ordering::AcqRel);
-        self.shared.load.lock().unwrap().take();
+        self.shared.load.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
         *view = View::default();
     }
     pub fn send(&self, action: Action) -> Result<()> {
@@ -378,7 +378,7 @@ impl Player {
             .map_err(|_| "Player command queue is full or closed.".into())
     }
     pub fn view(&self) -> View {
-        self.shared.view.lock().unwrap().clone()
+        self.shared.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }
     /// Register a nonblocking display wake-up. It carries no playback state or clock.
     pub fn notify_on_change(&self, notify: impl Fn() + Send + Sync + 'static) {
@@ -401,7 +401,7 @@ fn next_action(queued: &mut std::collections::VecDeque<(u64, Action)>, generatio
 }
 
 fn publish_picture(state: &Shared, generation: u64, picture: Option<Arc<MonitorFrame>>) {
-    let mut current = state.view.lock().unwrap();
+    let mut current = state.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.generation.load(Ordering::Acquire) != generation {
         return;
     }
@@ -442,7 +442,7 @@ fn newer_picture(current: Option<&Arc<MonitorFrame>>, incoming: Option<&Arc<Moni
 }
 
 fn publish(state: &Shared, generation: u64, mut view: View) {
-    let mut current = state.view.lock().unwrap();
+    let mut current = state.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if state.generation.load(Ordering::Acquire) == generation {
         // The state thread took its picture before the frame thread published a newer one:
         // the newer one stays (else the view went back one picture for a moment, seen as a
@@ -488,11 +488,24 @@ fn initial_preview_action(
     Some(Action::Cue(frame))
 }
 
+/// How long dropping a player waits for its worker to end before leaving it to end on its own.
+const DROP_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
 impl Drop for Player {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Release);
+        // The worker ends as it always did, but the thread dropping the player (the form's) waits
+        // for it only a moment (audit C-4: a worker in a load or opening its session held the form
+        // up to 12 s); the rest of its ending is waited for by a thread of its own.
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            let (ended, wait) = mpsc::channel::<()>();
+            let reaper = thread::Builder::new().name("qnc-player-end".into()).spawn(move || {
+                let _ = worker.join();
+                let _ = ended.send(());
+            });
+            if reaper.is_ok() {
+                let _ = wait.recv_timeout(DROP_WAIT);
+            }
         }
     }
 }
@@ -774,7 +787,7 @@ mod tests {
             frame_map: std::path::Path::new("map").into(),
         });
         publish_picture(&shared, 1, Some(picture.clone()));
-        let view = shared.view.lock().unwrap();
+        let view = shared.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(view.reply.is_some());
         assert!(Arc::ptr_eq(view.picture.as_ref().unwrap(), &picture));
         assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -787,7 +800,7 @@ mod tests {
             frame_map: picture.frame_map.clone(),
         });
         publish(&shared, 1, View { picture: Some(older), ..View::default() });
-        let view = shared.view.lock().unwrap();
+        let view = shared.view.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         assert!(Arc::ptr_eq(view.picture.as_ref().unwrap(), &picture));
     }
 
