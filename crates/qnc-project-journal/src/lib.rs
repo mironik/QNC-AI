@@ -287,32 +287,66 @@ pub fn commit(conn: &Connection, id: i64) -> Result<Option<Commit>> {
 /// The Undo and Redo of `module`, from its commits in their order: an undoable commit goes onto
 /// Undo and empties Redo; an `undo` moves the commit it took back onto Redo; a `redo` moves it
 /// back onto Undo. A commit that is neither (a recording) changes neither.
+///
+/// The journal only grows, so the stacks a process worked out are kept and only the commits after
+/// them are read (audit S-6: every read of the story went through the whole journal of the piece).
+/// A journal that is not the one they were worked out from (its last commit not there as it was)
+/// is read again from its start.
 pub fn stacks(conn: &Connection, module: &str) -> Result<Stacks> {
-    let mut stacks = Stacks::default();
     if !ready(conn) {
-        return Ok(stacks);
+        return Ok(Stacks::default());
     }
-    let mut statement = conn.prepare("SELECT id, action, undoable, refers FROM project_journal WHERE module = ?1 ORDER BY id").map_err(err)?;
-    let rows = statement.query_map([module], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, bool>(2)?, row.get::<_, Option<i64>>(3)?))).map_err(err)?;
+    let key = conn.path().filter(|path| !path.is_empty()).map(|path| (path.to_string(), module.to_string()));
+    let known = key.as_ref().and_then(|key| stacks_known().lock().ok()?.get(key).cloned());
+    let (mut last, mut stacks) = match known {
+        Some((id, action, stacks)) if still_there(conn, module, id, &action) => ((id, action), stacks),
+        _ => ((0, String::new()), Stacks::default()),
+    };
+    let mut statement = conn.prepare("SELECT id, action, undoable, refers FROM project_journal WHERE module = ?1 AND id > ?2 ORDER BY id").map_err(err)?;
+    let rows = statement.query_map(params![module, last.0], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, bool>(2)?, row.get::<_, Option<i64>>(3)?))).map_err(err)?;
     for row in rows {
         let (id, action, undoable, refers) = row.map_err(err)?;
-        match (action.as_str(), refers) {
-            ("undo", Some(target)) => {
-                stacks.undo.retain(|kept| *kept != target);
-                stacks.redo.push(target);
-            }
-            ("redo", Some(target)) => {
-                stacks.redo.retain(|kept| *kept != target);
-                stacks.undo.push(target);
-            }
-            _ if undoable => {
-                stacks.undo.push(id);
-                stacks.redo.clear();
-            }
-            _ => {}
-        }
+        step(&mut stacks, id, &action, undoable, refers);
+        last = (id, action);
+    }
+    if let (Some(key), Ok(mut known)) = (key, stacks_known().lock()) {
+        known.insert(key, (last.0, last.1, stacks.clone()));
     }
     Ok(stacks)
+}
+
+/// The stacks worked out in this process: by database file and piece, the last commit read (its id
+/// and action) and the stacks after it.
+fn stacks_known() -> &'static std::sync::Mutex<std::collections::HashMap<(String, String), (i64, String, Stacks)>> {
+    static KNOWN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<(String, String), (i64, String, Stacks)>>> = std::sync::OnceLock::new();
+    KNOWN.get_or_init(Default::default)
+}
+
+/// The commit `id` of `module` is in the journal with `action` (`0`: nothing was read yet).
+fn still_there(conn: &Connection, module: &str, id: i64, action: &str) -> bool {
+    id == 0
+        || conn
+            .query_row("SELECT action = ?3 FROM project_journal WHERE id = ?1 AND module = ?2", params![id, module, action], |row| row.get(0))
+            .unwrap_or(false)
+}
+
+/// One commit of a piece applied to its stacks.
+fn step(stacks: &mut Stacks, id: i64, action: &str, undoable: bool, refers: Option<i64>) {
+    match (action, refers) {
+        ("undo", Some(target)) => {
+            stacks.undo.retain(|kept| *kept != target);
+            stacks.redo.push(target);
+        }
+        ("redo", Some(target)) => {
+            stacks.redo.retain(|kept| *kept != target);
+            stacks.undo.push(target);
+        }
+        _ if undoable => {
+            stacks.undo.push(id);
+            stacks.redo.clear();
+        }
+        _ => {}
+    }
 }
 
 /// The commits of `module` after the commit `to` (all of them for `0`), the oldest first, with
@@ -533,5 +567,45 @@ mod tests {
         assert_eq!(stacks(&conn, "m").unwrap(), Stacks { undo: vec![a, c], redo: vec![] }, "a new edit empties Redo");
         assert!(stacks(&conn, "other").unwrap().undo.is_empty(), "per piece");
         assert_eq!(commit(&conn, c).unwrap().unwrap().changes.len(), 1);
+    }
+
+    /// Audit S-6: on a database file the stacks are worked on from the commits after the ones read
+    /// before, and they are what reading the whole journal gives; a journal made again in the same
+    /// file is read from its start.
+    #[test]
+    fn the_stacks_read_on_from_where_they_were_are_those_of_the_whole_journal() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("project.db");
+        let change = vec![RowChange { table: "t".into(), op: "insert".into(), before: serde_json::Value::Null, after: serde_json::json!({ "id": 1 }) }];
+        let whole = |conn: &Connection| {
+            let mut stacks = Stacks::default();
+            let mut statement = conn.prepare("SELECT id, action, undoable, refers FROM project_journal WHERE module = 'm' ORDER BY id").unwrap();
+            for row in statement.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, bool>(2)?, row.get::<_, Option<i64>>(3)?))).unwrap() {
+                let (id, action, undoable, refers) = row.unwrap();
+                step(&mut stacks, id, &action, undoable, refers);
+            }
+            stacks
+        };
+        {
+            let conn = Connection::open(&file).unwrap();
+            ensure_schema(&conn).unwrap();
+            let add = |action: &str, undoable: bool, refers: Option<i64>| append(&conn, &NewCommit { author: "u".into(), module: "m".into(), action: action.into(), undoable, refers, changes: change.clone() }).unwrap().unwrap();
+            let a = add("edit", true, None);
+            assert_eq!(stacks(&conn, "m").unwrap(), whole(&conn));
+            let b = add("edit", true, None);
+            add("undo", false, Some(b));
+            assert_eq!(stacks(&conn, "m").unwrap(), whole(&conn));
+            add("redo", false, Some(b));
+            add("undo", false, Some(a));
+            assert_eq!(stacks(&conn, "m").unwrap(), whole(&conn));
+            assert_eq!(stacks(&conn, "m").unwrap(), whole(&conn), "read again, nothing new");
+        }
+        // The same file made again: its journal starts anew and is read from its start.
+        std::fs::remove_file(&file).unwrap();
+        let conn = Connection::open(&file).unwrap();
+        ensure_schema(&conn).unwrap();
+        append(&conn, &NewCommit { author: "u".into(), module: "m".into(), action: "record".into(), undoable: false, refers: None, changes: change.clone() }).unwrap();
+        assert_eq!(stacks(&conn, "m").unwrap(), Stacks::default());
+        assert_eq!(stacks(&conn, "m").unwrap(), whole(&conn));
     }
 }
