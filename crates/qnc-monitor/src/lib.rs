@@ -25,7 +25,8 @@ pub struct MonitorPicture<'a> {
     pub generation: u64,
     pub sequence: u64,
     pub size: [usize; 2],
-    pub rgba: &'a [u8],
+    /// The picture as the player shares it (painted without a copy, audit C-5).
+    pub rgba: &'a std::sync::Arc<[u8]>,
     /// Where the player writes these pictures: the program output on an external
     /// screen reads the same map at its own refresh.
     pub frame_map: Option<&'a std::sync::Arc<std::path::Path>>,
@@ -68,7 +69,7 @@ pub fn paint_monitor(ui: &mut Ui, rect: Rect, surface: MonitorSurface<'_>) -> Mo
             paint_placeholder(ui, rect, surface.chrome, qnc_ui_text::text("player.picture_hdmi_output"));
             return MonitorPaint::Message;
         }
-        if qnc_ui_kit::paint_stream_frame(
+        if qnc_ui_kit::paint_stream_frame_shared(
             ui,
             rect.shrink(1.0),
             surface.id,
@@ -235,7 +236,7 @@ mod tests {
                                 generation: 1,
                                 sequence: 4,
                                 size: [2, 1],
-                                rgba: &[255; 8],
+                                rgba: &std::sync::Arc::from([255u8; 8].as_slice()),
                                 frame_map: None,
                             }),
                             message: Some("must not hide a confirmed frame"),
@@ -271,7 +272,7 @@ mod tests {
                                 generation: 1,
                                 sequence: 1,
                                 size: [2, 2],
-                                rgba: &[255, 0, 0],
+                                rgba: &std::sync::Arc::from([255u8, 0, 0].as_slice()),
                                 frame_map: None,
                             }),
                             message: Some("decoder error"),

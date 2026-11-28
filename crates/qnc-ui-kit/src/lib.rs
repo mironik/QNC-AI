@@ -8,7 +8,7 @@ mod two_way_switch;
 pub use chrome_button::{chrome_button, fill_block, on_dark, check_box, framed_button, look_button, press_feedback, sized_button, small_button, strong_button, ButtonLook, ChromeButtonStyle, PRESS_FEEDBACK_KEY};
 pub use option_columns::*;
 pub use raster::{paint_rgba_image, paint_rgba_image_filled};
-pub use raster::paint_stream_frame;
+pub use raster::{paint_stream_frame, paint_stream_frame_shared};
 pub use two_way_switch::show_two_way_switch;
 pub use text_field::{row_field, search_field, text_area, text_field};
 

@@ -23,6 +23,31 @@ pub fn paint_stream_frame(
     size: [usize; 2],
     rgba: &[u8],
 ) -> bool {
+    paint_stream(ui, rect, surface, key, size, rgba, || Arc::<[u8]>::from(rgba))
+}
+
+/// As [`paint_stream_frame`] with the picture the player shares: it is not copied (audit C-5: up to
+/// 8 MB copied on the form's thread for every new picture, some 400 MB a second at 1080p50).
+pub fn paint_stream_frame_shared(
+    ui: &mut Ui,
+    rect: Rect,
+    surface: egui::Id,
+    key: (&str, u64, u64),
+    size: [usize; 2],
+    rgba: &Arc<[u8]>,
+) -> bool {
+    paint_stream(ui, rect, surface, key, size, rgba, || rgba.clone())
+}
+
+fn paint_stream(
+    ui: &mut Ui,
+    rect: Rect,
+    surface: egui::Id,
+    key: (&str, u64, u64),
+    size: [usize; 2],
+    rgba: &[u8],
+    shared: impl FnOnce() -> Arc<[u8]>,
+) -> bool {
     if !ui.is_rect_visible(rect) || !stream_frame_valid(size, rgba) {
         return false;
     }
@@ -42,7 +67,7 @@ pub fn paint_stream_frame(
     let rgba = match ui.data(|data| data.get_temp::<(u64, Arc<[u8]>)>(held)) {
         Some((same, pixels)) if same == picture && pixels.len() == rgba.len() => pixels,
         _ => {
-            let pixels = Arc::<[u8]>::from(rgba);
+            let pixels = shared();
             ui.data_mut(|data| data.insert_temp(held, (picture, pixels.clone())));
             pixels
         }
