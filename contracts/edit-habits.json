@@ -1,0 +1,8 @@
+{
+  "contract_id": "qnc.edit.habits",
+  "schema_version": 1,
+  "description": "The editing habits a user may choose in Settings (user 2026-11-29: this is software for fast news editing, settings can help extremely; users think differently, one works more with the mouse, one with the keyboard). Each habit is a row of the Settings form (tab User, group Editing habits) and a value a block asks for by its id; a new habit is a line here, its texts (habit.<id>, habit.<id>.hint, habit.<id>.<choice>) and the block that asks for it. The default is what the application did before the habit could be chosen.",
+  "habits": [
+    { "id": "click_keeps", "choices": ["off", "on"], "default": "off" }
+  ]
+}

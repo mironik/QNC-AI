@@ -1,0 +1,12 @@
+[package]
+name = "qnc-edit-habits-view"
+version.workspace = true
+edition.workspace = true
+description = "QNC-AI Settings, tab User: the editing habits of the user signed in, one row per habit of the contract, drawn with the settings style block"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-edit-habits = { workspace = true }
+qnc-settings-block = { workspace = true }
+qnc-user-settings = { workspace = true }
+qnc-wizard-text = { workspace = true }

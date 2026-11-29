@@ -82,6 +82,9 @@ pub enum Group {
     Export,
     /// The settings of the user signed in (`qnc-user-settings-view`).
     User,
+    /// The editing habits of the user signed in (user 2026-11-29: how a click, a key or the zoom
+    /// behaves is a setting, not code; `qnc-edit-habits-view`).
+    Habits,
     /// The project templates and their settings (the caller's, the Project blocks).
     Templates,
 }
@@ -99,6 +102,7 @@ impl Group {
             Group::Tray => "settings_group.tray",
             Group::Export => "settings_group.export",
             Group::User => "settings_group.user",
+            Group::Habits => "settings_group.habits",
             Group::Templates => "settings_group.templates",
         }
     }
@@ -107,7 +111,7 @@ impl Group {
     /// the user under General.
     fn tab(self) -> Tab {
         match self {
-            Group::User => Tab::User,
+            Group::User | Group::Habits => Tab::User,
             Group::Templates => Tab::Project,
             Group::Ai => Tab::Ai,
             Group::Export => Tab::Export,
@@ -237,6 +241,7 @@ pub fn show(ui: &mut egui::Ui, root: &Path, metrics: &PanelMetrics, theme: &Them
                         Some(Group::Tray) => qnc_tray_settings_view::show(ui, root, &pen),
                         Some(Group::Export) => qnc_export_templates_view::panel(ui, root, &pen),
                         Some(Group::User) => qnc_user_settings_view::show(ui, root, &pen, &caller.user),
+                        Some(Group::Habits) => qnc_edit_habits_view::show(ui, root, &pen),
                         Some(Group::Templates) => intents.extend((caller.templates)(ui, session)),
                         None => {}
                     }
@@ -258,7 +263,7 @@ mod tests {
         assert_eq!(tabs.iter().map(|(tab, _)| *tab).collect::<Vec<_>>(), vec![Tab::General, Tab::User, Tab::Project, Tab::Ai, Tab::Export]);
         assert_eq!(tabs[0].1.first(), Some(&Group::Locations));
         assert!(tabs[0].1.contains(&Group::System) && tabs[0].1.contains(&Group::CardReaders) && !tabs[0].1.contains(&Group::Ai) && !tabs[0].1.contains(&Group::Export));
-        assert_eq!(tabs[1].1, vec![Group::User]);
+        assert_eq!(tabs[1].1, vec![Group::User, Group::Habits]);
         assert_eq!(tabs[2].1, vec![Group::Templates]);
         assert_eq!((tabs[3].1.as_slice(), tabs[4].1.as_slice()), (&[Group::Ai][..], &[Group::Export][..]));
         assert!(tabs_of(r#"{"tabs":[{"tab":"general","groups":["ai"]}]}"#).is_err(), "AI is a tab of its own");

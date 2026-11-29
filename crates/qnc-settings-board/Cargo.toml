@@ -22,4 +22,5 @@ qnc-wizard-text = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 qnc-user-settings-view = { workspace = true }
+qnc-edit-habits-view = { workspace = true }
 qnc-project-blocks = { workspace = true }

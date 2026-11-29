@@ -1,0 +1,11 @@
+[package]
+name = "qnc-edit-habits"
+version.workspace = true
+edition.workspace = true
+description = "QNC public block: the editing habits a user chooses in Settings (how a click, a key or the zoom behaves for them), listed by a contract, kept in the user's folder, asked for by id"
+
+[dependencies]
+qnc-dev-diagnostics = { workspace = true }
+qnc-user-settings = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

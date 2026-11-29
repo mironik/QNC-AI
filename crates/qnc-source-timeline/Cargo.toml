@@ -14,6 +14,7 @@ qnc-lane-choice = { workspace = true }
 qnc-source-channels = { workspace = true }
 qnc-source-panel = { workspace = true }
 qnc-source-mark-focus = { workspace = true }
+qnc-edit-habits = { workspace = true }
 qnc-source-preview = { workspace = true }
 qnc-source-timecode = { workspace = true, features = ["read"] }
 qnc-ui-text = { workspace = true }

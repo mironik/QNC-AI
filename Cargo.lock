@@ -4913,6 +4913,27 @@ name = "qnc-edit-edge"
 version = "0.1.0"
 
 [[package]]
+name = "qnc-edit-habits"
+version = "0.1.0"
+dependencies = [
+ "qnc-dev-diagnostics",
+ "qnc-user-settings",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-edit-habits-view"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-edit-habits",
+ "qnc-settings-block",
+ "qnc-user-settings",
+ "qnc-wizard-text",
+]
+
+[[package]]
 name = "qnc-edit-step"
 version = "0.1.0"
 dependencies = [
@@ -7628,6 +7649,7 @@ dependencies = [
  "qnc-ai-settings-view",
  "qnc-card-readers-view",
  "qnc-desktop-theme",
+ "qnc-edit-habits-view",
  "qnc-export-templates-view",
  "qnc-incoming-view",
  "qnc-ingest-orchestrator-view",
@@ -8280,6 +8302,7 @@ dependencies = [
  "qnc-clip-window",
  "qnc-dev-diagnostics",
  "qnc-edit-edge",
+ "qnc-edit-habits",
  "qnc-edit-step",
  "qnc-edit-verbs",
  "qnc-edit-words",

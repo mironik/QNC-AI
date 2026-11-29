@@ -356,7 +356,9 @@ impl SourceTimeline {
             let kept = if self.lane_taken() {
                 self.route_lane("activate_focused_item", preview).unwrap_or(false)
             } else if self.keys.mark_taken(timeline) {
-                false
+                // The user's habit (Settings, user 2026-11-29: "netko radi više mišem, netko
+                // tipkovnicom"): the click keeps the taken mark as Enter does, or leaves it taken.
+                qnc_edit_habits::is(qnc_edit_habits::CLICK_KEEPS) && self.keys.keep_marks(timeline)
             } else {
                 // The timeline draws the mark taken: let it go whoever took it.
                 self.keys.set_mark_taken(false);
