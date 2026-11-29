@@ -480,7 +480,12 @@ fn copy_tables(from: &Path, into: &Path, tables: &[&str]) -> Result<usize, Strin
     conn.execute("ATTACH DATABASE ?1 AS base", [&source]).map_err(|error| error.to_string())?;
     // A project's folder may not delete a journal (its protection): it is kept, as the owners keep it.
     // Set before anything is read: a journal left behind is rolled back and kept, not deleted.
-    let _ = conn.query_row("PRAGMA main.journal_mode = PERSIST", [], |row| row.get::<_, String>(0));
+    // A database in WAL stays in WAL (audit 2026-11-29 B-K4, user: a project's database is always
+    // WAL): only a rollback journal is told to stay, as the broker's own connections do.
+    let mode: String = conn.query_row("PRAGMA main.journal_mode", [], |row| row.get(0)).map_err(|error| error.to_string())?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        let _ = conn.query_row("PRAGMA main.journal_mode = PERSIST", [], |row| row.get::<_, String>(0));
+    }
     // The tables reference each other (the media records): the rows go in as they are, unchecked.
     let _ = conn.execute_batch("PRAGMA foreign_keys = OFF");
     let result = (|| {
