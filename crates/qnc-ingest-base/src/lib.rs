@@ -425,81 +425,7 @@ pub fn copy_base_into_story(root: &Path, base_id: &str, story_id: &str) -> Resul
     let (base_file, _) = store.project_db_binding(base_id)?;
     let (story_file, story_uri) = store.project_db_binding(story_id)?;
     prepare_story(&story_file, &story_uri)?;
-    let copied = copy_base_records(&base_file, &story_file)?;
-    bring_products(&base_file, base_id, &story_file, story_id)?;
-    Ok(copied)
-}
-
-/// What the base made of its clips (posters, filmstrips, the strips of the AI shots, the pictures
-/// of its statements: its `products` folder) brought into the story, and the copied rows that name
-/// them told where they now are (user 2026-11-29, live: "krivo si zapisao projekt"). The copied
-/// rows named the base's own products (`qnc://local/project/<base>/products/...`), which a story
-/// does not read: the story showed no poster and no filmstrip, and its worker asked for all its
-/// posters again every second. A file the story has already is kept; the media (`original`,
-/// `proxy`) stay in the base, linked. Gives the files copied and the values told anew.
-pub fn bring_products(base_file: &Path, base_id: &str, story_file: &Path, story_id: &str) -> Result<(usize, usize), String> {
-    let files = match (base_file.parent(), story_file.parent()) {
-        (Some(base), Some(story)) => copy_missing(&base.join("products"), &story.join("products"))?,
-        _ => 0,
-    };
-    // The products of a project and the artifacts kept in its database (the waves) are named by
-    // the project; the media are named by their source (`qnc://local/source/project-<base>/...`)
-    // and stay the base's.
-    let ai = story_file.with_file_name("ai.db");
-    let mut told = 0;
-    for kind in ["project", "db/ingest_content"] {
-        let (from, to) = (format!("qnc://local/{kind}/{base_id}/"), format!("qnc://local/{kind}/{story_id}/"));
-        told += readdress(story_file, BASE_TABLES, &from, &to)?;
-        if ai.is_file() {
-            told += readdress(&ai, BASE_AI_TABLES, &from, &to)?;
-        }
-    }
-    Ok((files, told))
-}
-
-/// The files of `from` and of its folders that `into` lacks, copied there; `from` is only read.
-fn copy_missing(from: &Path, into: &Path) -> Result<usize, String> {
-    let Ok(entries) = std::fs::read_dir(from) else { return Ok(0) };
-    std::fs::create_dir_all(into).map_err(|error| format!("{}: {error}", into.display()))?;
-    let mut copied = 0;
-    for entry in entries.flatten() {
-        let (source, target) = (entry.path(), into.join(entry.file_name()));
-        if source.is_dir() {
-            copied += copy_missing(&source, &target)?;
-        } else if !target.exists() {
-            std::fs::copy(&source, &target).map_err(|error| format!("{}: {error}", target.display()))?;
-            copied += 1;
-        }
-    }
-    Ok(copied)
-}
-
-/// Every text value of the tables `tables` of the database `file` that holds the address `from`
-/// told `to` in its place, in one transaction. Gives how many values changed.
-fn readdress(file: &Path, tables: &[&str], from: &str, to: &str) -> Result<usize, String> {
-    let mut conn = rusqlite::Connection::open(file).map_err(|error| error.to_string())?;
-    conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(|error| error.to_string())?;
-    // As the copy does: a database in WAL stays in WAL, a rollback journal is kept.
-    let mode: String = conn.query_row("PRAGMA main.journal_mode", [], |row| row.get(0)).map_err(|error| error.to_string())?;
-    if !mode.eq_ignore_ascii_case("wal") {
-        let _ = conn.query_row("PRAGMA main.journal_mode = PERSIST", [], |row| row.get::<_, String>(0));
-    }
-    let tx = conn.transaction().map_err(|error| error.to_string())?;
-    let mut told = 0;
-    for table in tables {
-        let columns: Vec<String> = {
-            let mut statement = tx.prepare(&format!("SELECT name FROM pragma_table_info('{table}')")).map_err(|error| error.to_string())?;
-            let names = statement.query_map([], |row| row.get::<_, String>(0)).map_err(|error| error.to_string())?;
-            names.collect::<Result<_, _>>().map_err(|error| error.to_string())?
-        };
-        for column in columns {
-            told += tx
-                .execute(&format!("UPDATE \"{table}\" SET \"{column}\" = replace(\"{column}\", ?1, ?2) WHERE typeof(\"{column}\") = 'text' AND instr(\"{column}\", ?1) > 0"), [from, to])
-                .map_err(|error| format!("{table}.{column}: {error}"))?;
-        }
-    }
-    tx.commit().map_err(|error| error.to_string())?;
-    Ok(told)
+    copy_base_records(&base_file, &story_file)
 }
 
 /// The story's databases made by the same schema as the base's (user 2026-11-27: "uskladi baze po
@@ -1314,38 +1240,6 @@ mod tests {
         for row in store.list_projects().unwrap() {
             store.delete_project(&row.project_id).unwrap();
         }
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_story_gets_the_products_of_its_base_and_its_rows_name_them_as_its_own() {
-        let root = std::env::temp_dir().join(format!("qnc-ingest-base-products-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (base, story) = (root.join("base"), root.join("story"));
-        std::fs::create_dir_all(base.join("products/thumbnails/c1")).unwrap();
-        std::fs::write(base.join("products/thumbnails/c1/poster.jpg"), b"poster").unwrap();
-        std::fs::create_dir_all(&story).unwrap();
-        let poster = "qnc://local/project/ingest_b/products/thumbnails/c1/poster.jpg";
-        let media = "qnc://local/source/project-ingest_b/file/original/volume%2Dx/C0001%2EMP4";
-        for folder in [&base, &story] {
-            let conn = rusqlite::Connection::open(folder.join("project.db")).unwrap();
-            conn.execute_batch("CREATE TABLE clips(clip_id TEXT PRIMARY KEY, thumbnail_uri TEXT, imported_media_uri TEXT, frames INTEGER); CREATE TABLE wave_artifacts(artifact_uri TEXT PRIMARY KEY)").unwrap();
-            conn.execute("INSERT INTO clips VALUES('c1', ?1, ?2, 50)", [poster, media]).unwrap();
-            conn.execute("INSERT INTO wave_artifacts VALUES('qnc://local/db/ingest_content/ingest_b/wave/c1')", []).unwrap();
-        }
-        let (files, told) = bring_products(&base.join("project.db"), "ingest_b", &story.join("project.db"), "story_s").unwrap();
-        assert_eq!((files, told), (1, 2), "the poster's file; the poster's and the wave's address");
-        assert!(story.join("products/thumbnails/c1/poster.jpg").is_file());
-        let conn = rusqlite::Connection::open(story.join("project.db")).unwrap();
-        let (now, linked): (String, String) = conn.query_row("SELECT thumbnail_uri, imported_media_uri FROM clips", [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
-        assert_eq!(now, "qnc://local/project/story_s/products/thumbnails/c1/poster.jpg");
-        assert_eq!(linked, media, "the media stay in the base, linked");
-        assert_eq!(conn.query_row("SELECT artifact_uri FROM wave_artifacts", [], |row| row.get::<_, String>(0)).unwrap(), "qnc://local/db/ingest_content/story_s/wave/c1");
-        // The base is only read, and a second time changes nothing.
-        let conn = rusqlite::Connection::open(base.join("project.db")).unwrap();
-        assert_eq!(conn.query_row("SELECT thumbnail_uri FROM clips", [], |row| row.get::<_, String>(0)).unwrap(), poster);
-        assert_eq!(bring_products(&base.join("project.db"), "ingest_b", &story.join("project.db"), "story_s").unwrap(), (0, 0));
-        drop(conn);
         let _ = std::fs::remove_dir_all(&root);
     }
 
