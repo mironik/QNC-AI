@@ -279,9 +279,13 @@ fn hear_while_read(
             }
             match read.start {
                 Some(start) if read.done || available >= window => {
-                    let end = if read.done { read.samples.len() } else { processed + window };
+                    // One window at a time also once the whole sound is read (audit 2026-11-29 A-K1:
+                    // the rest of the clip went as one block, so no part was kept and no shorter
+                    // clip let through after the first half minute, and the whole rest was copied).
+                    let end = (processed + window).min(read.samples.len());
+                    let last = read.done && end == read.samples.len();
                     let lead_from = processed.saturating_sub(OVERLAP_SECONDS * rate);
-                    Some((read.samples[lead_from..end].to_vec(), processed - lead_from, start, read.done))
+                    Some((read.samples[lead_from..end].to_vec(), processed - lead_from, start, last))
                 }
                 _ if read.done => break,
                 _ => None,
