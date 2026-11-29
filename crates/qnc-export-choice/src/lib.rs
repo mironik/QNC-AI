@@ -179,7 +179,10 @@ impl ExportChoice {
         settings_lines.sort_by_key(|option| (order.iter().position(|group| *group == option.group), !option.default));
         options.extend(settings_lines);
         let chosen = options.iter().position(|option| option.default && option.available).unwrap_or(0);
-        let tab = options[chosen].standard.unwrap_or(options[2].standard.unwrap_or_default());
+        // The tab of a line that has none is the Original's, found by what it is (audit 2026-11-29
+        // C-S7: by its place it became the cue sheet's once that line was added before it).
+        let original = options.iter().find(|option| matches!(option.kind, Kind::Original)).and_then(|option| option.standard);
+        let tab = options[chosen].standard.or(original).unwrap_or_default();
         Self { options, chosen, tab }
     }
 
