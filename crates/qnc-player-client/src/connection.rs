@@ -522,6 +522,8 @@ pub(super) struct Connection {
     cached_reply: Option<EventEnvelope>,
     last_state_poll: Instant,
     pending_cue_frame: Option<u64>,
+    /// When the pending cue was sent: asked for every millisecond only for a while.
+    pending_cue_at: Instant,
     first_video_measurement: Option<FirstVideoMeasurement>,
 }
 impl Connection {
@@ -631,6 +633,7 @@ impl Connection {
             cached_reply: None,
             last_state_poll: Instant::now(),
             pending_cue_frame: None,
+            pending_cue_at: Instant::now(),
             first_video_measurement: None,
         })
     }
@@ -667,7 +670,7 @@ impl Connection {
         let mut reply = if self.cached_reply.is_none()
             || action.as_ref().is_some_and(action_requires_preflight_state)
             || self.last_state_poll.elapsed()
-                >= state_poll_interval(self.pending_cue_frame, self.cached_reply.as_ref())
+                >= state_poll_interval(self.pending_cue_frame.filter(|_| self.pending_cue_at.elapsed() < PENDING_CUE_FAST), self.cached_reply.as_ref())
         {
             let reply = self.request(SessionRequest::State(self.query.clone()))?;
             self.last_state_poll = Instant::now();
@@ -687,6 +690,7 @@ impl Connection {
             let measuring_play = matches!(command, Command::Play);
             if let Command::CueFrame { frame, .. } = command {
                 self.pending_cue_frame = Some(frame);
+                self.pending_cue_at = Instant::now();
             }
             reply = self.command(command)?;
             if measuring_play {
@@ -923,15 +927,21 @@ fn reply_transport_status(reply: Option<&EventEnvelope>) -> Option<TransportStat
     })
 }
 
+/// How long a cue that is not confirmed is asked about every millisecond (audit 2026-11-29 A-V2: a
+/// cue the player refused, or whose preparation failed, never moves the carrier, and the state was
+/// asked for as fast as a connection opens until the next cue that worked).
+const PENDING_CUE_FAST: Duration = Duration::from_secs(2);
+
 fn update_pending_cue(pending: &mut Option<u64>, reply: &EventEnvelope) {
     let Some(target) = *pending else {
         return;
     };
+    // Confirmed where it was sent, or refused or failed: nothing more to wait for.
     if reply.events.iter().rev().any(|event| {
         matches!(
             event,
             Event::CarrierPositionChanged { frame, .. } if *frame == target
-        )
+        ) || matches!(event, Event::CommandRejected { .. } | Event::PlaybackError { .. })
     }) {
         *pending = None;
     }
@@ -1064,6 +1074,20 @@ mod tests {
             state_poll_interval(None, Some(&paused)),
             Duration::from_millis(20)
         );
+    }
+
+    #[test]
+    fn a_cue_the_player_refused_is_waited_for_no_more() {
+        let mut pending = Some(25);
+        let refused = EventEnvelope {
+            contract_version: VERSION.into(),
+            session_id: "s".into(),
+            source_generation: 1,
+            sequence: 1,
+            events: vec![Event::CommandRejected { command_id: "c".into(), command_name: "CueFrame".into(), reason: "outside the range".into() }],
+        };
+        update_pending_cue(&mut pending, &refused);
+        assert_eq!(pending, None);
     }
 
     #[test]
