@@ -160,9 +160,26 @@ fn meter(mut command: Command, sound: Sound) -> Result<Vec<(Option<f64>, f64)>> 
         .map_err(|e| format!("The sound of the units cannot be read: {e}"))?;
     let mut meters = (0..sound.channels).map(|_| qnc_loudness::Meter::new(sound.sample_rate)).collect::<Result<Vec<_>>>()?;
     let mut stdout = child.stdout.take().ok_or("no sound output")?;
+    // What ffmpeg says is read while it runs (audit 2026-11-29 A-V5): left unread, a full pipe
+    // stopped it and the read below waited on it for ever.
+    let said = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut text = Vec::new();
+            let _ = pipe.read_to_end(&mut text);
+            text
+        })
+    });
     let (mut buffer, mut carry, mut channel) = (vec![0u8; 1 << 16], Vec::<u8>::new(), 0usize);
     loop {
-        let read = stdout.read(&mut buffer).map_err(|e| e.to_string())?;
+        let read = match stdout.read(&mut buffer) {
+            Ok(read) => read,
+            // A read that failed leaves no ffmpeg running behind it.
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error.to_string());
+            }
+        };
         if read == 0 {
             break;
         }
@@ -174,9 +191,10 @@ fn meter(mut command: Command, sound: Sound) -> Result<Vec<(Option<f64>, f64)>> 
         }
         carry.drain(..whole);
     }
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(format!("The sound of the units: {}", String::from_utf8_lossy(&output.stderr).trim()));
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let said = said.and_then(|said| said.join().ok()).unwrap_or_default();
+    if !status.success() {
+        return Err(format!("The sound of the units: {}", String::from_utf8_lossy(&said).trim()));
     }
     Ok(meters
         .into_iter()

@@ -530,6 +530,15 @@ fn run_filmstrip_command(
     let mut child = command
         .spawn()
         .map_err(|error| format!("filmstrip ffmpeg start: {error}"))?;
+    // What ffmpeg says is read while it runs (audit 2026-11-29 A-V5): read only after it ended, a
+    // clip that made it say more than the pipe holds stopped it, and nothing ended the wait.
+    let said = child.stderr.take().map(|mut pipe| {
+        thread::spawn(move || {
+            let mut text = Vec::new();
+            let _ = pipe.read_to_end(&mut text);
+            text
+        })
+    });
     loop {
         if cancel.load(Ordering::Acquire) {
             let _ = child.kill();
@@ -543,10 +552,7 @@ fn run_filmstrip_command(
             thread::sleep(Duration::from_millis(10));
             continue;
         };
-        let mut stderr = Vec::new();
-        if let Some(mut pipe) = child.stderr.take() {
-            let _ = pipe.read_to_end(&mut stderr);
-        }
+        let stderr = said.and_then(|said| said.join().ok()).unwrap_or_default();
         if status.success() {
             return Ok(());
         }

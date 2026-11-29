@@ -514,6 +514,15 @@ fn encode_picture(
     command.stdin(if source.is_some() { Stdio::piped() } else { Stdio::null() });
     command.stdout(Stdio::null()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|e| format!("Koder prerendera se ne moze pokrenuti: {e}"))?;
+    // What the encoder says is read while it runs (audit 2026-11-29 A-V5): left unread, a full pipe
+    // stopped the encoder and the feed below waited on it for ever.
+    let said = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut text = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut pipe, &mut text);
+            text
+        })
+    });
     let fed = match source {
         Some((part, mut decoder, first)) => {
             let mut stdin = child.stdin.take().expect("encoder stdin");
@@ -534,10 +543,11 @@ fn encode_picture(
     if fed.is_err() {
         let _ = child.kill();
     }
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let said = said.and_then(|said| said.join().ok()).unwrap_or_default();
     // An encoder that stopped is the reason a feed broke: its own words, not the broken pipe.
-    if !output.status.success() && !cancel.load(std::sync::atomic::Ordering::Relaxed) {
-        return Err(qnc_ui_text::fill("render.encoder_error", &[("error", String::from_utf8_lossy(&output.stderr).trim())]));
+    if !status.success() && !cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(qnc_ui_text::fill("render.encoder_error", &[("error", String::from_utf8_lossy(&said).trim())]));
     }
     fed?;
     Ok(())

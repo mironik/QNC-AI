@@ -137,7 +137,16 @@ fn works(ffmpeg: &Path, encoder: Encoder) -> bool {
 }
 
 fn wait(mut child: Child, cancel: &AtomicBool) -> Result<(), String> {
-    let mut stderr = child.stderr.take();
+    // What ffmpeg says is read while it runs (audit 2026-11-29 A-V5), its first 4 KiB kept: left
+    // unread, a damaged source that made it say more than the pipe holds stopped it until cancel.
+    let said = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut all = Vec::new();
+            let _ = pipe.read_to_end(&mut all);
+            all.truncate(4096);
+            String::from_utf8_lossy(&all).into_owned()
+        })
+    });
     loop {
         if cancel.load(Ordering::Relaxed) {
             let _ = child.kill();
@@ -147,10 +156,7 @@ fn wait(mut child: Child, cancel: &AtomicBool) -> Result<(), String> {
         match child.try_wait().map_err(|e| e.to_string())? {
             Some(status) if status.success() => return Ok(()),
             Some(status) => {
-                let mut text = String::new();
-                if let Some(stderr) = stderr.as_mut() {
-                    let _ = stderr.take(4096).read_to_string(&mut text);
-                }
+                let text = said.and_then(|said| said.join().ok()).unwrap_or_default();
                 return Err(format!("ffmpeg optimize: {status} {}", text.trim()));
             }
             None => std::thread::sleep(Duration::from_millis(100)),
