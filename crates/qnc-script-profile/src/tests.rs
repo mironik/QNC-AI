@@ -39,7 +39,7 @@ fn a_profile_of_this_computer_is_kept_chosen_and_a_prepared_one_is_never_written
     let (mut profiles, _) = Profiles::load(dir.path());
     let mut own = profiles.list[1].0.clone();
     own.name = "Naša redakcija".into();
-    own.kinds.push(KindSpec { id: "voditelj_uzivo".into(), label: "Voditelj uživo".into(), short: "LIVE".into(), role: Role::Anchor, counts: Counts::Anchor, recorded: false, cues: false, cue: String::new(), speaker: String::new(), picture: String::new(), fields: Vec::new(), left: Vec::new(), right: Vec::new() });
+    own.kinds.push(KindSpec { id: "voditelj_uzivo".into(), label: "Voditelj uživo".into(), short: "LIVE".into(), role: Role::Anchor, counts: Counts::Anchor, recorded: false, cues: false, statement: false, cue: String::new(), speaker: String::new(), picture: String::new(), fields: Vec::new(), left: Vec::new(), right: Vec::new() });
     profiles.keep(own).unwrap();
     let (again, errors) = Profiles::load(dir.path());
     assert!(errors.is_empty(), "{errors:?}");

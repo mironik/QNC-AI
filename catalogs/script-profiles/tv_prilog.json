@@ -18,7 +18,7 @@
         { "kind": "text", "label": "@sp.f.notes_direction", "id": "notes_direction", "path": "notes_direction", "hint": "@sp.h.notes_direction" }
       ],
       "left": ["cg", "cg_kind", "cg_time"], "right": ["shots", "notes_direction"] },
-    { "id": "sot", "label": "@sp.k.sot", "short": "@sp.s.sot", "role": "clip", "picture": "{mark}: {clip} {start} - {end}", "counts": "story", "cues": true, "cue": "@sp.c.sot", "speaker": "{caption_name} (SYNC)",
+    { "id": "sot", "label": "@sp.k.sot", "short": "@sp.s.sot", "role": "clip", "picture": "{mark}: {clip} {start} - {end}", "counts": "story", "cues": true, "statement": true, "cue": "@sp.c.sot", "speaker": "{caption_name} (SYNC)",
       "fields": [
         { "kind": "text", "label": "@sp.f.name", "id": "caption_name", "path": "caption_name" },
         { "kind": "text", "label": "@sp.f.role", "id": "caption_role", "path": "caption_role" },

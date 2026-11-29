@@ -371,6 +371,15 @@ impl ScriptView {
         self.profile.iter().flat_map(|profile| &profile.kinds).filter(|kind| kind.role == Role::Clip).collect()
     }
 
+    /// The kind a statement of the pool goes into the script as: the clip kind the profile says
+    /// so of (`statement`); else its first clip kind that shows its first and last words (a
+    /// project keeps the profile it was made with, written before the profile could say so);
+    /// else its first clip kind.
+    pub fn statement_kind(&self) -> Option<&KindSpec> {
+        let kinds = self.clip_kinds();
+        kinds.iter().find(|kind| kind.statement).or_else(|| kinds.iter().find(|kind| kind.cues)).or(kinds.first()).copied()
+    }
+
     /// The kind of block `id`, if the profile has it.
     pub fn kind_of(&self, id: i64) -> Option<&KindSpec> {
         let block = self.blocks.iter().find(|row| row.block.id == id)?;

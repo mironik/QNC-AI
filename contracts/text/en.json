@@ -845,6 +845,7 @@
     "script.editor_hint": "Write the text here",
     "script.editor_info": "{words} words  about {length} to read",
     "script.write_first": "Write the text in the editor first.",
+    "script.save_first": "Save or cancel the text in the editor first.",
     "script.choose_text": "Choose a text block in the script first; its text comes into the editor.",
     "script.sot_marks": "Choose a clip and its IN and OUT first.",
     "script.no_project": "Open a project first.",

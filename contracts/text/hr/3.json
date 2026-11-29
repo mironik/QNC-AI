@@ -13,6 +13,7 @@
     "script.editor_hint": "Ovdje napišite tekst",
     "script.editor_info": "{words} riječi  oko {length} čitanja",
     "script.write_first": "Najprije napišite tekst u editoru.",
+    "script.save_first": "Najprije spremite ili odbacite tekst u editoru.",
     "script.choose_text": "Najprije odaberite tekstualni blok u scenariju; njegov tekst dolazi u editor.",
     "script.sot_marks": "Najprije odaberite klip i njegov IN i OUT.",
     "script.no_project": "Najprije otvorite projekt.",

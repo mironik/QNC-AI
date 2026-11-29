@@ -194,3 +194,23 @@ fn a_clip_block_finds_its_statement_and_reads_its_caption() {
     assert_eq!(shown[0].block.fields.get("caption_name").map(String::as_str), Some("Ana"), "the written-out script has it");
     assert_eq!(shown[1].caption, None, "a block made from no statement");
 }
+
+#[test]
+fn a_statement_goes_in_as_the_kind_the_profile_says_not_as_the_first_clip_kind() {
+    let read = |name: &str| -> ScriptProfile {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalogs/script-profiles").join(name);
+        serde_json::from_value(qnc_ui_text::resolve_contract(&std::fs::read_to_string(file).unwrap()).unwrap()).unwrap()
+    };
+    // The TV package profile lists the natural sound before the statement and names the statement.
+    let view = ScriptView { profile: Some(read("tv_prilog.json")), ..ScriptView::default() };
+    assert_eq!(view.clip_kinds().first().map(|kind| kind.id.as_str()), Some("nat"));
+    assert_eq!(view.statement_kind().map(|kind| kind.id.as_str()), Some("sot"));
+    // A project made with the profile before it named the statement: the clip kind with cues.
+    let mut older = read("tv_prilog.json");
+    older.kinds.iter_mut().for_each(|kind| kind.statement = false);
+    let view = ScriptView { profile: Some(older), ..ScriptView::default() };
+    assert_eq!(view.statement_kind().map(|kind| kind.id.as_str()), Some("sot"));
+    // A profile that names none: its first clip kind.
+    let view = ScriptView { profile: Some(general_tv()), ..ScriptView::default() };
+    assert_eq!(view.statement_kind().map(|kind| kind.id.as_str()), Some("sot"));
+}

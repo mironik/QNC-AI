@@ -465,7 +465,7 @@ impl Script {
             ADD_QUOTE => {
                 let Some(quote) = id().and_then(|id| transcript.quotes.iter().find(|q| q.id == id)).cloned() else { return Some(false) };
                 // A statement of the transcript is a block of the profile's first clip kind.
-                let Some(kind) = self.view.clip_kinds().first().map(|kind| kind.id.clone()) else {
+                let Some(kind) = self.view.statement_kind().map(|kind| kind.id.clone()) else {
                     self.view.message = qnc_ui_text::text("script.no_clip_kind").into();
                     return Some(true);
                 };
@@ -488,6 +488,15 @@ impl Script {
             SELECT => {
                 let Some(id) = id() else { return Some(false) };
                 self.view.selected = Some(id);
+                // A text being written and not saved stays in the editor (audit 2026-11-30: a click
+                // on another text block replaced it and it was lost): the block is chosen, the
+                // editor says to save or cancel first.
+                if self.view.editing != Some(id) && self.editor_unsaved() {
+                    if self.view.blocks.iter().any(|row| row.block.id == id && !row.is_clip()) {
+                        self.view.message = qnc_ui_text::text("script.save_first").into();
+                    }
+                    return Some(true);
+                }
                 if let Some(row) = self.view.blocks.iter().find(|row| row.block.id == id).filter(|row| !row.is_clip()) {
                     self.view.editor = row.block.text.clone();
                     self.view.editor_note = row.block.broll_note.clone();
@@ -630,6 +639,16 @@ impl Script {
         })
     }
 
+    /// Whether the editor holds a text that is not in the script: a new one written, or the text
+    /// (or the shots wanted) of the block taken into it changed.
+    fn editor_unsaved(&self) -> bool {
+        let (text, note) = (self.view.editor.trim(), self.view.editor_note.trim());
+        match self.view.editing.and_then(|id| self.blocks.iter().find(|block| block.id == id)) {
+            Some(block) => block.text.trim() != text || block.broll_note.trim() != note,
+            None => !text.is_empty() || !note.is_empty(),
+        }
+    }
+
     /// Whether `kind` is the anchor's text before the story: an anchor kind the profile lists
     /// before every kind that is not the anchor's.
     fn opens_the_script(&self, kind: &KindSpec) -> bool {
@@ -660,7 +679,7 @@ impl Script {
         if let Some(id) = self.view.selected.filter(|id| self.view.blocks.iter().any(|row| row.block.id == *id && row.is_clip())) {
             return self.write(preview, move |target| qnc_script_db::add_piece(target, id, piece).map(|_| None));
         }
-        let Some(kind) = self.view.clip_kinds().first().map(|kind| kind.id.clone()) else {
+        let Some(kind) = self.view.statement_kind().map(|kind| kind.id.clone()) else {
             self.view.message = qnc_ui_text::text("script.no_clip_kind").into();
             return true;
         };
@@ -747,7 +766,7 @@ impl Script {
     /// Assist wait for the journalist in the script): its parts and joins, the timecodes of its
     /// clip and the words said there from its transcript.
     fn waiting_statements(&mut self, transcripts: &qnc_clip_transcripts::ClipTranscripts) {
-        let Some(kind) = self.view.clip_kinds().first().map(|kind| kind.id.clone()) else {
+        let Some(kind) = self.view.statement_kind().map(|kind| kind.id.clone()) else {
             self.waiting.clear();
             self.view.waiting.clear();
             return;

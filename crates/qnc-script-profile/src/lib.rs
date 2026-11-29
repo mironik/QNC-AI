@@ -66,6 +66,11 @@ pub struct KindSpec {
     /// Whether the first and last words of a block are shown (incue, outcue).
     #[serde(default)]
     pub cues: bool,
+    /// Whether a statement of the pool goes into the script as a block of this kind (audit
+    /// 2026-11-30: the first clip kind was taken, which in a profile that lists the natural
+    /// sound first made every statement one). No kind says so: the first clip kind.
+    #[serde(default)]
+    pub statement: bool,
     /// The label of its numbered cue, `{n}` its number among the blocks of its kind (empty:
     /// not numbered), for example `OFF {n}` or `Take SOT {n}`.
     #[serde(default)]
