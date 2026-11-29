@@ -151,6 +151,44 @@ impl Store {
         self.set_join_sides(segment_id, ("a1_tail_frames", tail), ("a1_lead_frames", lead))
     }
 
+    /// The helper of a new join (AGENTS 3a "Postavke montaze", user 2026-11-29: a setting is a tool,
+    /// its value is taken when a join is made and written into the project's database). The
+    /// project's `edit.join_l_tc_frames` and `edit.join_j_tc_frames` are the L of the segment
+    /// before `segment_id` and the J of it, in frames of the timecode (1/25 s or 1/30 s, the same
+    /// in a 50i and a 50p story: a story of 50 or 60 pictures a second takes two pictures for
+    /// each). Written as the join's own A1 sound, exactly as the user sets it by hand, so a later
+    /// change of the template changes nothing made and the user may change it. A project without
+    /// the setting (the locked templates: no helpers) takes none; neither does a join that has
+    /// none (the first segment, a lead), a side whose A1 is off (a pause, an OFF not read), or a
+    /// side the rules of the join refuse (the A1 of a Ton never goes into an Off).
+    pub(crate) fn soften_new_join(&mut self, segment_id: &str) -> Result<()> {
+        let (tail_tc, lead_tc) = join_helper(&self.conn);
+        if tail_tc == 0 && lead_tc == 0 {
+            return Ok(());
+        }
+        let Some((num, den)) = story_rate(&self.conn)? else { return Ok(()) };
+        // Pictures of the story in a frame of the timecode: two above 30 a second (50p, 59.94p, 60p).
+        let per_tc: i32 = if f64::from(num) / f64::from(den.max(1)) > 30.5 { 2 } else { 1 };
+        let Ok((before, after)) = join_kinds(&self.conn, segment_id) else { return Ok(()) };
+        let Ok(before_id) = join_before(&self.conn, segment_id) else { return Ok(()) };
+        let silent = |id: &str| -> bool {
+            self.conn
+                .query_row("SELECT a1_off FROM story_items WHERE role = 'segment' AND item_id = ?1", [id], |row| row.get::<_, bool>(0))
+                .unwrap_or(true)
+        };
+        if silent(&before_id) || silent(segment_id.trim()) {
+            return Ok(());
+        }
+        let tail = if before == "tonovi" && after == "offovi" { 0 } else { tail_tc * per_tc };
+        let lead = if before == "offovi" && after == "tonovi" { 0 } else { lead_tc * per_tc };
+        if tail == 0 && lead == 0 {
+            return Ok(());
+        }
+        // A join that refuses it stays a plain cut: the helper is taken or not, never an error.
+        let _ = self.set_join_sound(segment_id, tail, lead);
+        Ok(())
+    }
+
     /// The A2 of a Ton at its join with an Off (user 2026-10-30): an L of the Ton before an Off,
     /// a J of the Ton after one; a join of anything else takes none.
     pub(crate) fn set_join_a2(&mut self, segment_id: &str, tail: u32, lead: u32) -> Result<Data> {
@@ -217,6 +255,28 @@ impl Store {
 }
 
 /// The kinds (`tonovi` / `offovi`) of the segment before the join and of `segment_id` after it.
+/// The L and the J a new join takes, in frames of the timecode: the project's
+/// `edit.join_l_tc_frames` and `edit.join_j_tc_frames`; 0 where the project says none, cannot be
+/// read, or says more than a helper may (12).
+fn join_helper(conn: &Connection) -> (i32, i32) {
+    let settings: Option<serde_json::Value> = conn
+        .query_row("SELECT settings_json FROM public_project_settings LIMIT 1", [], |row| row.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let frames = |key: &str| -> i32 {
+        settings
+            .as_ref()
+            .and_then(|settings| settings.get("edit"))
+            .and_then(|edit| edit.get(key))
+            .and_then(serde_json::Value::as_i64)
+            .filter(|frames| (0..=12).contains(frames))
+            .unwrap_or(0) as i32
+    };
+    (frames("join_l_tc_frames"), frames("join_j_tc_frames"))
+}
+
 fn join_kinds(conn: &Connection, segment_id: &str) -> Result<(String, String)> {
     let segment_id = segment_id.trim();
     let before = join_before(conn, segment_id)?;

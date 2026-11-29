@@ -50,6 +50,8 @@ impl Store {
             self.conn
                 .execute("UPDATE story_items SET origin = ?1, text_marks = ?2, parts_json = ?3 WHERE item_id = ?4", params![segment.origin, marks, parts, segment_id])
                 .map_err(err)?;
+            // The helper of the project for the join this segment makes with the one before it.
+            self.soften_new_join(&segment_id)?;
             created.push(segment_id);
         }
         // The markers of the text are M markers in the Story; an S-Story only keeps them (every
@@ -78,7 +80,13 @@ impl Store {
         rate: (u32, u32),
         sound: [(u16, i8, bool); 2],
     ) -> Result<Data> {
-        self.insert_segment(project_id, kind, clip_id, range, rate, sound, true)
+        let created = self.insert_segment(project_id, kind, clip_id, range, rate, sound, true)?;
+        // The helper of the project for the join this segment makes with the one before it.
+        if let Data::Created(segment_id) = &created {
+            let segment_id = segment_id.clone();
+            self.soften_new_join(&segment_id)?;
+        }
+        Ok(created)
     }
 
     /// `checked`: the range is frames of the clip; a compound's is its own axis, its parts are

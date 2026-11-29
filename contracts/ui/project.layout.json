@@ -300,6 +300,7 @@
       "transcription_languages": [["hr", "Croatian (hr)"], ["sr", "Serbian (sr)"], ["bs", "Bosnian (bs)"], ["sl", "Slovenian (sl)"], ["mk", "Macedonian (mk)"], ["en", "English (en)"], ["de", "German (de)"], ["it", "Italian (it)"], ["auto", "Detect (auto)"]],
       "start_timecodes": [["10:00:00:00", "10:00:00:00"], ["01:00:00:00", "01:00:00:00"], ["00:00:00:00", "00:00:00:00"]],
       "tail_seconds": [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"], ["5", "5"], ["10", "10"]],
+      "join_tc_frames": [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["6", "6"], ["8", "8"]],
       "crossfade_frames": [
         [
           "0",
@@ -457,6 +458,25 @@
             "id": "pts_reading_speed",
             "path": "audio.reading_words_per_second",
             "options": "reading_speeds"
+          }
+        ]
+      },
+      {
+        "title": "@project.cut_and_sound",
+        "fields": [
+          {
+            "kind": "integer",
+            "label": "@project.join_l_tc_frames",
+            "id": "pts_join_l",
+            "path": "edit.join_l_tc_frames",
+            "options": "join_tc_frames"
+          },
+          {
+            "kind": "integer",
+            "label": "@project.join_j_tc_frames",
+            "id": "pts_join_j",
+            "path": "edit.join_j_tc_frames",
+            "options": "join_tc_frames"
           }
         ]
       },

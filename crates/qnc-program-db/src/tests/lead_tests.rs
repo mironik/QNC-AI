@@ -254,3 +254,36 @@ fn the_markers_of_an_s_story_with_leads_are_the_borders_of_its_clips() {
     // Lead-in 100 frames (2 s at 50p), two clips of 100, lead-out 100.
     assert_eq!(markers, vec![0, 200, 400], "the start, the border of the two clips, the end");
 }
+
+/// The project's helpers of a new join, in frames of the timecode.
+fn set_join_helper(path: &Path, l: u32, j: u32) {
+    let conn = Connection::open(path).unwrap();
+    conn.pragma_update(None, "journal_mode", "PERSIST").unwrap();
+    let settings = serde_json::json!({ "export": { "lead_in_seconds": 0, "tail_seconds": 0 }, "edit": { "join_l_tc_frames": l, "join_j_tc_frames": j } });
+    conn.execute("UPDATE project_settings SET settings_json = ?1", [settings.to_string()]).unwrap();
+}
+
+#[test]
+fn a_new_join_takes_the_projects_helper_and_keeps_it_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db");
+    let mut store = imported_store(&path);
+    // No helper (the locked templates): a join is a plain cut.
+    create_segment(&mut store, "tonovi", (100, 200), (50, 1)).unwrap();
+    create_segment(&mut store, "tonovi", (300, 400), (50, 1)).unwrap();
+    let sound = |store: &mut Story| segments(store).into_iter().map(|row| (row.a1_lead_frames, row.a1_tail_frames)).collect::<Vec<_>>();
+    assert_eq!(sound(&mut store), vec![(0, 0), (0, 0)]);
+    // An L of 2 and a J of 3 timecode frames: in a story of 50 pictures a second, 4 and 6 pictures,
+    // on the segment before (its L) and on the new one (its J).
+    set_join_helper(&path, 2, 3);
+    create_segment(&mut store, "tonovi", (500, 600), (50, 1)).unwrap();
+    assert_eq!(sound(&mut store), vec![(0, 0), (0, 4), (6, 0)], "only the new join takes it; what was made stays");
+    // The A1 of a Ton never goes into an Off: that side takes none, the other does not exist.
+    create_segment(&mut store, "offovi", (700, 800), (50, 1)).unwrap();
+    assert_eq!(sound(&mut store)[2..], [(6, 0), (6, 0)]);
+    // What is written no longer follows the setting.
+    set_join_helper(&path, 0, 0);
+    create_segment(&mut store, "offovi", (800, 900), (50, 1)).unwrap();
+    assert_eq!(sound(&mut store)[..3], [(0, 0), (0, 4), (6, 0)]);
+    assert_eq!(sound(&mut store)[4], (0, 0));
+}
