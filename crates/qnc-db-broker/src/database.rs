@@ -206,8 +206,21 @@ impl ProjectDb {
                 leased(module.as_mut(), lease, request.payload.clone())
             }
             _ => module.execute(request.payload.clone()),
-        }?;
-        if self.access == Access::ReadWrite && !factory.journaled().is_empty() && factory.is_write(&request.payload) {
+        };
+        let journaled = self.access == Access::ReadWrite && !factory.journaled().is_empty() && factory.is_write(&request.payload);
+        let answer = match answer {
+            Ok(answer) => answer,
+            Err(error) => {
+                // A write that failed is no commit, and neither are the rows it caught before it
+                // failed (audit 2026-11-29 B-K3): left behind, they went into the commit of the
+                // next write, under its action, and Undo took back rows of another edit.
+                if journaled {
+                    let _ = qnc_change_capture::take(module.connection());
+                }
+                return Err(error);
+            }
+        };
+        if journaled {
             let step = module.journal_step();
             if factory.journals(&request.payload) || step.is_some() {
                 let author = request.author.clone().unwrap_or_else(crate::local_author);
