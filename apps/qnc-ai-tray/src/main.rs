@@ -198,11 +198,25 @@ fn main() {
                     ingest.bases.clear();
                 }
                 Some(DELETE) => {
+                    // Only the bases whose ingest is not done are the partial ingest (audit
+                    // 2026-11-29 C-K1, user): a base whose clips are all imported and heard stays,
+                    // and so does one whose progress cannot be read (what is not known to be partial
+                    // is not deleted).
+                    let partial: Vec<_> = std::mem::take(&mut ingest.bases)
+                        .into_iter()
+                        .filter(|base| match qnc_work_progress::progress_of(&root, &base.id) {
+                            Ok(progress) => !(progress.complete() || progress.ready_for_qnc()),
+                            Err(error) => {
+                                log(format!("base {} kept, its progress was not read: {error}", base.id));
+                                false
+                            }
+                        })
+                        .collect();
                     if let Err(error) = ingest.job.stop() {
                         fail(&tray, error);
                     }
                     // Deleted once nothing of the job holds the base's files any more.
-                    to_delete = Some((std::mem::take(&mut ingest.bases), quit, Instant::now()));
+                    to_delete = Some((partial, quit, Instant::now()));
                 }
                 _ => {}
             }
