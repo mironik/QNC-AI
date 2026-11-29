@@ -1,29 +1,31 @@
-//! The panel of writing the story (user 2026-11-01, MA Script: the form is the script, the media
-//! are in a window over it). On top the story's working title (the story sheet's slug), its
-//! approved length, the length written so far and what is left, with the document buttons on
-//! the right (the text for review, copy, draft XML, send to S-Story). Under them the blocks in
-//! reading order, drawn as in the script panel. In the lower third a floating group of story
-//! buttons, one per kind of the project's script profile (NAJAVA, OFF, IZJAVA, STAND-UP, NETON
-//! ...): a text kind opens the editor above the group (a kind of the anchor once only, OFF
-//! numbered), a clip kind opens the media window and, above the group, the row that puts the
-//! marked IN-OUT in. Which kind is open is a view choice of this process (egui memory); the
-//! panel holds no other state, reads nothing and gives catalog actions.
+//! The panel of writing the story (MA Script: the form is the script, the media are in a window
+//! over it), laid out by its logic (user 2026-11-30: "premium", top down as the story is read):
+//! a bar with the story's working title, its approved length, the length written and what is left
+//! and the documents that leave the script; the anchor's lead above the story, outside it; the
+//! story itself, OFFs and statements row by row, with the statements made in AI Media Assist that
+//! wait beside it; a row of commands on the left and of the kinds of the project's script profile
+//! on the right (NAJAVA, OFF, IZJAVA, STAND-UP, NETON ...); and at the bottom, where the other
+//! forms have the source timeline, the frame the text is written and edited in. A text kind opens
+//! the frame empty (a kind of the anchor once only, OFF numbered), a click on a text block puts
+//! its text there, a clip kind opens the media window and the frame says what goes in. Which
+//! kind is open is a view choice of this process (egui memory); the panel holds no other state,
+//! reads nothing and gives catalog actions.
 
 use eframe::egui::{self, Align, Id, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2};
 use qnc_action_event::ActionEvent;
 use qnc_script::{seconds_label, KindSpec, Role, ScriptView, ADD_CLIP, CLEAR_EDITOR, DRAFT, EDITOR_NOTE, EDITOR_TEXT, EXPORT, OPEN_EXPORT, PANEL, SAVE_TEXT, SEND_STORY};
 use qnc_text_source_editor::{Answer, Editor, EditorButton};
 
-use qnc_story_header_view as header;
-
 pub const MODULE_ID: &str = "qnc.module.script-writer-panel";
 
 /// The width of a story button and the gap between them.
-const STORY_BUTTON: f32 = 132.0;
-const STORY_GAP: f32 = 10.0;
-/// The editor above the story buttons: its widest and its height.
-const EDITOR_WIDTH: f32 = 860.0;
-const EDITOR_HEIGHT: f32 = 230.0;
+const STORY_BUTTON: f32 = 112.0;
+const STORY_GAP: f32 = 8.0;
+/// The frame of writing at the bottom: its height, and the widest its text is.
+const FRAME_HEIGHT: f32 = 236.0;
+const EDITOR_WIDTH: f32 = 1100.0;
+/// The column of the statements that wait, as wide as a poster of the pool.
+const WAITING_WIDTH: f32 = 200.0;
 /// The id the editor keeps its cursor under.
 const EDITOR_ID: &str = "qnc_script_writer_editor";
 
@@ -44,154 +46,180 @@ fn set_open_kind(ui: &Ui, kind: Option<String>) {
 pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let rect = ui.available_rect_before_wrap();
     ui.painter().rect_filled(rect, 0.0, theme.bg);
-    let inner = rect.shrink(12.0);
     let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let mut asked = None;
-    // A block taken into the editor by a click opens the editor of its kind.
+    // A block taken into the frame by a click opens the editor of its kind.
     let editing = view.editing.and_then(|id| view.kind_of(id)).map(|kind| kind.id.clone());
     let open = editing.clone().or_else(|| open_kind(ui));
     let open_spec = open.as_deref().and_then(|code| view.profile.as_ref()?.kind(code));
+    let line = egui::Stroke::new(1.0, theme.border);
 
-    // The header: title, lengths and the document buttons.
-    let header_height = theme.chrome_row_height * 2.0 + theme.font_ui + 30.0 + header::shown_rows(&view.header) as f32 * (theme.font_ui + 4.0);
-    let header = Rect::from_min_size(inner.min, Vec2::new(inner.width(), header_height));
-    let mut top = ui.new_child(UiBuilder::new().max_rect(header).layout(Layout::top_down(Align::Min)));
+    // The bar on top: title, lengths, what leaves the script; under it what the script says.
+    let said = !view.message.is_empty() || view.exported.is_some() || view.anchor_seconds > 0.0;
+    let bar_height = theme.chrome_row_height + 12.0 + if said { theme.font_ui + 8.0 } else { 0.0 };
+    let bar = Rect::from_min_size(rect.min, Vec2::new(rect.width(), bar_height));
+    ui.painter().rect_filled(bar, 0.0, theme.surface);
+    ui.painter().line_segment([bar.left_bottom(), bar.right_bottom()], line);
+    let mut top = ui.new_child(UiBuilder::new().max_rect(bar.shrink2(Vec2::new(14.0, 6.0))).layout(Layout::top_down(Align::Min)));
     if let Some(event) = paint_header(&mut top, view, theme, style) {
         asked = Some(event);
     }
 
-    // The story buttons in the middle of the lower third.
-    let row_height = theme.chrome_control_height + 8.0;
-    let kinds: Vec<&KindSpec> = view.profile.iter().flat_map(|profile| &profile.kinds).collect();
-    let row_width = (kinds.len() as f32 * (STORY_BUTTON + STORY_GAP) - STORY_GAP).max(STORY_BUTTON).min(inner.width());
-    let row_center_y = inner.bottom() - inner.height() / 6.0;
-    let row = Rect::from_center_size(egui::pos2(inner.center().x, row_center_y), Vec2::new(row_width, row_height));
-    let mut buttons = ui.new_child(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(Align::Center)));
+    // The frame of writing at the bottom, where the other forms have the source timeline.
+    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.42);
+    let frame = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - frame_height), rect.max);
+    ui.painter().rect_filled(frame, 0.0, theme.surface);
+    ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(1.0, theme.focus));
+
+    // Above it the row of commands (left) and of the kinds of the profile (right).
+    let row_height = theme.chrome_control_height + 14.0;
+    let row = Rect::from_min_max(egui::pos2(rect.left(), frame.top() - row_height), egui::pos2(rect.right(), frame.top()));
+    ui.painter().line_segment([row.left_top(), row.right_top()], line);
+    let mut buttons = ui.new_child(UiBuilder::new().max_rect(row.shrink2(Vec2::new(14.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
     buttons.spacing_mut().item_spacing.x = STORY_GAP;
-    buttons.spacing_mut().interact_size = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
-    for kind in &kinds {
-        // A kind of the anchor (NAJAVA, ODJAVA) goes in once; its button greys once it is there.
-        let used = kind.role == Role::Anchor && view.blocks.iter().any(|row| row.block.kind == kind.id);
-        let on = open.as_deref() == Some(kind.id.as_str());
-        let enabled = !used && view.recording.is_none();
-        // Every button as wide as the others, so the group is centred as measured.
-        let cell = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
-        let pressed = buttons.allocate_ui_with_layout(cell, Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| qnc_ui_kit::chrome_button(ui, &kind.short, enabled, on, style).on_hover_text(&kind.label).clicked()).inner;
-        if pressed {
-            if kind.role == Role::Clip {
-                qnc_media_overlay::set_open(ui.ctx(), true);
-            }
-            set_open_kind(ui, Some(kind.id.clone()));
-            // Another kind than the block in the editor: the editor starts empty.
-            if editing.is_some() {
-                asked = Some(ActionEvent::key(CLEAR_EDITOR).at(PANEL));
-            }
-        }
+    // The commands: what works on the whole story (user 2026-11-11: B-roll suggested by a button).
+    if let Some(event) = qnc_script_panel::broll_buttons(&mut buttons, view, style) {
+        asked = Some(event);
     }
-
-    // Above the story buttons the editor of the open kind, or the row of a clip kind.
-    let mut list_bottom = row.top() - 10.0;
-    if let Some(kind) = open_spec {
-        let height = if kind.role == Role::Clip { theme.chrome_row_height * 2.0 + 16.0 } else { EDITOR_HEIGHT };
-        let width = EDITOR_WIDTH.min(inner.width());
-        let area = Rect::from_min_size(egui::pos2(inner.center().x - width / 2.0, row.top() - 10.0 - height), Vec2::new(width, height));
-        list_bottom = area.top() - 10.0;
-        ui.painter().rect(area.expand(6.0), 6.0, theme.surface, egui::Stroke::new(1.0, theme.focus), egui::StrokeKind::Outside);
-        let mut panel = ui.new_child(UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)));
-        panel.set_clip_rect(area.expand(6.0).intersect(ui.clip_rect()));
-        // The editor takes the keyboard when it opens for a kind or for a block (user
-        // 2026-11-03: the cursor has to be in the box at once).
-        let shown = (kind.id.clone(), view.editing);
-        let last = Id::new("qnc_script_writer_editor_for");
-        if kind.role != Role::Clip && ui.ctx().data(|data| data.get_temp::<(String, Option<i64>)>(last)) != Some(shown.clone()) {
-            qnc_text_source_editor::focus(ui.ctx(), EDITOR_ID);
-        }
-        ui.ctx().data_mut(|data| data.insert_temp(last, shown));
-        let answer = if kind.role == Role::Clip { clip_row(&mut panel, kind, view, theme, style) } else { editor(&mut panel, kind, view, theme) };
-        if let Some((event, close)) = answer {
-            if close {
-                set_open_kind(ui, None);
-            }
-            asked = Some(event);
-        }
-    }
-
-    // The blocks of the story between the header and what floats in the lower part.
-    let list = Rect::from_min_max(egui::pos2(inner.left(), header.bottom() + 6.0), egui::pos2(inner.right(), list_bottom.max(header.bottom() + 40.0)));
-    let mut blocks = ui.new_child(UiBuilder::new().max_rect(list).layout(Layout::top_down(Align::Min)));
-    blocks.set_clip_rect(list.intersect(ui.clip_rect()));
-    egui::ScrollArea::vertical().id_salt("qnc_script_writer_blocks").auto_shrink([false, false]).show(&mut blocks, |ui| {
-        if view.blocks.is_empty() && view.waiting.is_empty() {
-            ui.label(RichText::new(qnc_ui_text::text("writer.story_empty")).color(theme.text_muted).size(theme.font_ui));
-        }
-        // The written form of an OFF (user 2026-11-27: "kolone slične pisanom obrascu"): the
-        // anchor's text boxed, the rest a table of the mark and time, the text to read, and the
-        // notes and B-roll wanted; only what the journalist writes, a statement's caption read
-        // from its statement.
-        let table = qnc_script_panel::table::Columns::of(ui.available_width());
-        ui.spacing_mut().item_spacing.y = 0.0;
-        let mut headed = false;
-        for row in &view.blocks {
-            let answer = if row.role == Some(Role::Anchor) {
-                ui.add_space(6.0);
-                let answer = qnc_script_panel::table::anchor(ui, "script", row, view, theme, style);
-                ui.add_space(6.0);
-                headed = false;
-                answer
-            } else {
-                if !headed {
-                    qnc_script_panel::table::head(ui, theme, table);
-                    headed = true;
-                }
-                qnc_script_panel::table::block(ui, "script", row, view, theme, style, table)
-            };
-            if let Some(event) = answer {
-                // Open shows the clip, or the composed SubSegment, where it is worked on: in
-                // place of the source timeline in the media window (user 2026-11-03).
-                if event.action_id == qnc_script::OPEN || event.action_id == qnc_script::WORD_CUE {
+    buttons.with_layout(Layout::right_to_left(Align::Center), |buttons| {
+        buttons.spacing_mut().item_spacing.x = STORY_GAP;
+        buttons.spacing_mut().interact_size = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
+        let kinds: Vec<&KindSpec> = view.profile.iter().flat_map(|profile| &profile.kinds).collect();
+        for kind in kinds.iter().rev() {
+            // A kind of the anchor (NAJAVA, ODJAVA) goes in once; its button greys once it is there.
+            let used = kind.role == Role::Anchor && view.blocks.iter().any(|row| row.block.kind == kind.id);
+            let on = open.as_deref() == Some(kind.id.as_str());
+            let cell = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
+            let pressed = buttons.allocate_ui_with_layout(cell, Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| qnc_ui_kit::chrome_button(ui, &kind.short, !used, on, style).on_hover_text(&kind.label).clicked()).inner;
+            if pressed {
+                if kind.role == Role::Clip {
                     qnc_media_overlay::set_open(ui.ctx(), true);
+                }
+                set_open_kind(ui, Some(kind.id.clone()));
+                // Another kind than the block in the frame: the frame starts empty.
+                if editing.is_some() {
+                    asked = Some(ActionEvent::key(CLEAR_EDITOR).at(PANEL));
+                }
+            }
+        }
+    });
+
+    // The frame: the editor of the open kind, the row of a clip kind, or what to do.
+    let width = EDITOR_WIDTH.min(frame.width() - 28.0);
+    let area = Rect::from_min_size(egui::pos2(frame.center().x - width / 2.0, frame.top() + 10.0), Vec2::new(width, frame.height() - 20.0));
+    let mut panel = ui.new_child(UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)));
+    panel.set_clip_rect(frame.intersect(ui.clip_rect()));
+    match open_spec {
+        Some(kind) => {
+            // The editor takes the keyboard when it opens for a kind or for a block (user
+            // 2026-11-03: the cursor has to be in the box at once).
+            let shown = (kind.id.clone(), view.editing);
+            let last = Id::new("qnc_script_writer_editor_for");
+            if kind.role != Role::Clip && ui.ctx().data(|data| data.get_temp::<(String, Option<i64>)>(last)) != Some(shown.clone()) {
+                qnc_text_source_editor::focus(ui.ctx(), EDITOR_ID);
+            }
+            ui.ctx().data_mut(|data| data.insert_temp(last, shown));
+            let answer = if kind.role == Role::Clip { clip_row(&mut panel, kind, view, theme, style) } else { editor(&mut panel, kind, view, theme) };
+            if let Some((event, close)) = answer {
+                if close {
+                    set_open_kind(ui, None);
                 }
                 asked = Some(event);
             }
         }
-        // The statements made in AI Media Assist that wait for the journalist (user 2026-11-27).
-        if let Some(event) = qnc_script_panel::table::waiting(ui, &view.waiting, theme, style, table) {
+        None => {
+            ui.ctx().data_mut(|data| data.remove::<(String, Option<i64>)>(Id::new("qnc_script_writer_editor_for")));
+            panel.add_space(area.height() / 2.0 - theme.font_ui);
+            panel.vertical_centered(|ui| ui.label(RichText::new(qnc_ui_text::text("writer.frame_hint")).color(theme.text_muted).size(theme.font_ui + 1.0)));
+        }
+    }
+
+    // Between the bar and the row: the anchor's lead above the story, then the story with the
+    // statements that wait beside it.
+    let body = Rect::from_min_max(egui::pos2(rect.left(), bar.bottom()), egui::pos2(rect.right(), row.top()));
+    let first_of_story = view.blocks.iter().position(|row| row.role != Some(Role::Anchor)).unwrap_or(view.blocks.len());
+    let (leads, story) = view.blocks.split_at(first_of_story);
+    let mut answer = |answer: Option<ActionEvent>, ui: &Ui| {
+        if let Some(event) = answer {
+            // Open shows the clip, or the composed SubSegment, where it is worked on: in place of
+            // the source timeline in the media window (user 2026-11-03).
+            if event.action_id == qnc_script::OPEN || event.action_id == qnc_script::WORD_CUE {
+                qnc_media_overlay::set_open(ui.ctx(), true);
+            }
             asked = Some(event);
         }
-    });
-    // While the whole story records (user 2026-11-09): only the Stop button and the press count.
-    if let Some((seconds, peak, marks)) = view.session {
-        ui.painter().rect_filled(row.expand(6.0), 4.0, theme.bg);
-        let said = qnc_ui_text::fill("script.session_running", &[("time", &seconds_label(seconds)), ("count", &(marks + 1).to_string())]);
-        ui.painter().text(row.center() - egui::vec2(0.0, 7.0), egui::Align2::CENTER_CENTER, said, egui::FontId::proportional(theme.font_ui + 3.0), theme.danger);
-        // The level of the microphone, as beside an OFF being recorded.
-        let bar = egui::Rect::from_center_size(row.center() + egui::vec2(0.0, 11.0), egui::vec2(row.width().min(360.0), 8.0));
-        ui.painter().rect_filled(bar, 2.0, theme.surface_alt);
-        let level = if peak > 0.0 { ((20.0 * peak.log10() + 48.0) / 48.0).clamp(0.0, 1.0) } else { 0.0 };
-        let mut lit = bar;
-        lit.set_width(bar.width() * level);
-        ui.painter().rect_filled(lit, 2.0, if peak > 0.7 { theme.danger } else { theme.focus });
+    };
+    let mut lead = ui.new_child(UiBuilder::new().max_rect(body.shrink2(Vec2::new(14.0, 0.0))).layout(Layout::top_down(Align::Min)));
+    lead.set_clip_rect(body.intersect(ui.clip_rect()));
+    lead.spacing_mut().item_spacing.y = 0.0;
+    // The shots of the blocks are numbered through the story.
+    let mut shot_from = 0;
+    for row in leads {
+        lead.add_space(4.0);
+        let event = qnc_script_panel::table::line(&mut lead, "script", row, view, theme, style, shot_from);
+        shot_from += qnc_script_panel::block_shots(row, view);
+        answer(event, ui);
     }
-    qnc_script_panel::recording_press(ui, rect, view, &mut asked);
+    let story_top = if leads.is_empty() { body.top() } else { lead.min_rect().bottom() + 4.0 };
+    if !leads.is_empty() {
+        ui.painter().line_segment([egui::pos2(body.left(), story_top), egui::pos2(body.right(), story_top)], line);
+    }
+    let waits = !view.waiting.is_empty();
+    let story_right = if waits { body.right() - WAITING_WIDTH } else { body.right() };
+    let list = Rect::from_min_max(egui::pos2(body.left() + 14.0, story_top + 4.0), egui::pos2(story_right - 14.0, body.bottom().max(story_top + 40.0)));
+    let mut blocks = ui.new_child(UiBuilder::new().max_rect(list).layout(Layout::top_down(Align::Min)));
+    blocks.set_clip_rect(list.intersect(ui.clip_rect()));
+    egui::ScrollArea::vertical().id_salt("qnc_script_writer_blocks").auto_shrink([false, false]).show(&mut blocks, |list| {
+        list.spacing_mut().item_spacing.y = 2.0;
+        if view.blocks.is_empty() && view.waiting.is_empty() {
+            list.add_space(8.0);
+            list.label(RichText::new(qnc_ui_text::text("writer.story_empty")).color(theme.text_muted).size(theme.font_ui));
+        }
+        for row in story {
+            let event = qnc_script_panel::table::line(list, "script", row, view, theme, style, shot_from);
+            shot_from += qnc_script_panel::block_shots(row, view);
+            answer(event, ui);
+        }
+    });
+    if waits {
+        let column = Rect::from_min_max(egui::pos2(story_right, story_top), egui::pos2(body.right(), body.bottom()));
+        ui.painter().line_segment([column.left_top(), column.left_bottom()], line);
+        let mut cards = ui.new_child(UiBuilder::new().max_rect(column.shrink(10.0)).layout(Layout::top_down(Align::Min)));
+        cards.set_clip_rect(column.intersect(ui.clip_rect()));
+        egui::ScrollArea::vertical().id_salt("qnc_script_writer_waiting").auto_shrink([false, false]).show(&mut cards, |cards| {
+            let event = qnc_script_panel::table::waiting_cards(cards, &view.waiting, theme, style);
+            answer(event, ui);
+        });
+    }
     ui.allocate_rect(rect, Sense::hover());
     asked
 }
 
-/// Title and lengths on the left, the document buttons on the right; the message or the link
-/// to the document written under them.
+/// One row: the title and the lengths on the left (approved, written so far, and what is left or
+/// how much it is over), the documents that leave the script on the right; under it what the
+/// script says, or the link to the document written.
 fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
     let mut asked = None;
     let muted = |text: &str| RichText::new(text).color(theme.text_muted).size(theme.font_ui);
     let out = !view.blocks.is_empty() && !view.exporting;
+    let total = view.total_seconds();
+    let target = view.target_seconds;
+    let dash = || "-".to_string();
+    let lengths = [
+        (qnc_ui_text::fill("writer.approved", &[("t", &target.map_or_else(dash, seconds_label))]), theme.text_muted),
+        (qnc_ui_text::fill("writer.length", &[("t", &seconds_label(total))]), theme.text),
+        match target.map(|target| target - total) {
+            Some(left) if left < 0.0 => (qnc_ui_text::fill("writer.over", &[("t", &seconds_label(-left))]), theme.danger),
+            Some(left) => (qnc_ui_text::fill("writer.left", &[("t", &seconds_label(left))]), theme.text_muted),
+            None => (qnc_ui_text::fill("writer.left", &[("t", &dash())]), theme.text_muted),
+        },
+    ];
     ui.horizontal(|ui| {
+        ui.set_height(theme.chrome_row_height);
         let title = view.title.as_deref().unwrap_or(qnc_ui_text::text("writer.untitled"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            // No recording here (user 2026-11-29): the OFF is read and recorded in MA Audio.
-            // The B-roll of the OFFs (user 2026-11-11): suggested by a button, accepted at once.
-            if let Some(event) = qnc_script_panel::broll_buttons(ui, view, style) {
-                asked = Some(event);
-            }
-            // The document group: what leaves the script (user 2026-11-01).
+            // The documents: what leaves the script (user 2026-11-01). No recording here (user
+            // 2026-11-29): the OFF is read and recorded in MA Audio.
             if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.send_story"), out, false, style).on_hover_text(qnc_ui_text::text("script.send_story_hint")).clicked() {
                 asked = Some(ActionEvent::key(SEND_STORY).at(PANEL));
             }
@@ -205,39 +233,16 @@ fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme
                 asked = Some(ActionEvent::key(EXPORT).at(PANEL));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                // The header is filled in its own form before the Script (user 2026-11-27), not here.
-                ui.add(egui::Label::new(RichText::new(title).color(theme.text).strong().size(theme.font_ui + 5.0)).truncate());
+                // The header of the story is filled in its own form and is not shown here (user
+                // 2026-11-30): only the working title.
+                ui.label(RichText::new(title).color(theme.text).strong().size(theme.font_ui + 4.0));
+                for (text, colour) in &lengths {
+                    ui.add_space(14.0);
+                    ui.label(RichText::new(text).color(*colour).size(theme.font_ui + 2.0));
+                }
             });
         });
     });
-    // The lengths in the middle, large: approved, the length so far, and what is left or how much
-    // it is over (user 2026-11-01: the information that matters).
-    let total = view.total_seconds();
-    let target = view.target_seconds;
-    let left = target.map(|target| target - total);
-    let big = theme.font_ui + 9.0;
-    let dash = || "-".to_string();
-    let mut pieces = vec![
-        (qnc_ui_text::fill("writer.approved", &[("t", &target.map_or_else(dash, seconds_label))]), theme.text),
-        (qnc_ui_text::fill("writer.length", &[("t", &seconds_label(total))]), theme.text),
-    ];
-    pieces.push(match left {
-        Some(left) if left < 0.0 => (qnc_ui_text::fill("writer.over", &[("t", &seconds_label(-left))]), theme.danger),
-        Some(left) => (qnc_ui_text::fill("writer.left", &[("t", &seconds_label(left))]), theme.focus),
-        None => (qnc_ui_text::fill("writer.left", &[("t", &dash())]), theme.text_muted),
-    });
-    let mut job = egui::text::LayoutJob::default();
-    for (index, (text, color)) in pieces.iter().enumerate() {
-        if index > 0 {
-            job.append("     ·     ", 0.0, egui::TextFormat { font_id: egui::FontId::proportional(big), color: theme.text_muted, ..Default::default() });
-        }
-        job.append(text, 0.0, egui::TextFormat { font_id: egui::FontId::proportional(big), color: *color, ..Default::default() });
-    }
-    ui.vertical_centered(|ui| {
-        ui.label(job);
-    });
-    // The header kept, in several columns (user 2026-11-24).
-    header::shown(ui, &view.header, theme);
     ui.horizontal(|ui| {
         if view.anchor_seconds > 0.0 {
             ui.label(muted(&qnc_ui_text::fill("writer.anchor", &[("anchor", &seconds_label(view.anchor_seconds))])));
@@ -268,10 +273,10 @@ fn editor(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_t
         EditorButton { label: qnc_ui_text::text("common.cancel"), action_id: CLEAR_EDITOR, target: "", enabled: true, group: 0 },
     ];
     let info = qnc_ui_text::fill("script.editor_info", &[("words", &view.editor.split_whitespace().count().to_string()), ("length", &seconds_label(view.editor_seconds))]);
-    // Under an OFF the shots the reporter wants (user 2026-11-11): the suggestion covers it with
-    // them first.
-    let second = (kind.role == Role::Spoken).then(|| qnc_text_source_editor::Second { label: qnc_ui_text::text("writer.broll_note"), text: &view.editor_note, hint: qnc_ui_text::text("writer.broll_note_hint") });
-    let editor = Editor { id: EDITOR_ID, title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second };
+    // The frame holds the text alone (user 2026-11-30): the shots wanted under an OFF are written
+    // in the space that opens under its text in the story.
+    let _ = kind;
+    let editor = Editor { id: EDITOR_ID, title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second: None };
     match qnc_text_source_editor::show(ui, &editor, theme)? {
         Answer::Text(text) => Some((ActionEvent::key(EDITOR_TEXT).with_target(text).at(PANEL), false)),
         Answer::Second(text) => Some((ActionEvent::key(EDITOR_NOTE).with_target(text).at(PANEL), false)),
