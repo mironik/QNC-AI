@@ -107,6 +107,7 @@ fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &At
         .map(|span| (span.from_frame, span.to_frame))
         .collect();
     let mut at = playhead.load(Ordering::Relaxed);
+    let mut failed = 0;
     loop {
         if stop.load(Ordering::Relaxed) {
             return Ok(());
@@ -126,11 +127,29 @@ fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &At
         }
         let to = end.map_or(at + PIECE_SECONDS * second, |end| (at + PIECE_SECONDS * second).min(end));
         let ask = qnc_transcribe_run::Ask { clip_id: clip_id.to_string(), from: at.saturating_sub(LEAD_SECONDS * second), to };
-        let mut transcript = qnc_transcribe_run::transcribe(locator, &ask, quality, qnc_transcribe_run::Pace::Now, stop, &mut |_| {}, &mut |_| {})?;
-        transcript.lines = qnc_transcript_db::lines_cut(&transcript.lines, at, to, true);
-        (transcript.from_frame, transcript.to_frame) = (at, to);
-        qnc_transcript_db::save(&target, transcript)?;
-        heard.push((at, to));
+        // A piece that fails is passed over, the pieces go on (audit 2026-11-29 A-V9: a database
+        // busy for a moment, or no sound in the last piece of a clip, ended the text of the whole
+        // clip until another clip was shown). Five in a row: the streaming of this clip ends.
+        let piece = qnc_transcribe_run::transcribe(locator, &ask, quality, qnc_transcribe_run::Pace::Now, stop, &mut |_| {}, &mut |_| {}).and_then(|mut transcript| {
+            transcript.lines = qnc_transcript_db::lines_cut(&transcript.lines, at, to, true);
+            (transcript.from_frame, transcript.to_frame) = (at, to);
+            qnc_transcript_db::save(&target, transcript).map(|_| ())
+        });
+        match piece {
+            Ok(()) => {
+                failed = 0;
+                heard.push((at, to));
+            }
+            Err(_) if stop.load(Ordering::Relaxed) => return Ok(()),
+            Err(error) => {
+                failed += 1;
+                if failed >= 5 {
+                    return Err(error);
+                }
+                qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("stream-transcript {clip_id} piece {at}..{to} passed over: {error}"));
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        }
         at = to;
     }
 }
