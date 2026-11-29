@@ -252,6 +252,13 @@ fn main() {
                         stop_asked = Some((ask_stop(&tray, "tray.quit_ask"), true));
                     }
                 }
+                // A base being deleted is deleted first (audit 2026-11-29 C-V5): a quit in the
+                // middle of it left the base half deleted and closing for good.
+                TrayEvent::Menu(QUIT) if to_delete.is_some() || !deleting.is_empty() => {
+                    log("quit: once the base is deleted".into());
+                    quit_when_deleted = true;
+                    tray.notify(&text("tray.title"), &text("tray.quit_after_delete"));
+                }
                 TrayEvent::Menu(QUIT) => {
                     log("quit".into());
                     return;
