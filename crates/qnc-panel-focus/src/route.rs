@@ -77,7 +77,18 @@ impl PanelFocus {
         // The history of the clip in the source timeline's zoom (user 2026-11-25): Ctrl+H, a row of its
         // list, and while the list is open its keys (Up/Down, Enter, Esc).
         if let Some(done) = self.source.history_key(action_id, event.value, pieces.0, pieces.3) {
+            // The zoom opened on the source timeline: the keyboard is there with it.
+            if action_id == qnc_edit_verbs::ZOOM_OPEN && done {
+                self.panel = Panel::SourceTimeline;
+            }
             return Some(done);
+        }
+        // The zoom of the source timeline is a window over the form (AGENTS 3a: while it is open
+        // the keys of the form do not work): while it is shown a key is the source timeline's,
+        // whichever panel had the keyboard (user 2026-11-29, live: the zoom open and the pool in
+        // focus, the arrows went to the pool and the playhead stood).
+        if event.at.is_none() && self.source.zoom_shown() && !matches!(self.panel, Panel::SourceTimeline | Panel::SourceButtons | Panel::Transcript) {
+            self.panel = Panel::SourceTimeline;
         }
         // Alt + arrows and a click in a panel choose the panel (user 2026-11-15), whatever has it.
         if let Some(done) = self.choose_panel(&event, pieces.0, pieces.1, pieces.2) {

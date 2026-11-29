@@ -201,6 +201,11 @@ impl SourceTimeline {
         &self.view
     }
 
+    /// Whether the zoom is shown now (a window over the form: the keys are the source timeline's).
+    pub fn zoom_shown(&self) -> bool {
+        self.view.zoom.is_some()
+    }
+
     /// Esc or the zoom's Close: the zoom left open after Enter closes.
     pub fn close_zoom(&mut self) -> bool {
         let closed = self.zoom.close();
