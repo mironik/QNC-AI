@@ -215,6 +215,9 @@ pub struct ScriptView {
     pub out_cue: String,
     /// Whether the shown clip has an IN/OUT (a clip block can take it).
     pub marks: bool,
+    /// The form works with the text only (MA Script, user 2026-11-29: reading, recording and editing
+    /// the OFF is MA Audio's): no recording is started here, by button or by key.
+    pub text_only: bool,
     /// The block being recorded now, the seconds recorded and the level of the microphone.
     pub recording: Option<(i64, f64, f32)>,
     /// A recording is being started or finished.

@@ -186,12 +186,7 @@ fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme
     ui.horizontal(|ui| {
         let title = view.title.as_deref().unwrap_or(qnc_ui_text::text("writer.untitled"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            // The reading of the whole story (user 2026-11-09).
-            let recording = view.session.is_some();
-            let (label, red) = (qnc_ui_text::text(if recording { "script.stop" } else { "script.session" }), qnc_ui_kit::ChromeButtonStyle { text: theme.danger, border: theme.danger, focus: theme.danger, ..style });
-            if qnc_ui_kit::chrome_button(ui, label, !view.session_busy && view.recording.is_none(), recording, red).on_hover_text(qnc_ui_text::text("script.session_hint")).clicked() {
-                asked = Some(ActionEvent::key(qnc_script::SESSION).at(PANEL));
-            }
+            // No recording here (user 2026-11-29): the OFF is read and recorded in MA Audio.
             // The B-roll of the OFFs (user 2026-11-11): suggested by a button, accepted at once.
             if let Some(event) = qnc_script_panel::broll_buttons(ui, view, style) {
                 asked = Some(event);
@@ -324,11 +319,7 @@ pub fn show_clip_bar(ui: &mut Ui, view: &ScriptView, search: &qnc_transcript_pan
     let searched = qnc_transcript_panel::search_field(&mut bar, search, theme);
     bar.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = STORY_GAP;
-        // The shown clip as a recording of the OFFs made elsewhere (user 2026-11-10).
-        let free = view.recording.is_none() && !view.session_busy && view.ai.allows(qnc_script::OFF_RECORDING);
-        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.off_recording"), view.marks && free, false, style).on_hover_text(qnc_ui_text::text("script.off_recording_hint")).clicked() {
-            asked = Some(ActionEvent::key(qnc_script::OFF_RECORDING).at(PANEL));
-        }
+        // No recording here (user 2026-11-29): a clip as the recording of the OFFs is MA Audio's.
         for kind in view.profile.iter().flat_map(|profile| &profile.kinds).filter(|kind| kind.role == Role::Clip).collect::<Vec<_>>().into_iter().rev() {
             let label = format!("+ {}", next_mark(kind, view));
             let enabled = view.marks && view.recording.is_none();

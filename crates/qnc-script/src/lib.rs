@@ -244,6 +244,14 @@ impl Script {
         Self::default()
     }
 
+    /// The script of a form that works with the text only (MA Script, user 2026-11-29): the OFF is
+    /// read, recorded and edited in MA Audio, so no recording starts here.
+    pub fn text_only() -> Self {
+        let mut script = Self::default();
+        script.view.text_only = true;
+        script
+    }
+
     pub fn view(&self) -> &ScriptView {
         &self.view
     }
@@ -346,6 +354,10 @@ impl Script {
         // While a SubSegment is open in place of the source timeline its keys are its own
         // (`qnc-subsegment-edit`). A pointer on its timeline comes as the mouse map's row action
         // (AGENTS 0.12): the SubSegment's own action of it, with the frame or part it points at.
+        // A form of the text only starts no recording: the key and the actions are not its own.
+        if self.view.text_only && matches!(action_id, RECORD | session::SESSION | session::OFF_RECORDING) {
+            return None;
+        }
         if let Some(done) = self.session_key(action_id, preview) {
             return Some(done);
         }

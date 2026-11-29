@@ -109,6 +109,18 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
         if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.off_recording"), view.marks && free, false, style).on_hover_text(qnc_ui_text::text("script.off_recording_hint")).clicked() {
             asked = Some(ActionEvent::key(qnc_script::OFF_RECORDING).at(PANEL));
         }
+        // The reading of the whole story (user 2026-11-09), here since 2026-11-29: recording is
+        // MA Audio's. While it runs the button is Stop, with the time and the readings marked.
+        let recording = view.session.is_some();
+        let red = qnc_ui_kit::ChromeButtonStyle { text: theme.danger, border: theme.danger, focus: theme.danger, ..style };
+        let label = qnc_ui_text::text(if recording { "script.stop" } else { "script.session" });
+        if qnc_ui_kit::chrome_button(ui, label, !view.session_busy && view.recording.is_none(), recording, red).on_hover_text(qnc_ui_text::text("script.session_hint")).clicked() {
+            asked = Some(ActionEvent::key(qnc_script::SESSION).at(PANEL));
+        }
+        if let Some((seconds, _, marks)) = view.session {
+            let said = qnc_ui_text::fill("script.session_running", &[("time", &seconds_label(seconds)), ("count", &(marks + 1).to_string())]);
+            ui.label(RichText::new(said).color(theme.danger).size(theme.font_ui));
+        }
     });
     // The length of the script against the target of the story sheet (red when over).
     let total = view.total_seconds();
@@ -293,7 +305,8 @@ pub(crate) fn block_buttons(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view:
         buttons.push((qnc_ui_text::text(open), true, false, style, None, OPEN));
     }
     // Rec on a block of a recorded kind; while it records, Stop (user 2026-10-28).
-    if row.recorded {
+    // Not in a form of the text only (MA Script): recording is MA Audio's.
+    if row.recorded && !view.text_only {
         let this = view.recording.is_some_and(|(recording, _, _)| recording == block.id);
         let other = view.recording.is_some() && !this;
         let label = if this { qnc_ui_text::text("script.stop") } else { qnc_ui_text::text("script.record") };

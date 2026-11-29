@@ -95,7 +95,8 @@ impl SidePieces {
             held_clip: None,
             transcript: (has(TRANSCRIPT_PANEL) || has(TRANSCRIPT_SEARCH_PANEL) || has(SCRIPT_PANEL) || has(SCRIPT_WRITER_PANEL)).then(Transcript::new),
             shots: has(VIDEO_AI_PANEL).then(ClipShots::default),
-            script: (has(SCRIPT_PANEL) || has(SCRIPT_WRITER_PANEL)).then(Script::new),
+            // The writer's form (MA Script) works with the text only; recording is MA Audio's.
+            script: if has(SCRIPT_PANEL) { Some(Script::new()) } else { has(SCRIPT_WRITER_PANEL).then(Script::text_only) },
             versions: has(DRAFT_SEGMENT_PANEL).then(SkeletonVersions::new),
             ai_broll: has(AI_BROLL_TAB).then(AiBroll::new),
             views: SideViews::default(),
@@ -382,6 +383,9 @@ mod tests {
         assert_eq!(audio.draft_story(), None);
         let script = SidePieces::for_panels([SCRIPT_WRITER_PANEL]);
         assert!(script.transcript.is_some() && script.script.is_some() && script.versions.is_none());
+        // MA Script works with the text only; MA Audio records (user 2026-11-29).
+        assert!(script.script.as_ref().is_some_and(|script| script.view().text_only));
+        assert!(audio.script.as_ref().is_some_and(|script| !script.view().text_only));
         let s_story = SidePieces::for_panels([DRAFT_SEGMENT_PANEL]);
         assert!(s_story.versions.is_some() && s_story.script.is_none());
         assert_eq!(s_story.draft_story(), Some(1), "version 1 until the list of versions is read");
