@@ -265,6 +265,7 @@ qnc-source-channels = { path = "crates/qnc-source-channels" }
 qnc-source-contract = { path = "crates/qnc-source-contract" }
 qnc-source-dock = { path = "crates/qnc-source-dock" }
 qnc-source-groups = { path = "crates/qnc-source-groups" }
+qnc-source-identity = { path = "crates/qnc-source-identity" }
 qnc-source-index-contract = { path = "crates/qnc-source-index-contract" }
 qnc-source-index-db = { path = "crates/qnc-source-index-db" }
 qnc-source-mark-focus = { path = "crates/qnc-source-mark-focus" }

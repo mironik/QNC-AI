@@ -4017,6 +4017,7 @@ dependencies = [
  "qnc-tray-mode",
  "qnc-wizard-open",
  "qnc-wizard-text",
+ "qnc-work-progress",
  "qnc-work-settings",
 ]
 
@@ -5717,6 +5718,7 @@ dependencies = [
  "qnc-sony-metadata",
  "qnc-source-bindings",
  "qnc-source-groups",
+ "qnc-source-identity",
  "qnc-source-index-db",
  "qnc-source-reader",
  "qnc-source-volumes",
@@ -8150,6 +8152,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "qnc-source-identity"
+version = "0.1.0"
 
 [[package]]
 name = "qnc-source-index-contract"

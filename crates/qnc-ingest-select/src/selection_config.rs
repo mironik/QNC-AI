@@ -338,10 +338,13 @@ fn source_config(source: RegisteredSource) -> Result<SourceConfig> {
             binding: binding.into(),
         },
     };
+    // A volume is checked by its serial; Incoming, a reader's folder and a base have none to check
+    // (`qnc-source-identity`, audit 2026-11-29 B-K2 and C-V8: one such source failed all of them).
+    let serial_number = qnc_source_identity::checked_serial(&source.location.uri, source.serial_number.as_deref())?;
     Ok(SourceConfig {
         location: source.location.into(),
         name: required(source.name, "source name missing")?,
-        serial_number: required(source.serial_number, "source serial_number missing")?,
+        serial_number,
         volume_name: source.volume_name.unwrap_or_default(),
         scope: source_scope(required(source.scope, "source scope missing")?.as_str())?,
         probe,

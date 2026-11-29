@@ -1,0 +1,7 @@
+[package]
+name = "qnc-source-identity"
+version = "0.1.0"
+edition = "2021"
+description = "QNC public block: which registered source is a volume with a serial number and which is a folder or a base without one (Incoming, a card reader's shared folder, a card base); the serial a source is checked against"
+
+[dependencies]

@@ -26,6 +26,7 @@ qnc-work-settings = { workspace = true }
 qnc-media-record-db = { workspace = true }
 qnc-scanner = { workspace = true }
 qnc-source-groups = { workspace = true }
+qnc-source-identity = { workspace = true }
 qnc-source-index-db = { workspace = true }
 qnc-source-bindings = { workspace = true }
 qnc-source-volumes = { workspace = true }
