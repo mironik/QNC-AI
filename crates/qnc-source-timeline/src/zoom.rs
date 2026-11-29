@@ -49,6 +49,8 @@ pub(crate) struct SourceZoom {
     list: Option<usize>,
     last_taken: Option<bool>,
     held_from: Option<(u64, u64)>,
+    /// The clip `last_taken` and `held_from` are of.
+    held_clip: Option<String>,
 }
 
 impl SourceZoom {
@@ -174,6 +176,14 @@ impl SourceZoom {
         if let Some(entries) = self.history.for_clip(target, Some(clip_id)) {
             self.entries = entries;
         }
+        // What was held belongs to the clip it was taken on (audit 2026-11-29 C-K3): a mark taken on
+        // one clip and another clip shown wrote the first clip's frames as the second clip's marks.
+        if self.held_clip.as_deref() != Some(clip_id) {
+            self.held_clip = Some(clip_id.to_string());
+            self.held_from = taken.map(|_| marks);
+            self.last_taken = taken;
+            return;
+        }
         match (self.last_taken, taken) {
             (None, Some(_)) => self.held_from = Some(marks),
             (Some(_), None) => {
@@ -223,6 +233,7 @@ impl SourceZoom {
         timeline.source_out_frame = Some(out_frame);
         qnc_source_mark_focus::take(timeline, side);
         (self.last_taken, self.held_from) = (Some(side), Some((in_frame, out_frame)));
+        self.held_clip = Some(found.clip_id.clone());
         if let Some(target) = preview.project_target() {
             self.history.back(target, &found.clip_id, (in_frame, out_frame));
         }
