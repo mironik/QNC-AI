@@ -134,17 +134,18 @@ impl BackFill {
             let (start, end) = (piece.record.0.max(from), piece.record.1.min(until));
             let Some((plan, input, source_in)) = piece.picture.as_ref().filter(|_| start < end) else { continue };
             let source = source_in + (start - piece.record.0);
-            let opened = seek_start(&plan.source, source).and_then(|seek| input.open(plan.video_index, seek));
-            let decoder = match opened {
-                Ok(decoder) => decoder,
+            // Opened on a thread of its own, waited for by the job (audit 2026-11-29 A-V3): opened
+            // here, on the player's thread, it stood 70 to 350 ms after every stand.
+            let opened = seek_start(&plan.source, source).and_then(|seek| input.open_in_background(plan.video_index, seek));
+            let opening = match opened {
+                Ok(opening) => opening,
                 Err(why) => {
                     diag(format!("backfill open failed from={start} why={why}"));
                     return;
                 }
             };
-            decoder.set_background_priority();
-            parts.push(Part {
-                decoder,
+            parts.push(Pending {
+                opening,
                 record: (start, end),
                 source,
                 origin: plan.origin,
@@ -202,8 +203,38 @@ struct Part {
     spec: ConversionSpec,
 }
 
+/// A piece of a job whose decoder still opens.
+struct Pending {
+    opening: decode_input::Opening,
+    record: (u64, u64),
+    source: u64,
+    origin: (i64, qnc_media_metadata::Rational),
+    fps: (i64, i64),
+    video_index: u32,
+    spec: ConversionSpec,
+}
+
+impl Pending {
+    /// The piece with its decoder open, at the background's priority; `None`: the job was
+    /// cancelled while it opened.
+    fn opened(mut self, cancel: &AtomicBool) -> std::result::Result<Option<Part>, String> {
+        loop {
+            if self.opening.ready().map_err(|why| why.to_string())?.is_some() {
+                break;
+            }
+            if cancel.load(Ordering::Acquire) {
+                return Ok(None);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let decode_input::Opening::Ready(decoder) = self.opening else { return Ok(None) };
+        decoder.set_background_priority();
+        Ok(Some(Part { decoder, record: self.record, source: self.source, origin: self.origin, fps: self.fps, video_index: self.video_index, spec: self.spec }))
+    }
+}
+
 struct Work {
-    parts: Vec<Part>,
+    parts: Vec<Pending>,
     range: (u64, u64),
     pictures: Pictures,
     converters: Converters,
@@ -214,7 +245,15 @@ impl Work {
     fn run(mut self) {
         let started = Instant::now();
         let mut made = Ok(0);
-        for part in std::mem::take(&mut self.parts) {
+        for pending in std::mem::take(&mut self.parts) {
+            let part = match pending.opened(&self.cancel) {
+                Ok(Some(part)) => part,
+                Ok(None) => break,
+                Err(why) => {
+                    made = Err(format!("open: {why}"));
+                    break;
+                }
+            };
             match self.part(part) {
                 Ok(count) => made = made.map(|total| total + count),
                 Err(why) => {
