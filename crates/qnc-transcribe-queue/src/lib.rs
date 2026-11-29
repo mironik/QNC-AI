@@ -225,7 +225,12 @@ fn work(
                 },
                 &mut |progress| {
                     // Every piece heard is kept at once: what is done so far, as a part.
-                    if let Progress::Heard { until, .. } = progress {
+                    // The fine pass keeps no part and gives way to nobody (audit 2026-11-29 C-K2, user:
+                    // its text is seen only once it is done): its part, saved as fine, cut the rough
+                    // words it is there to correct out of the transcript, and with them their
+                    // punctuation; without a part a request that gave way would start over each time.
+                    let fast = matches!(next.quality, QueueQuality::Fast);
+                    if let (Progress::Heard { until, .. }, true) = (progress, fast) {
                         keep_part(db, &next, until, &heard.borrow(), &language);
                         // A shorter clip waiting goes first (live 2026-11-12: the 13.5 min clip held the
                         // last clips of the card, and the AI shots behind them, for 146 s).
