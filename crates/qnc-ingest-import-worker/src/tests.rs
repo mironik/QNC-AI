@@ -350,6 +350,18 @@ fn drain_imports_every_queued_clip_once() {
 }
 
 #[test]
+fn the_copies_of_two_cards_with_the_same_paths_do_not_share_a_file() {
+    let on = |source: &str| qnc_source_reader::SourceReference::new(source, "PRIVATE/M4ROOT/CLIP/C0001.MP4").unwrap().uri();
+    let first = crate::plan::card_path("clip-1", &on("qnc://local/source/volume-de666c9f"));
+    let second = crate::plan::card_path("clip-2", &on("qnc://local/source/volume-7e80f1fb"));
+    assert_eq!(first, "volume-de666c9f/PRIVATE/M4ROOT/CLIP/C0001.MP4", "the card's layout under its own folder");
+    assert_eq!(second, "volume-7e80f1fb/PRIVATE/M4ROOT/CLIP/C0001.MP4");
+    // A source that is not of this computer says where it is.
+    let reader = crate::plan::card_path("clip-3", &on("qnc://lan/192-168-100-28/source/reader-jetson"));
+    assert_eq!(reader, "lan-192-168-100-28-reader-jetson/PRIVATE/M4ROOT/CLIP/C0001.MP4");
+}
+
+#[test]
 fn file_names_are_safe_on_every_operating_system() {
     let name = safe_name("clip-1", "qnc://local/source/card/Clip/TEST%20A:*?.MXF");
     assert!(name
