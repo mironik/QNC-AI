@@ -166,9 +166,67 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
   postavka racunala, AI mogucnosti projekta su iz AI templatea izabranog pri kreiranju projekta i
   u pokrenutom projektu se ne mijenjaju.
 
+### Odluke korisnika 2026-11-29 (pravilo doneseno, kod jos nije promijenjen)
+
+Odluke nakon pregleda cijelog koda (`ARCHITECTURE.md`, `AUDIT_PLAN.md` poglavlje D). Ovo su pravila;
+gdje kod danas radi drukcije, to je posao iz `AUDIT_PLAN.md`, ne iznimka. Gdje se ova pravila ne slazu
+s ranijim tekstom ovog odjeljka, vrijede ova.
+
+- Delete brise izabrano ili uzeto. Backspace uz izabrani objekt (pokrivalica, marker, slot s
+  pokrivalicom) vraca taj objekt kroz njegovu povijest; inace je Undo u vremenu.
+- Undo dok je oznaka IN ili OUT uzeta vraca samo tu oznaku; Esc vraca obje.
+- Strelica pomice jednu sliku po pritisku (drzana tipka se ne ponavlja).
+- Panel se bira izravno: F2 pool, F3 monitor, F4 prijepis, F5 izjave, F6 source timeline, F7 segmenti
+  (F1 je pomoc), i Ctrl+Shift+strelice za panel u tom smjeru. Alt/Tab + strelice se ukidaju. Enter bez
+  icega uzetog ne radi nista.
+- Slot je prostor izmedu dva M markera, M je alias za OUT/IN. Tri podesavanja: IN ili OUT mijenja
+  duljinu slota; M produljuje ili skracuje sebe i susjedni klip; cijeli slot uzet pomice oba markera u
+  smjeru pomaka. Kad IN ili OUT promijeni duljinu slota u Storyju, razliku uzima prvi prazan slot iza,
+  a ako ga nema, zadnji slot.
+- Zoom ima mogucnosti timelinea profesionalnog softvera za montazu (ripple, roll, slip, slide, J/L slike
+  i tona, razina tona), bez biranja alata: sto se radi odreduje ono na sto se klikne u zoomu (slika IN
+  ili OUT, traka M, traka slota, traka tona, linija razine). Uvijek tri prozora, i za slot pomaknut
+  cijeli (IN slota, player, OUT slota; oba ruba crvena) i za liniju razine (slike ostaju, mice se linija).
+- Izbor u Postavkama (svaki je postavka, ne kod): je li A1 Storyja zakljucan (zakljucan: spoj segmenata,
+  roll spoja, J/L spoja, trim i slip segmenta samo u S-Storyju); sprema li lijevi klik uz uzeto kao
+  Enter (ista postavka kaze sprema li se oznaka povucena misem pri pustanju); sto player radi kad
+  nestane zvucni uredaj (stati s greskom ili nastaviti samo sa slikom); koliko se cuva povijest projekta.
+- Povijest projekta nestaje s projektom. Izmjena i njezin zapis u povijesti zapisuju se zajedno ili
+  nikako. Izjave kopirane iz baze kartice su prvi zapis povijesti projekta. "Samo vlasnik vraca projekt"
+  je pravilo sucelja.
+- Baza projekta je uvijek WAL.
+- Nakon Entera na podesenoj izjavi prikaz se cisti kao kod nove; Ctrl+klik na karticu izjave je ponovno
+  aktivira, Esc je vraca u neaktivno stanje.
+- Raspored forme (velicine panela, otvoreni tab, polozaj prozora zooma) cuva kocka rasporeda po
+  korisniku i formi u mapi korisnika; u egui memoriji ostaju samo zastavice jednog povlacenja.
+- Zvucna podloga Synca nosi krizanja i krivulje A1 price (sredivan ton ostaje zapamcen).
+- Rez, Smooth i Blic su stanje M markera, postavljeno naknadno.
+- Jedan projekt smije kopirati s vise kartica: svaka kartica ima svoju mapu ispod `original` i `proxy`.
+- Izvor bez serijskog broja (Incoming, mapa mreznog citaca, baza kao izvor) je dopusten; koji izvor
+  smije bez serijskog odlucuje jedna kocka.
+- Neuspjeli ffprobe klipa pokusava se tri puta, zatim se pita korisnika.
+- "Zaustavi sve, pa Obrisi" brise samo baze ciji uvoz nije dovrsen. Baza s klipovima od kojih se
+  odustalo dolazi do "Gotovo", prikazano kao zavrseno s greskama.
+- Tray je stalan: svako iskljucivanje trazi potvrdu. Forme otvorene nakon ingesta ne gase se sa
+  "Zaustavi sve" ni s izlazom iz traya; gase se samo radnici.
+- Svaka kartica je zaseban proces: izbacivanje jedne ne smije ukloniti citac dok je u njemu druga.
+- Export radi dalje nakon zatvaranja forme i javlja kraj porukom. Uz isprepleteni export prerender radi
+  medukorake, da Express i preview budu brzi.
+- Rezultat finog (hrvatskog) prolaza prijepisa vidi se tek kad je gotov. Najkraci kadar i razmak u
+  analizi kadrova zadaju se u sekundama.
+- AI server je u kuci ili na laptopu za teren; najvise 4 racunala odjednom.
+- Bez podataka zaglavlja nema projekta, bez projekta nema MA Scripta (na bazi kartice samo obrazac
+  zaglavlja). Smjer: MA Script radi s tekstom (OFF, izjave, ispravke urednika i lektora), MA Audio cita,
+  snima i ureduje OFF, s karaoke prikazom teksta.
+- Sirova snimka OFF-a (`_recording_<n>.wav`) prazni se nakon uspjesnog rezanja. Vrste elemenata cue
+  sheeta dolaze iz profila scenarija.
+- Klijent playera drzi jednu trajnu vezu; svaki odgovor nosi broj svog zahtjeva.
+
 ## 4. Kocke QNC-a preuzete u QNC-AI
 
-Nijedna (2026-11-11).
+Sve: 2026-11-12 kopiran je cijeli QNC (oznaka v-2026-11-11), 2026-11-24 i 254 kocke iz QNC-shared
+(stanje 97f1704) u `crates/`. Od tada su to kocke QNC-AI-ja i mijenjaju se samo ovdje; pojedinosti u
+odjeljku 5 pod tim datumima.
 
 ## 5. Zapis
 
@@ -1355,3 +1413,4 @@ Izmjena 2026-11-27 (korisnik: slozena izjava se nije mogla napraviti nakon klika
 Izmjena 2026-11-27 (korisnik: "kad kreiram dodaj izjavu, u source timeline pojavi se ta izjava odma, ne mogu birati dalje; kada ponovo kliknem na isti source klip u media poolu, ne otvara se u source timeline; Dodaj slozenu izjavu stalno je prisutan"; zamjenjuje prethodni zapis istog dana o "Dodaj slozenu izjavu" bez izabrane izjave): izabrana izjava (kojoj "Dodaj slozenu izjavu" dodaje dio) i izjava prikazana na source timelineu (prikaz izjave, Update i fino podesavanje) su dvije stvari. Dodaj izjavu novu izjavu izabire, ali je ne prikazuje: source timeline ostaje na klipu. Klik na klip u media poolu otvara klip (bez prikaza izjave) i ne pusta izabranu izjavu. Klik na karticu izjave je izabire i prikazuje. "Dodaj slozenu izjavu" je aktivan samo kad je izjava izabrana i oznaceni IN/OUT nije njezin. `qnc-editorial-application` `shown_shot_id`.
 Dopuna 2026-11-27 (korisnik: "Dodaj izjavu upisuje te podatke u bazu, kreira poster i prikazuje ga u panelu Izjave (to se upisuje i u History), neselektira se i tekst iz Prijepis panela i IN/OUT iz timelinea; sada korisnik moze birati nastavak slozene izjave bez ponovnog selektiranja klipa u media poolu, tada je aktivno dugme Dodaj u slozenu izjavu"): kad je izjava (ili dio slozene izjave) spremljena, IN/OUT source timelinea se brise (`qnc-timeline-model` `clear_source_marks`), pa i oznaka teksta u prijepisu. "Dodaj u slozenu izjavu" je aktivan tek kad je izjava izabrana i korisnik je postavio novi IN ili OUT (zadani pocetak i kraj klipa nisu oznaka). Zapis u History je zapis baze kao i dosad.
 Dopuna 2026-11-27 (korisnik: "umjesto da resetiras source timeline... dio koji je bio odabran za izjavu samo lagano zasivis (bez IN/OUT markera), a ostatak timelinea je normalan; da korisnik vidi koji je dio iz klipa vec koristio za izjave"): source timeline lagano zasivljuje svaki dio prikazanog klipa koji je vec u nekoj izjavi (vlastiti raspon izjave i svaki dio slozene izjave s tog klipa; B-roll ne), bez oznaka IN/OUT; ostatak timelinea je normalan i IN/OUT se bira kao i prije. Samo prikaz: rasponi iz kartica izjava (`qnc-virtual-short-cards` `used_ranges`), nose ih `qnc-source-timeline` `used`, `qnc-source-dock` `with_used`, crta `qnc-timeline` (`TimelineInput.used`, boja teme `used`).
+Pregled 2026-11-29 (korisnik: pregled cijelog repozitorija kao da povijesti razvoja nema; arhitektura i plan stabilizacije, bez pisanja koda): `ARCHITECTURE.md` (ideja, karta sustava i tok podataka, SQLite, katalog finesa koje se ne smiju dirati, razlike izmedu pravila 3a i koda) i `AUDIT_PLAN.md` (8 kriticnih, 35 visokih, 39 srednjih stavki; odluke korisnika u poglavlju D; uzroci poznatih testova koji padaju u poglavlju E; redoslijed u poglavlju F). Citano po podsustavima, nista nije gradeno ni pokretano; kriticne stavke su ponovno procitane u kodu, ostale nose oznaku dokaza. Korisnik je odgovorio na pitanja o namjeri: pravila su upisana u odjeljak 3a ("Odluke korisnika 2026-11-29"), kod jos nije promijenjen. Odjeljak 4 ispravljen. Nijedan popravak iz plana nije izveden.
