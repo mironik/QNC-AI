@@ -491,8 +491,17 @@ fn initial_preview_action(
 impl Drop for Player {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Release);
+        // The worker is waited for a moment, then left to end on its own (audit 2026-11-29 A-V13):
+        // inside the opening of a session or the closing of its connection it takes seconds, and
+        // this is the thread of the form that closes. It sees `stop` and ends its host itself.
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            let waited = std::time::Instant::now();
+            while !worker.is_finished() && waited.elapsed() < std::time::Duration::from_millis(500) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            if worker.is_finished() {
+                let _ = worker.join();
+            }
         }
     }
 }
