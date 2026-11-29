@@ -76,6 +76,20 @@ fn run() -> Result<()> {
         reader.clone(),
         Arc::new(PlayerContent { target: ContentTarget::for_project(&reader, &settings) }),
     );
+    // The one prerender of the project: its lease in the project database; the player first.
+    // Claimed before the story is read and the encoder tried (audit 2026-11-29 C-V9): claimed after
+    // them, every wake in those seconds started another whole prerender that then found it taken.
+    let content = ContentTarget::for_project(&reader, &settings)?;
+    let lease = match list {
+        true => None,
+        false => match qnc_playback_activity::Lease::claim(content.clone(), LEASE, qnc_playback_activity::WORKER_FRESH_SECONDS)? {
+            Some(lease) => Some(lease),
+            None => {
+                say("another prerender of this project runs".into());
+                return Ok(());
+            }
+        },
+    };
     let units = story_units(&target, &settings, &inputs)?;
     say(format!("story: {} units, read in {} ms", units.len(), started.elapsed().as_millis()));
 
@@ -108,12 +122,7 @@ fn run() -> Result<()> {
     let relative = settings.products.prerender.clone().ok_or("Projekt nema products.prerender.")?;
     say(format!("delivery {} {}x{} {} fps, encoder {:?}", delivery.video_codec, delivery.width, delivery.height, delivery.fps, delivery.encoder));
 
-    // The one prerender of the project: its lease in the project database; the player first.
-    let content = ContentTarget::for_project(&reader, &settings)?;
-    let Some(lease) = qnc_playback_activity::Lease::claim(content.clone(), LEASE, qnc_playback_activity::WORKER_FRESH_SECONDS)? else {
-        say("another prerender of this project runs".into());
-        return Ok(());
-    };
+    let Some(lease) = lease else { return Ok(()) };
     // Asked of the database each time (no cache): a player that starts is seen within
     // 100 ms (with a cached answer the prerender read the card 2.7 s into a Play and the
     // sound ran dry, 2026-10-12).
@@ -186,7 +195,12 @@ fn run() -> Result<()> {
         if done_now >= limit {
             return Ok(());
         }
-        idle_since = Instant::now();
+        // A unit tried again after it failed is no new work (audit 2026-11-29 C-V9): counted as
+        // work, a unit that fails at once kept the prerender alive, and reading the whole story
+        // every two seconds, for ever.
+        if !failed.contains_key(fingerprint) {
+            idle_since = Instant::now();
+        }
         let name = delivery.file_name(unit);
         let out = out_dir.join(&name);
         // Rendered into a file of this job only and moved to its name when it is whole
