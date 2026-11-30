@@ -23,6 +23,8 @@ const STORY_BUTTON: f32 = 112.0;
 const STORY_GAP: f32 = 8.0;
 /// The frame of writing at the bottom: its height, and the widest its text is.
 const FRAME_HEIGHT: f32 = 150.0;
+/// Whether the shots wanted under an OFF's text in the frame are open (a view choice).
+const WANTED_OPEN: &str = "qnc_script_writer_wanted_open";
 const EDITOR_WIDTH: f32 = 1100.0;
 /// The column of the statements that wait, as wide as a poster of the pool.
 const WAITING_WIDTH: f32 = 200.0;
@@ -66,7 +68,12 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     }
 
     // The frame of writing at the bottom, where the other forms have the source timeline.
-    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.3);
+    // An OFF's frame holds, under its text, the shots wanted for its covers: a line that opens
+    // and closes (user 2026-11-30); the frame grows by it.
+    let wanted = open_spec.as_ref().is_some_and(|kind| kind.role == Role::Spoken);
+    let wanted_open = wanted && ui.ctx().data(|data| data.get_temp::<bool>(Id::new(WANTED_OPEN))).unwrap_or(false);
+    let extra = if wanted_open { qnc_text_source_editor::SECOND_HEIGHT } else if wanted { qnc_text_source_editor::SECOND_CLOSED } else { 0.0 };
+    let frame_height = (FRAME_HEIGHT + extra).min(rect.height() * 0.45);
     let frame = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - frame_height), rect.max);
     ui.painter().rect_filled(frame, 0.0, theme.surface);
     ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(1.0, theme.focus));
@@ -277,11 +284,15 @@ fn editor(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_t
         EditorButton { label: qnc_ui_text::text("common.cancel"), action_id: CLEAR_EDITOR, target: "", enabled: true, group: 0 },
     ];
     let info = qnc_ui_text::fill("script.editor_info", &[("words", &view.editor.split_whitespace().count().to_string()), ("length", &seconds_label(view.editor_seconds))]);
-    // The frame holds the text alone (user 2026-11-30): the shots wanted under an OFF are written
-    // in the space that opens under its text in the story.
-    let _ = kind;
-    let editor = Editor { id: EDITOR_ID, title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second: None };
+    // Under an OFF's text the shots wanted for its covers, opened to write and hidden again.
+    let open = ui.ctx().data(|data| data.get_temp::<bool>(Id::new(WANTED_OPEN))).unwrap_or(false);
+    let second = (kind.role == Role::Spoken).then(|| qnc_text_source_editor::Second { label: qnc_ui_text::text("writer.broll_note"), text: &view.editor_note, hint: qnc_ui_text::text("writer.broll_note_hint"), open });
+    let editor = Editor { id: EDITOR_ID, title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second };
     match qnc_text_source_editor::show(ui, &editor, theme)? {
+        Answer::SecondOpen(open) => {
+            ui.ctx().data_mut(|data| data.insert_temp(Id::new(WANTED_OPEN), open));
+            None
+        }
         Answer::Text(text) => Some((ActionEvent::key(EDITOR_TEXT).with_target(text).at(PANEL), false)),
         Answer::Second(text) => Some((ActionEvent::key(EDITOR_NOTE).with_target(text).at(PANEL), false)),
         Answer::Button(action, target) => {

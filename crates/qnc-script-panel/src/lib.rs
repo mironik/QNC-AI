@@ -606,7 +606,7 @@ fn paint_editor(ui: &mut egui::Ui, view: &ScriptView, theme: &qnc_desktop_theme:
     };
     let editor = Editor { id: "qnc_script_editor", title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second: None };
     match qnc_text_source_editor::show(ui, &editor, theme)? {
-        Answer::Second(_) => None,
+        Answer::Second(_) | Answer::SecondOpen(_) => None,
         Answer::Text(text) => Some(ActionEvent::key(EDITOR_TEXT).with_target(text).at(PANEL)),
         Answer::Button(action, Some(kind)) => Some(ActionEvent::key(action).with_target(kind).at(PANEL)),
         Answer::Button(action, None) => Some(ActionEvent::key(action).at(PANEL)),

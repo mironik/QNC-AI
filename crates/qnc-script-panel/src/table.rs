@@ -39,10 +39,14 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     mark.label(RichText::new(qnc_script::seconds_label(block.seconds)).color(theme.text_muted).size(theme.font_ui));
     if block.is_clip() {
         let small = |text: String| RichText::new(text).color(theme.text_muted).size(theme.font_ui - 1.0);
-        // A statement of one range: its timecode from-to (each part of a composite one has its
-        // own above its text).
-        if !several && !block.block.start_tc.is_empty() {
-            mark.add(egui::Label::new(small(format!("{} - {}", block.block.start_tc, block.block.end_tc))).truncate());
+        // Its timecode from-to and its length (user 2026-11-30: on the left, of every statement):
+        // of a statement of one range its own, of a composite one a line for each part.
+        if several {
+            for (index, piece) in block.block.pieces.iter().enumerate() {
+                mark.add(egui::Label::new(small(format!("{}. {} - {}  {}", index + 1, piece.start_tc, piece.end_tc, piece.length))).truncate());
+            }
+        } else if !block.block.start_tc.is_empty() {
+            mark.add(egui::Label::new(small(format!("{} - {}  {}", block.block.start_tc, block.block.end_tc, block.block.length))).truncate());
         }
         if !block.block.clip_name.is_empty() {
             mark.add(egui::Label::new(small(block.block.clip_name.clone())).truncate());
@@ -57,7 +61,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     let right = Rect::from_min_max(egui::pos2(top.x + MARK_WIDTH + pad, top.y + pad), egui::pos2(top.x + width - side - pad, top.y + 100_000.0));
     let mut text = ui.new_child(UiBuilder::new().max_rect(right).layout(Layout::top_down(Align::Min)));
     text.set_width(right.width());
-    for (index, (time, said)) in parts.iter().enumerate() {
+    for (index, (_, said)) in parts.iter().enumerate() {
         if several {
             if index > 0 {
                 text.add_space(4.0);
@@ -69,7 +73,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
                     }
                 }
             }
-            text.label(RichText::new(time).color(theme.text_muted).size(theme.font_ui - 1.0));
+            text.label(RichText::new(format!("{}.", index + 1)).color(theme.text_muted).size(theme.font_ui - 1.0));
         }
         let (event, clicked) = crate::part_text(&mut text, place, block, view, theme, index, said);
         if event.is_some() {
@@ -77,6 +81,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
         }
         picked |= clicked;
     }
+    let notes_top = text.min_rect().bottom();
     if let Some(event) = notes_drop(&mut text, block, view, theme, shot_from) {
         asked = Some(event);
     }
@@ -109,9 +114,13 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
         ui.painter().set(background, egui::Shape::rect_filled(rect, 6.0, theme.surface));
         ui.painter().rect_stroke(rect, 6.0, egui::Stroke::new(1.0, theme.focus), egui::StrokeKind::Inside);
     }
-    // The row itself chooses the block where nothing else took the click.
-    let response = ui.interact(rect, egui::Id::new(("qnc_script_line", block.block.id)), Sense::click());
-    picked |= response.clicked();
+    // The row itself chooses the block where nothing else took the click. It is not a widget of
+    // its own over the row: one laid over the buttons of the block took their clicks (live
+    // 2026-11-30: up, down and remove did nothing).
+    // A click in the space of its notes (a field written in, the line that opens it) or on its
+    // buttons is theirs.
+    let own = Rect::from_min_max(egui::pos2(right.left(), notes_top), egui::pos2(right.right(), bottom));
+    picked |= ui.rect_contains_pointer(rect) && !ui.rect_contains_pointer(own) && ui.input(|input| input.pointer.primary_clicked());
     ui.allocate_rect(rect, Sense::hover());
     if asked.is_none() && picked {
         return Some(ActionEvent::key(SELECT).with_target(block.block.id.to_string()).at(PANEL));

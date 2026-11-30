@@ -54,15 +54,19 @@ pub fn focus(ctx: &egui::Context, id: &str) {
     ctx.data_mut(|data| data.insert_temp(focus_id(id), true));
 }
 
-/// The second field: its name above it, its text and what it shows greyed when empty.
+/// The second field: its name above it, its text and what it shows greyed when empty. Its name
+/// is a line that opens and closes it (user 2026-11-30: written once it can be hidden, and
+/// opened again to change); whether it is open is the caller's to keep.
 pub struct Second<'a> {
     pub label: &'a str,
     pub text: &'a str,
     pub hint: &'a str,
+    pub open: bool,
 }
 
-/// The height of the second field, its name included.
-const SECOND_HEIGHT: f32 = 84.0;
+/// The height of the second field open, its name included, and of its name alone.
+pub const SECOND_HEIGHT: f32 = 84.0;
+pub const SECOND_CLOSED: f32 = 24.0;
 
 /// What the editor gave back.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +75,8 @@ pub enum Answer {
     Text(String),
     /// Typing changed the second field; its whole new text.
     Second(String),
+    /// The name of the second field was clicked: it opens (`true`) or closes.
+    SecondOpen(bool),
     /// A button was pressed; its action and what it names.
     Button(String, Option<String>),
 }
@@ -100,7 +106,11 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
         });
     });
     let info_height = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
-    let second_height = if editor.second.is_some() { SECOND_HEIGHT } else { 0.0 };
+    let second_height = match &editor.second {
+        Some(second) if second.open => SECOND_HEIGHT,
+        Some(_) => SECOND_CLOSED,
+        None => 0.0,
+    };
     let height = (ui.available_height() - second_height).max(48.0);
     let mut text = editor.text.to_string();
     egui::ScrollArea::vertical().id_salt((editor.id, "scroll")).max_height(height).auto_shrink([false, false]).show(ui, |ui| {
@@ -120,7 +130,15 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
         }
     });
     if let Some(second) = &editor.second {
-        ui.label(RichText::new(second.label).color(theme.text_muted).size(theme.font_ui));
+        let arrow = if second.open { "▾" } else { "▸" };
+        let colour = if second.text.trim().is_empty() { theme.text_muted } else { theme.focus };
+        let name = egui::Label::new(RichText::new(format!("{arrow} {}", second.label)).color(colour).size(theme.font_ui)).sense(egui::Sense::click());
+        if ui.add(name).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && answer.is_none() {
+            answer = Some(Answer::SecondOpen(!second.open));
+        }
+        if !second.open {
+            return answer;
+        }
         let mut text = second.text.to_string();
         let edit = qnc_ui_kit::text_area(&mut text)
             .id_salt((editor.id, "second"))
