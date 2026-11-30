@@ -13,3 +13,4 @@ qnc-transcribe-run = { workspace = true }
 qnc-letter-align = { workspace = true }
 qnc-plugin-process = { workspace = true }
 qnc-ai-catalog = { workspace = true }
+qnc-script = { workspace = true }

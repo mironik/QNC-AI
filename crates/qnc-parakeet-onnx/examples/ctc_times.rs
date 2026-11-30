@@ -128,6 +128,37 @@ fn main() -> Result<(), String> {
     }
     let n = onsets.len().max(1) as f64;
     println!("{} onsets | aligner {:.0} ms on average (most {:.0}) | engine {:.0} (most {:.0}) | ctc laid {:.0} (most {:.0})", onsets.len(), onset_sums[0] / n, onset_most[0], onset_sums[1] / n, onset_most[1], onset_sums[2] / n, onset_most[2]);
+    // What matters (user 2026-11-30: "bitan je rez tekstom"): every word of the range deleted in
+    // the text, one at a time, with the times of each of the three, by the script's own rule (the
+    // cut goes to the quiet within `reach` frames of 1/50 s). A cut is clean when the sound stops
+    // on a quiet frame and starts again after one.
+    let level: Vec<f32> = piece.chunks(320).map(|chunk| chunk.iter().fold(0.0f32, |most, s| most.max(s.abs()))).collect();
+    let quiet_under = qnc_script::quiet_level(&level);
+    let quiet = |frame: u64| level.get(frame as usize).is_none_or(|l| *l <= quiet_under);
+    let frame_of = |seconds: f64| ((seconds - piece_from) * 50.0).round().max(0.0) as u64;
+    let range = (0u64, level.len() as u64);
+    let times: [Vec<Option<(f64, f64)>>; 3] = [
+        laid.iter().map(|letters| Some((letters.letters.iter().find_map(|l| l.start)? + piece_from, letters.letters.iter().rev().find_map(|l| l.end)? + piece_from))).collect(),
+        words.iter().map(|word| Some((word.start, word.end))).collect(),
+        spans.iter().map(|span| span.map(|(a, b)| (a as f64 * FRAME + piece_from, b as f64 * FRAME + piece_from))).collect(),
+    ];
+    for reach in [4u64, 8, 12] {
+        let mut line = format!("a word deleted, reach {reach} frames (1/50 s):");
+        for (name, times) in ["aligner", "engine", "ctc laid"].iter().zip(&times) {
+            let (mut clean, mut all) = (0, 0);
+            for (a, b) in times.iter().flatten() {
+                let (a, b) = (frame_of(*a), frame_of(*b).max(frame_of(*a) + 1));
+                if a <= range.0 + 1 || b + 1 >= range.1 {
+                    continue;
+                }
+                let settled = qnc_script::settled_on_quiet(&[(range.0, a), (b, range.1)], range, reach, quiet);
+                all += 1;
+                clean += u32::from(settled.len() == 2 && quiet(settled[0].1) && quiet(settled[1].0 - 1));
+            }
+            line.push_str(&format!(" {name} {clean} of {all} clean;"));
+        }
+        println!("{line}");
+    }
     let mean = sums.map(|sum| sum / f64::from(counted.max(1)));
     println!(
         "{counted} words | engine: start off {:.0} ms on average (most {:.0}), end {:.0} (most {:.0}) | ctc laid: start {:.0} (most {:.0}), end {:.0} (most {:.0}); within 40 ms: start {} end {}",

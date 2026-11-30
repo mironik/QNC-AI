@@ -6589,6 +6589,7 @@ dependencies = [
  "qnc-ai-catalog",
  "qnc-letter-align",
  "qnc-plugin-process",
+ "qnc-script",
  "qnc-transcribe-jobs",
  "qnc-transcribe-run",
 ]
