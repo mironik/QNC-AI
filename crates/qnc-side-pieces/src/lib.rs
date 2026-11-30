@@ -192,7 +192,22 @@ impl SidePieces {
             }
         }
         if let Some(script) = &mut self.script {
-            if script.poll(preview, timeline, clips, &self.transcripts) {
+            // The categories of the covers the script offers under an OFF: the labels of the
+            // usable shots of the pool (what SigLIP wrote), most shots first.
+            let mut categories: Vec<(String, usize)> = Vec::new();
+            for part in &self.views.ai_broll.parts {
+                let name = if part.text.trim().is_empty() { part.label.trim() } else { part.text.trim() };
+                if name.is_empty() {
+                    continue;
+                }
+                match categories.iter_mut().find(|(known, _)| known == name) {
+                    Some((_, count)) => *count += 1,
+                    None => categories.push((name.to_string(), 1)),
+                }
+            }
+            categories.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            let changed = script.set_cover_categories(categories);
+            if script.poll(preview, timeline, clips, &self.transcripts) || changed {
                 self.views.script = Arc::new(script.view().clone());
             }
             play_pieces(script, preview);

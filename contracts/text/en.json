@@ -545,6 +545,7 @@
     "writer.waiting_add": "Into the story",
     "writer.waiting_short": "Statements waiting ({n})",
     "writer.notes_drop": "Notes and shots",
+    "writer.cover_category": "+ category of covers",
     "writer.frame_hint": "Click a text to edit it here, or choose what to write with a button above.",
     "writer.waiting_add_hint": "The statement goes into the story after the chosen block, whole, as it was made",
     "writer.waiting_parts": "{n} parts",

@@ -254,6 +254,10 @@ pub struct ScriptView {
     /// The statements made in AI Media Assist that no block uses yet (user 2026-11-27: they wait
     /// for the journalist in the script), in the order they were made.
     pub waiting: Vec<WaitingStatement>,
+    /// The categories of the covers the project has (user 2026-11-30: what SigLIP wrote of its
+    /// shots), each with how many shots it has, most first: the journalist picks one into the
+    /// shots wanted under an OFF, beside what they type.
+    pub cover_categories: Vec<(String, usize)>,
     pub message: String,
 }
 
@@ -552,6 +556,11 @@ impl FieldEdit {
     pub fn target(block: i64, field: &str, value: &str) -> String {
         serde_json::to_string(&Self { block, field: field.into(), value: value.into() }).unwrap_or_default()
     }
+}
+
+/// The terms of the shots wanted under an OFF: what stands between its commas.
+pub fn wanted_terms(note: &str) -> Vec<&str> {
+    note.split(',').map(str::trim).filter(|term| !term.is_empty()).collect()
 }
 
 /// The caption of a statement: who speaks and their role, either empty until written in the

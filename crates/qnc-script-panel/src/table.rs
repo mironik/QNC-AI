@@ -379,6 +379,19 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
         } else if edit.lost_focus() {
             asked = Some(ActionEvent::key(qnc_script::FIELD_COMMIT).with_target(id.to_string()).at(PANEL));
         }
+        // A category of the project's covers (what SigLIP wrote of its shots) goes into the shots
+        // wanted beside what the journalist typed, written at once.
+        if !view.cover_categories.is_empty() {
+            egui::ComboBox::from_id_salt(("qnc_script_cover_category", id)).selected_text(qnc_ui_text::text("writer.cover_category")).show_ui(ui, |ui| {
+                for (name, count) in &view.cover_categories {
+                    let has = qnc_script::wanted_terms(&note).iter().any(|term| term.eq_ignore_ascii_case(name));
+                    if ui.selectable_label(has, format!("{name}  ({count})")).clicked() && !has {
+                        let joined = if note.trim().is_empty() { name.clone() } else { format!("{}, {name}", note.trim().trim_end_matches(',')) };
+                        asked = Some(ActionEvent::key(qnc_script::FIELD_SET).with_target(qnc_script::FieldEdit::target(id, qnc_script::BROLL_NOTE, &joined)).at(PANEL));
+                    }
+                }
+            });
+        }
         ui.add_space(4.0);
     }
     if let Some(event) = crate::paint_fields(ui, block, view, theme, crate::Place::Right, shot_from) {

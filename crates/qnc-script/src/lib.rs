@@ -263,6 +263,16 @@ impl Script {
         changed
     }
 
+    /// The categories of the covers of the project, as the shots of its pool were labelled; true
+    /// when they changed.
+    pub fn set_cover_categories(&mut self, categories: Vec<(String, usize)>) -> bool {
+        let changed = self.view.cover_categories != categories;
+        if changed {
+            self.view.cover_categories = categories;
+        }
+        changed
+    }
+
     /// The reporter's ask for B-roll for the OFFs, once (the side pieces work it out with the
     /// shots of the project).
     pub fn take_broll_ask(&mut self) -> bool {
@@ -1090,7 +1100,9 @@ impl Script {
             // active one, and the header must know it just made it (user 2026-11-27: the form opened
             // again, empty, after its confirm).
             let header = std::mem::take(&mut self.header);
+            let text_only = self.view.text_only;
             *self = Self { project: key, header, ..Self::default() };
+            self.view.text_only = text_only;
         }
         self.header.poll(project.as_ref());
         self.view.header = self.header.view().clone();
