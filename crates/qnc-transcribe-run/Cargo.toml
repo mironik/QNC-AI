@@ -18,3 +18,8 @@ qnc-transcribe-jobs = { workspace = true }
 qnc-transcript-db = { workspace = true }
 qnc-db-broker = { workspace = true }
 qnc-ui-text = { workspace = true }
+
+[dev-dependencies]
+qnc-letter-align = { workspace = true }
+qnc-word-align = { workspace = true }
+qnc-plugin-process = { workspace = true }

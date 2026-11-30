@@ -8784,14 +8784,17 @@ dependencies = [
  "qnc-content-store",
  "qnc-db-broker",
  "qnc-dev-diagnostics",
+ "qnc-letter-align",
  "qnc-media-metadata",
  "qnc-playback-activity",
+ "qnc-plugin-process",
  "qnc-sound-range",
  "qnc-speech-vad",
  "qnc-still-locator",
  "qnc-transcribe-jobs",
  "qnc-transcript-db",
  "qnc-ui-text",
+ "qnc-word-align",
 ]
 
 [[package]]
