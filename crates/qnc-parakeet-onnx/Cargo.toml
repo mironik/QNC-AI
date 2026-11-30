@@ -7,3 +7,9 @@ description = "QNC public block: NVIDIA Parakeet TDT 0.6B v3 (fp32 ONNX: mel fea
 [dependencies]
 ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std", "ndarray", "directml"] }
 qnc-transcribe-jobs = { workspace = true }
+
+[dev-dependencies]
+qnc-transcribe-run = { workspace = true }
+qnc-letter-align = { workspace = true }
+qnc-plugin-process = { workspace = true }
+qnc-ai-catalog = { workspace = true }

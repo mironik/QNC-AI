@@ -6586,7 +6586,11 @@ name = "qnc-parakeet-onnx"
 version = "0.1.0"
 dependencies = [
  "ort",
+ "qnc-ai-catalog",
+ "qnc-letter-align",
+ "qnc-plugin-process",
  "qnc-transcribe-jobs",
+ "qnc-transcribe-run",
 ]
 
 [[package]]
