@@ -127,6 +127,10 @@ pub const OPEN_EXPORT: &str = "script_open_export";
 /// A statement made in AI Media Assist that waits in the script goes into it (user 2026-11-27);
 /// its target is the statement's id.
 pub const ADD_STATEMENT: &str = "script_add_statement";
+/// The skeleton (user 2026-11-30: "u skriptu se u biti slozi tekstualni kostur"): every statement
+/// that waits goes into the script, one after another in the order they wait, after the chosen
+/// block or at the end. The OFFs between them are the journalist's to write.
+pub const SKELETON: &str = "script_skeleton";
 
 /// How often the script is read again (another process may change it).
 const READ_EVERY: Duration = Duration::from_secs(2);
@@ -471,6 +475,19 @@ impl Script {
                 let Some(block) = target.and_then(|shot| self.waiting.iter().find(|(id, _)| id == shot)).map(|(_, block)| block.clone()) else { return Some(false) };
                 let after = self.view.selected;
                 self.write(preview, move |target| qnc_script_db::add(target, after, block).map(Some))
+            }
+            SKELETON => {
+                let blocks: Vec<Block> = self.waiting.iter().map(|(_, block)| block.clone()).collect();
+                if blocks.is_empty() {
+                    return Some(false);
+                }
+                let mut after = self.view.selected;
+                self.write(preview, move |target| {
+                    for block in blocks {
+                        after = Some(qnc_script_db::add(target, after, block)?);
+                    }
+                    Ok(after)
+                })
             }
             ADD_QUOTE => {
                 let Some(quote) = id().and_then(|id| transcript.quotes.iter().find(|q| q.id == id)).cloned() else { return Some(false) };

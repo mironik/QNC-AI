@@ -193,6 +193,8 @@
     "writer.anchor_box": "{mark} VODITELJA",
     "writer.waiting_title": "Izjave iz Media Assista koje čekaju ({n})",
     "writer.waiting_add": "U priču",
+    "writer.skeleton": "Složi kostur",
+    "writer.skeleton_hint": "Sve izjave koje čekaju idu u priču, iza izabranog bloka ili na kraj.",
     "writer.waiting_short": "Izjave čekaju ({n})",
     "writer.notes_drop": "Napomene i kadrovi",
     "writer.cover_category": "+ kategorija pokrivalica",

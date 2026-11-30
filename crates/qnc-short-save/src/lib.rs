@@ -36,6 +36,9 @@ pub struct ShortSave {
     timecode: Option<(String, qnc_source_timecode::SourceTimecode)>,
     /// A new statement waiting for its caption (user 2026-11-19).
     captioning: Option<Writing>,
+    /// Save was answered without a name: the question stays and says a statement needs one
+    /// (user 2026-11-30: "izjava se ne moze kreirati bez potpisa").
+    caption_needed: bool,
     /// A part waiting for how it joins the part before it (user 2026-11-23).
     joining: Option<Joining>,
 }
@@ -213,6 +216,7 @@ impl ShortSave {
         let last = saved.iter().rev().find(|card| !card.b_roll && card.clip_id == writing.clip_id && !card.caption_name.is_empty());
         writing.caption = last.map(|card| (card.caption_name.clone(), card.caption_role.clone())).unwrap_or_default();
         self.captioning = Some(writing);
+        self.caption_needed = false;
         Ok(())
     }
 
@@ -263,7 +267,7 @@ impl ShortSave {
                 title: text("statement.caption_title"),
                 message: text("statement.caption_message"),
                 items: vec![writing.name.clone()],
-                solution: String::new(),
+                solution: if self.caption_needed { text("statement.caption_needed") } else { String::new() },
                 options: vec![option(CAPTION_CANCEL, "common.cancel", false), option(CAPTION_SAVE, "common.save", true).taking_fields()],
                 fields: vec![field("statement.caption_name", &writing.caption.0), field("statement.caption_role", &writing.caption.1)],
             });
@@ -292,14 +296,23 @@ impl ShortSave {
             }
             return true;
         }
-        // The caption of a new statement: Save writes it with what was written, Cancel writes nothing.
+        // The caption of a new statement: Save writes it with what was written, Cancel writes
+        // nothing. A statement is not made without the name of who speaks (user 2026-11-30): Save
+        // without one keeps the question open, with what was written of the role.
         if action_id == CAPTION_SAVE || action_id == CAPTION_CANCEL {
             let Some(mut writing) = self.captioning.take() else { return true };
+            self.caption_needed = false;
             if action_id == CAPTION_CANCEL {
                 return true;
             }
             let fields = target.map(qnc_notice::fields_of).unwrap_or_default();
             writing.caption = (fields.first().cloned().unwrap_or_default(), fields.get(1).cloned().unwrap_or_default());
+            if writing.caption.0.trim().is_empty() {
+                log("short-save caption refused: no name");
+                self.captioning = Some(writing);
+                self.caption_needed = true;
+                return true;
+            }
             log(&format!("short-save caption name={:?} role={:?}", writing.caption.0, writing.caption.1));
             if let Err(error) = self.write(writing) {
                 log(&format!("short-save not started: {error}"));
@@ -429,6 +442,10 @@ mod tests {
         let asked = save.question().expect("the caption is asked");
         assert_eq!(asked.fields.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["Ana Anić", "gradonačelnica"]);
         assert!(save.pending.is_none(), "nothing is written before the caption");
+        // Save without a name writes nothing and keeps asking, saying why.
+        assert!(save.answer(CAPTION_SAVE, None));
+        let again = save.question().expect("the caption is still asked");
+        assert!(save.pending.is_none() && !again.solution.is_empty(), "no statement without the name of who speaks");
         assert!(save.answer(CAPTION_CANCEL, None));
         assert!(save.question().is_none() && save.pending.is_none(), "Cancel writes no statement");
     }

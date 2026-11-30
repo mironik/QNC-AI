@@ -175,6 +175,9 @@
     "script_add_statement": {
       "label": "Izjava iz Media Assista koja čeka ide u priču"
     },
+    "script_skeleton": {
+      "label": "Sve izjave koje čekaju idu u priču (kostur)"
+    },
     "script_select": {
       "label": "Izaberi blok scenarija"
     },

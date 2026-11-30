@@ -78,6 +78,10 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     let mut buttons = ui.new_child(UiBuilder::new().max_rect(row.shrink2(Vec2::new(14.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
     buttons.spacing_mut().item_spacing.x = STORY_GAP;
     // The commands: what works on the whole story (user 2026-11-11: B-roll suggested by a button).
+    // The skeleton: every statement that waits goes into the story in one command.
+    if qnc_ui_kit::chrome_button(&mut buttons, qnc_ui_text::text("writer.skeleton"), !view.waiting.is_empty(), false, style).on_hover_text(qnc_ui_text::text("writer.skeleton_hint")).clicked() {
+        asked = Some(ActionEvent::key(qnc_script::SKELETON).at(qnc_script::PANEL));
+    }
     if let Some(event) = qnc_script_panel::broll_buttons(&mut buttons, view, style) {
         asked = Some(event);
     }
