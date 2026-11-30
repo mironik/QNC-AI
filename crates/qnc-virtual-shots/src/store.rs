@@ -16,7 +16,13 @@ const OWNED: [&str; 3] = ["virtual_shots", "virtual_shot_numbers", "virtual_shot
 pub(crate) struct Store {
     conn: Connection,
     schema_ready: bool,
+    /// The step of Undo or Redo the last write was (the journal names it so).
+    step: Option<qnc_project_journal::Step>,
 }
+
+/// What a step of Undo neither checks nor puts back: the stills of a statement (made after it
+/// is saved, by the form).
+const LOOSE: qnc_journal_revert::Loose<'static> = &[("virtual_shots", &["in_still_uri", "out_still_uri", "still_status", "still_error"])];
 
 impl Store {
     /// Creates the virtual shot table if missing (read-write) and serves it; a
@@ -34,13 +40,14 @@ impl Store {
             conn.pragma_update(None, "query_only", true).map_err(err)?;
         }
         qnc_db_broker::write_only_own_tables(&conn, access, &OWNED);
-        Ok(Self { conn, schema_ready })
+        Ok(Self { conn, schema_ready, step: None })
     }
 
     pub(crate) fn execute(&mut self, operation: &Operation) -> Result<Data> {
+        self.step = None;
         if !self.schema_ready {
             return match operation {
-                Operation::ListShorts | Operation::ListBroll => Ok(Data::ShortClips(Vec::new())),
+                Operation::ListShorts | Operation::ListBroll | Operation::Undo | Operation::Redo => Ok(Data::ShortClips(Vec::new())),
                 _ => Err(qnc_ui_text::text("stills.project_subclips_initialised").into()),
             };
         }
@@ -53,7 +60,16 @@ impl Store {
                 out_frame,
                 tc_in,
                 tc_out,
-            } => self.save_short(project_id, clip_id, clip_name, *in_frame, *out_frame, (tc_in, tc_out)),
+                caption_name,
+                caption_role,
+                parts,
+                copied: _,
+            } => self.in_one(|store| store.save_short(project_id, clip_id, clip_name, *in_frame, *out_frame, (tc_in, tc_out), (caption_name, caption_role), parts)),
+            // One step back or forward, from the journal of the project (user 2026-11-30).
+            Operation::Undo | Operation::Redo => self.in_one(|store| {
+                store.step = step(&store.conn, matches!(operation, Operation::Undo))?;
+                Ok(if store.step.is_some() { Data::Changed } else { Data::ShortClips(Vec::new()) })
+            }),
             Operation::CreateCoverShot {
                 project_id,
                 clip_id,
@@ -63,8 +79,14 @@ impl Store {
             } => self.create_cover_shot(project_id, clip_id, clip_name, (*in_frame, *out_frame)),
             Operation::ForgetCoverShot { shot_id } => self.forget_cover_shot(shot_id),
             Operation::ForgetShort { shot_id } => {
-                self.conn.execute("DELETE FROM virtual_shots WHERE shot_id = ?1 AND class = 'short'", [shot_id]).map_err(err)?;
-                self.conn.execute("DELETE FROM virtual_shot_parts WHERE shot_id = ?1", [shot_id]).map_err(err)?;
+                // The statement and its parts go together or not at all.
+                self.conn.execute_batch("SAVEPOINT forget_short").map_err(err)?;
+                let gone = self.conn.execute("DELETE FROM virtual_shots WHERE shot_id = ?1 AND class = 'short'", [shot_id]).and_then(|_| self.conn.execute("DELETE FROM virtual_shot_parts WHERE shot_id = ?1", [shot_id]));
+                if let Err(error) = gone {
+                    let _ = self.conn.execute_batch("ROLLBACK TO forget_short; RELEASE forget_short");
+                    return Err(err(error));
+                }
+                self.conn.execute_batch("RELEASE forget_short").map_err(err)?;
                 Ok(Data::Changed)
             }
             Operation::ConfirmCoverShot { shot_id } => self.confirm_cover_shot(shot_id),
@@ -93,6 +115,22 @@ impl Store {
         }
     }
 
+    /// `work` in one transaction: its own, or a savepoint of the one the intermediary opened.
+    fn in_one(&mut self, work: impl FnOnce(&mut Self) -> Result<Data>) -> Result<Data> {
+        let own = self.conn.is_autocommit();
+        self.conn.execute_batch(if own { "BEGIN IMMEDIATE" } else { "SAVEPOINT shots_step" }).map_err(err)?;
+        match work(self) {
+            Ok(data) => {
+                self.conn.execute_batch(if own { "COMMIT" } else { "RELEASE shots_step" }).map_err(err)?;
+                Ok(data)
+            }
+            Err(error) => {
+                let _ = self.conn.execute_batch(if own { "ROLLBACK" } else { "ROLLBACK TO shots_step; RELEASE shots_step" });
+                Err(error)
+            }
+        }
+    }
+
     fn save_short(
         &mut self,
         project_id: &str,
@@ -101,6 +139,8 @@ impl Store {
         in_frame: u64,
         out_frame: u64,
         (tc_in, tc_out): (&str, &str),
+        (caption_name, caption_role): (&str, &str),
+        parts: &[ShotPart],
     ) -> Result<Data> {
         if project_id.trim().is_empty() {
             return Err(qnc_ui_text::text("story.msg.no_active_project").into());
@@ -121,12 +161,16 @@ impl Store {
             return Err(qnc_ui_text::text("db.project_database_belongs_another_project").into());
         }
         require_imported_clip(&self.conn, clip_id)?;
-        let tx = self
-            .conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-            .map_err(err)?;
-        let source_shot_id = source_row(&tx, clip_id)?;
-        let index = next_index(&tx, clip_id, "short", "_shot_")?;
+        for part in parts {
+            if part.out_frame <= part.in_frame {
+                return Err(qnc_ui_text::text("story.out_after_in").into());
+            }
+            require_imported_clip(&self.conn, &part.clip_id)?;
+        }
+        // In the one transaction of `in_one`: the statement, its caption and its parts or none.
+        let tx = &self.conn;
+        let source_shot_id = source_row(tx, clip_id)?;
+        let index = next_index(tx, clip_id, "short", "_shot_")?;
         let shot_id = format!("{clip_id}_shot_{index:03}");
         let name = format!("{} {index:03}", clip_name.trim());
         let created = SystemTime::now()
@@ -136,8 +180,8 @@ impl Store {
         tx.execute(
             "INSERT INTO virtual_shots (
                 shot_id, clip_id, class, in_frame, out_frame, source_shot_id, name,
-                created_at_utc, still_status, tc_in, tc_out
-             ) VALUES (?1, ?2, 'short', ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)",
+                created_at_utc, still_status, tc_in, tc_out, caption_name, caption_role
+             ) VALUES (?1, ?2, 'short', ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9, ?10, ?11)",
             params![
                 shot_id,
                 clip_id,
@@ -147,11 +191,19 @@ impl Store {
                 name,
                 created,
                 tc_in,
-                tc_out
+                tc_out,
+                caption_name.trim(),
+                caption_role.trim()
             ],
         )
         .map_err(err)?;
-        tx.commit().map_err(err)?;
+        for (index, part) in parts.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO virtual_shot_parts (shot_id, part_index, clip_id, in_frame, out_frame, join_kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![shot_id, index as i64 + 1, part.clip_id, part.in_frame as i64, part.out_frame as i64, part.join.code()],
+            )
+            .map_err(err)?;
+        }
         Ok(Data::SavedShort(SavedShort {
             shot_id,
             in_frame,
@@ -509,6 +561,7 @@ impl qnc_db_broker::OwnedTables for Store {
     const ID: &'static str = MODULE_ID;
     /// The user's edits, kept in the journal of the project (user 2026-11-25).
     const JOURNALED: &'static [&'static str] = &["virtual_shots", "virtual_shot_parts"];
+    const LOOSE: qnc_journal_revert::Loose<'static> = LOOSE;
     type Operation = Operation;
     type Data = Data;
     fn is_write(operation: &Operation) -> bool {
@@ -522,5 +575,32 @@ impl qnc_db_broker::OwnedTables for Store {
     }
     fn connection(&self) -> &Connection {
         Store::connection(self)
+    }
+    /// What the user does to a statement is a step Undo may take back (user 2026-11-30); its
+    /// stills, the shots of covers (the story's) and a statement copied from a base are not.
+    fn undoable(operation: &Operation) -> bool {
+        match operation {
+            Operation::SaveShort { copied, .. } => !copied,
+            Operation::ForgetShort { .. } | Operation::TrimShort { .. } | Operation::AddPart { .. } | Operation::SetParts { .. } | Operation::SetCaption { .. } => true,
+            _ => false,
+        }
+    }
+    fn journal_step(&mut self) -> Option<qnc_project_journal::Step> {
+        self.step.take()
+    }
+}
+
+/// One step back (`undo`) or forward of the statements; `None`: there is none. A statement
+/// changed since by another edit refuses the step.
+fn step(conn: &Connection, undo: bool) -> Result<Option<qnc_project_journal::Step>> {
+    let stacks = qnc_project_journal::stacks(conn, MODULE_ID)?;
+    let Some(&target) = (if undo { stacks.undo.last() } else { stacks.redo.last() }) else { return Ok(None) };
+    let Some(commit) = qnc_project_journal::commit(conn, target)? else { return Ok(None) };
+    if undo {
+        qnc_journal_revert::revert(conn, &commit.changes, LOOSE)?;
+        Ok(Some(qnc_project_journal::Step::Undo(target)))
+    } else {
+        qnc_journal_revert::reapply(conn, &commit.changes, LOOSE)?;
+        Ok(Some(qnc_project_journal::Step::Redo(target)))
     }
 }

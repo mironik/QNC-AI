@@ -228,12 +228,9 @@ impl ShortSave {
         std::thread::Builder::new()
             .name("qnc-short-save".into())
             .spawn(move || {
-                let saved = qnc_virtual_shots::save_short_now(&target, &project_id, &clip_id, &name, in_frame, out_frame, (&tc_in, &tc_out)).and_then(|shot| {
-                    if !caption_name.trim().is_empty() || !caption_role.trim().is_empty() {
-                        qnc_virtual_shots::set_caption_now(&target, &shot.shot_id, &caption_name, &caption_role)?;
-                    }
-                    Ok(Saved { shot_id: shot.shot_id, clip_id, marks: (in_frame, out_frame), part: false })
-                });
+                // The statement with its caption: one write, one step of Undo (user 2026-11-30).
+                let new = qnc_virtual_shots::NewShort { project_id: &project_id, clip_id: &clip_id, name: &name, marks: (in_frame, out_frame), timecode: (&tc_in, &tc_out), caption: (&caption_name, &caption_role), ..Default::default() };
+                let saved = qnc_virtual_shots::save_new_now(&target, new).map(|shot| Saved { shot_id: shot.shot_id, clip_id: clip_id.clone(), marks: (in_frame, out_frame), part: false });
                 let _ = sender.send(saved.map_err(|error| error.to_string()));
             })
             .map_err(|error| error.to_string())?;

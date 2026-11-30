@@ -199,6 +199,7 @@ impl EditorialApplication {
         }
         if self.short_stills.take_published() || self.focus.take_statement_written() { self.reload_shorts() } // a poster or a statement's parts written
         changed |= self.pool_shots.take().map(|rows| self.apply_shorts(rows)).is_some();
+        if let Some(refused) = self.pool_shots.take_refused() { self.view.message = qnc_notice::raised(refused) } // a step of Undo that could not be taken
         changed |= self.short_save.follow(qnc_virtual_short_cards::chosen_single(&self.view.shorts, self.view.shown_shot_id.as_deref()),self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.view.preview.timeline.taken_source_mark().is_some(), self.content_target.as_ref().map(|targets| &targets.1), self.view.source_timeline.timecode.as_ref()).map(|saved| self.short_saved(saved)).is_some();
         qnc_dev_diagnostics::timed_block("poll-sync", || self.sync_preview_view());
         changed
@@ -387,7 +388,8 @@ impl EditorialApplication {
                 } else if self.short_save.question().is_none() { let clip = self.view.chosen_clip_id().map(str::to_owned); let picture = clip.as_deref().zip(marks).and_then(|(clip, (in_frame, _))| self.short_stills.poster_now(clip, in_frame)); qnc_virtual_short_cards::saving(&mut self.view.shorts, &self.view.clips, clip.as_deref(), marks, picture) } // the card at once (user 2026-11-15)
                 true
             }
-            qnc_pool_tabs::REMOVE_SHORT => { self.pool_shots.remove(self.content_target.as_ref().map(|targets| &targets.1), target); self.view.chosen_shot_id = None; self.view.shown_shot_id = None; true }
+            "undo_object" | "redo_object" => { self.pool_shots.step(self.content_target.as_ref().map(|targets| &targets.1), action_id == "undo_object"); self.view.shown_shot_id = None; true } // the statements' Undo and Redo (user 2026-11-30)
+            qnc_pool_tabs::REMOVE_SHORT => { self.pool_shots.remove(self.content_target.as_ref().map(|targets| &targets.1), target); self.view.chosen_shot_id = None; self.view.shown_shot_id = None; self.view.message = qnc_ui_text::text("statement.removed_undo").into(); true }
             qnc_short_save::ADD_PART => self.short_save.add_part(qnc_virtual_short_cards::chosen(&self.view.shorts, self.view.chosen_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
             qnc_short_save::UPDATE => self.short_save.update(qnc_virtual_short_cards::chosen_single(&self.view.shorts, self.view.shown_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
             other => self.short_save.answer(other, target), // Overwrite or Cancel of the same statement (user 2026-11-01), the caption of a new one

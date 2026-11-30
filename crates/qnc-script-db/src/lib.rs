@@ -115,6 +115,19 @@ pub struct Cover {
 pub const NOTE_MOST: usize = 500;
 
 impl Block {
+    /// The clip and the frames a clip block plays, its first to its last (`None`: no clip, or
+    /// parts of several clips).
+    pub fn played(&self) -> Option<(String, u64, u64)> {
+        if self.pieces.is_empty() {
+            return (!self.clip_id.is_empty()).then(|| (self.clip_id.clone(), self.from_frame, self.to_frame));
+        }
+        let clip = &self.pieces[0].clip_id;
+        let one = self.pieces.iter().all(|piece| piece.clip_id == *clip);
+        let from = self.pieces.iter().map(|piece| piece.from_frame).min()?;
+        let to = self.pieces.iter().map(|piece| piece.to_frame).max()?;
+        one.then(|| (clip.clone(), from, to))
+    }
+
     /// A text block of kind `kind`.
     pub fn written(kind: impl Into<String>, text: impl Into<String>) -> Self {
         Self { id: 0, kind: kind.into(), text: text.into(), clip_id: String::new(), clip_name: String::new(), from_frame: 0, to_frame: 0, start_tc: String::new(), end_tc: String::new(), length: String::new(), seconds: 0.0, voice_uri: String::new(), voice_seconds: 0.0, voice_tc: String::new(), fields: BTreeMap::new(), pieces: Vec::new(), marks: Vec::new(), broll_note: String::new(), covers: Vec::new(), statement_id: String::new() }

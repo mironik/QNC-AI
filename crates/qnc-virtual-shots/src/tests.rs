@@ -258,3 +258,53 @@ fn all_the_parts_of_a_statement_are_written_at_once_or_none() {
     assert_eq!(listed[0].parts.len(), 2, "a refused write leaves the parts as they were");
     assert!(set_parts_now(&target, "clip-a_shot_009", vec![part(1, 2, JoinKind::Cut)]).is_err(), "no such statement");
 }
+
+#[test]
+fn undo_takes_a_statement_back_and_brings_a_removed_one_again_with_its_caption_and_parts() {
+    let (_dir, target) = project();
+    let parts = vec![ShotPart { clip_id: "clip-a".into(), in_frame: 60, out_frame: 90, join: JoinKind::Smooth }];
+    let new = NewShort { project_id: "p1", clip_id: "clip-a", name: "Mironik", marks: (10, 40), caption: ("Ana", "trener"), parts, ..Default::default() };
+    let saved = save_new_now(&target, new).unwrap();
+    let ids = |target: &ProjectDbTarget| list_shorts(target).unwrap().into_iter().map(|short| short.shot_id).collect::<Vec<_>>();
+    // The stills made after the save do not stand in the way of a step.
+    publish_stills_now(&target, &saved.shot_id, Ok(("qnc://local/artifact/in.jpg".into(), "qnc://local/artifact/out.jpg".into()))).unwrap();
+    forget_short_now(&target, &saved.shot_id).unwrap();
+    assert!(ids(&target).is_empty());
+    assert!(step_now(&target, true).unwrap(), "the removal is taken back");
+    let back = list_shorts(&target).unwrap();
+    assert_eq!((back[0].shot_id.as_str(), back[0].caption_name.as_str(), back[0].caption_role.as_str()), (saved.shot_id.as_str(), "Ana", "trener"));
+    assert_eq!((back[0].parts.len(), back[0].in_still_uri.as_deref()), (1, Some("qnc://local/artifact/in.jpg")));
+    assert!(step_now(&target, true).unwrap(), "the statement itself is taken back, caption and parts with it");
+    assert!(ids(&target).is_empty());
+    assert!(!step_now(&target, true).unwrap(), "nothing more to take back");
+    assert!(step_now(&target, false).unwrap(), "Redo makes it again");
+    assert_eq!(ids(&target), [saved.shot_id.clone()]);
+    // A statement made after a removed one never takes its id.
+    forget_short_now(&target, &saved.shot_id).unwrap();
+    assert_eq!(save(&target, "clip-a", (10, 40)).unwrap().shot_id, "clip-a_shot_002");
+}
+
+#[test]
+fn a_statement_copied_from_a_base_is_no_step_of_undo() {
+    let (_dir, target) = project();
+    save_new_now(&target, NewShort { project_id: "p1", clip_id: "clip-a", name: "Mironik", marks: (10, 40), copied: true, ..Default::default() }).unwrap();
+    assert!(!step_now(&target, true).unwrap());
+    assert_eq!(list_shorts(&target).unwrap().len(), 1);
+}
+
+#[test]
+fn what_was_made_from_a_removed_statement_goes_to_the_one_statement_that_holds_it() {
+    let short = |id: &str, clip: &str, range: (u64, u64)| ShortClip { shot_id: id.into(), clip_id: clip.into(), in_frame: range.0, out_frame: range.1, name: String::new(), in_still_uri: None, out_still_uri: None, still_status: "ready".into(), b_roll: false, caption_name: String::new(), caption_role: String::new(), parts: Vec::new() };
+    let made = |id: &str, clip: &str, range: (u64, u64)| (id.to_string(), Some((clip.to_string(), range.0, range.1)));
+    let statements = [short("c_shot_002", "c", (100, 400)), short("d_shot_001", "d", (0, 50))];
+    // The block of the removed c_shot_001, cut shorter since, is the new statement's.
+    assert_eq!(heirs(&statements, &[made("c_shot_001", "c", (100, 350))]), [Some("c_shot_002".to_string())]);
+    // One whose statement is there, one of no statement and one past the new statement stay.
+    assert_eq!(heirs(&statements, &[made("d_shot_001", "d", (0, 50)), made("", "c", (100, 350)), made("c_shot_001", "c", (90, 350))]), [None, None, None]);
+    // A statement something is made from already takes no other; two that hold it: none is guessed.
+    assert_eq!(heirs(&statements, &[made("c_shot_002", "c", (100, 400)), made("c_shot_001", "c", (100, 350))]), [None, None]);
+    let two = [short("c_shot_002", "c", (100, 400)), short("c_shot_003", "c", (50, 400))];
+    assert_eq!(heirs(&two, &[made("c_shot_001", "c", (100, 350))]), [None]);
+    // Two made from the removed one: the first takes the new statement.
+    assert_eq!(heirs(&statements, &[made("c_shot_001", "c", (100, 200)), made("c_shot_001", "c", (200, 350))]), [Some("c_shot_002".to_string()), None]);
+}

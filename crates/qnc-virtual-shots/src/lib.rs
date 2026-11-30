@@ -73,6 +73,18 @@ pub enum Operation {
         tc_in: String,
         #[serde(default)]
         tc_out: String,
+        /// Who speaks and their role, written with the statement (user 2026-11-30: a statement and
+        /// its caption are one step of Undo).
+        #[serde(default)]
+        caption_name: String,
+        #[serde(default)]
+        caption_role: String,
+        /// Its parts after its own IN/OUT, written with it (a statement copied whole).
+        #[serde(default)]
+        parts: Vec<ShotPart>,
+        /// Copied from the base of a card, not made by the user here: no step of Undo.
+        #[serde(default)]
+        copied: bool,
     },
     /// v5 `add_virtual_shot_from_frames` for a cover: the B-roll virtual shot of the
     /// source IN/OUT (its id comes back); the story puts it in a slot.
@@ -138,6 +150,11 @@ pub enum Operation {
     ForgetShort {
         shot_id: String,
     },
+    /// The newest edit of the statements taken back (user 2026-11-30: "dodaj undo i History"): a
+    /// statement added, removed, fine tuned, its parts or its caption, from the project's journal.
+    Undo,
+    /// The edit Undo took back last, made again.
+    Redo,
     ListShorts,
     /// The B-roll virtual shots (covers), oldest first.
     ListBroll,
@@ -215,6 +232,8 @@ pub fn list_pool_shots(target: &ProjectDbTarget) -> Result<Vec<ShortClip>> {
 pub struct PoolShotsReader {
     reading: Option<std::sync::mpsc::Receiver<Result<Vec<ShortClip>>>>,
     again: Option<ProjectDbTarget>,
+    /// Why the last step of Undo or Redo was refused, until the form takes it.
+    refused: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl PoolShotsReader {
@@ -242,6 +261,28 @@ impl PoolShotsReader {
         if spawned.is_ok() {
             (self.reading, self.again) = (Some(receive), None); // a read under way is older than this
         }
+    }
+
+    /// One step of Undo (`undo`) or Redo of the statements off the form thread; what is there
+    /// after it comes through `take` (no step: the same list).
+    pub fn step(&mut self, target: Option<&ProjectDbTarget>, undo: bool) {
+        let Some(target) = target.cloned() else { return };
+        let (send, receive) = std::sync::mpsc::channel();
+        let refused = self.refused.clone();
+        let spawned = std::thread::Builder::new().name("qnc-pool-shots".into()).spawn(move || {
+            if let Err(error) = step_now(&target, undo) {
+                *refused.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error);
+            }
+            _ = send.send(list_pool_shots(&target));
+        });
+        if spawned.is_ok() {
+            (self.reading, self.again) = (Some(receive), None);
+        }
+    }
+
+    /// Why the last step was refused (a statement changed since by another edit), once.
+    pub fn take_refused(&mut self) -> Option<String> {
+        self.refused.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()
     }
 
     pub fn take(&mut self) -> Option<Result<Vec<ShortClip>>> {
@@ -299,6 +340,43 @@ impl VirtualShotsPending {
     }
 }
 
+/// A new statement as it is written: its clip and IN/OUT, their timecode, its caption and the
+/// parts after its own IN/OUT.
+#[derive(Debug, Clone, Default)]
+pub struct NewShort<'a> {
+    pub project_id: &'a str,
+    pub clip_id: &'a str,
+    pub name: &'a str,
+    pub marks: (u64, u64),
+    pub timecode: (&'a str, &'a str),
+    pub caption: (&'a str, &'a str),
+    pub parts: Vec<ShotPart>,
+    /// Copied from the base of a card: not a step of Undo.
+    pub copied: bool,
+}
+
+/// Saves a statement whole (its caption and parts with it, one commit of the journal) and waits
+/// for its id.
+pub fn save_new_now(target: &ProjectDbTarget, new: NewShort<'_>) -> Result<SavedShort> {
+    let writer = VirtualShotsWriter::start(target.clone())?;
+    match writer.call(&Operation::SaveShort {
+        project_id: new.project_id.into(),
+        clip_id: new.clip_id.into(),
+        clip_name: new.name.into(),
+        in_frame: new.marks.0,
+        out_frame: new.marks.1,
+        tc_in: new.timecode.0.into(),
+        tc_out: new.timecode.1.into(),
+        caption_name: new.caption.0.into(),
+        caption_role: new.caption.1.into(),
+        parts: new.parts,
+        copied: new.copied,
+    })? {
+        Data::SavedShort(shot) => Ok(shot),
+        _ => Err(wrong()),
+    }
+}
+
 /// Saves a short and waits for its id.
 pub fn save_short_now(
     target: &ProjectDbTarget,
@@ -307,21 +385,39 @@ pub fn save_short_now(
     name: &str,
     in_frame: u64,
     out_frame: u64,
-    (tc_in, tc_out): (&str, &str),
+    timecode: (&str, &str),
 ) -> Result<SavedShort> {
-    let writer = VirtualShotsWriter::start(target.clone())?;
-    match writer.call(&Operation::SaveShort {
-        project_id: project_id.into(),
-        clip_id: clip_id.into(),
-        clip_name: name.into(),
-        in_frame,
-        out_frame,
-        tc_in: tc_in.into(),
-        tc_out: tc_out.into(),
-    })? {
-        Data::SavedShort(shot) => Ok(shot),
+    save_new_now(target, NewShort { project_id, clip_id, name, marks: (in_frame, out_frame), timecode, ..Default::default() })
+}
+
+/// One step of Undo (`undo`) or Redo of the statements, written and waited for; whether there
+/// was a step. A statement changed since by another edit refuses the step.
+pub fn step_now(target: &ProjectDbTarget, undo: bool) -> Result<bool> {
+    match VirtualShotsWriter::start(target.clone())?.call(if undo { &Operation::Undo } else { &Operation::Redo })? {
+        Data::Changed => Ok(true),
+        Data::ShortClips(_) => Ok(false),
         _ => Err(wrong()),
     }
+}
+
+/// The statement that takes the place of a deleted one in what was made from it (user
+/// 2026-11-30: a statement deleted and made again was kept as the deleted one, the new one not
+/// taken). `made` is what was made from statements: the statement each remembers and the clip and
+/// frames it plays (`None`: of several clips). One whose statement is gone goes to the statement
+/// of one range on its clip that holds all of it, when there is exactly one and nothing else is
+/// made from it; the answer names it, in the order of `made`.
+pub fn heirs(statements: &[ShortClip], made: &[(String, Option<(String, u64, u64)>)]) -> Vec<Option<String>> {
+    let there = |id: &str| statements.iter().any(|statement| statement.shot_id == id);
+    let mut taken: std::collections::HashSet<String> = made.iter().map(|(id, _)| id.clone()).filter(|id| there(id)).collect();
+    made.iter()
+        .map(|(id, played)| {
+            let (clip, from, to) = played.as_ref().filter(|_| !id.is_empty() && !there(id))?;
+            let mut holding = statements.iter().filter(|s| !s.b_roll && s.parts.is_empty() && s.clip_id == *clip && s.in_frame <= *from && *to <= s.out_frame && !taken.contains(&s.shot_id));
+            let heir = holding.next().filter(|_| holding.next().is_none())?;
+            taken.insert(heir.shot_id.clone());
+            Some(heir.shot_id.clone())
+        })
+        .collect()
 }
 
 /// New IN/OUT of a SubClip (fine tuned on the source timeline), with their timecode, written

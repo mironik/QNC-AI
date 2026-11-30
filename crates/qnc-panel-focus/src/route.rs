@@ -107,6 +107,12 @@ impl PanelFocus {
         if action_id == "undo_object" && self.taken(pieces.3) {
             return self.source.route(action_id, pieces.0, pieces.3);
         }
+        // Undo and Redo with the keyboard on the statements (user 2026-11-30: "dodaj undo i
+        // History"): the statements' own, a statement added or removed comes back; the
+        // application asks their owner.
+        if matches!(action_id, "undo_object" | "redo_object") && self.panel == Panel::Statements {
+            return None;
+        }
         if action_id == qnc_playhead_moves::AROUND {
             let cut = self.taken_cut(pieces.2);
             return Some(self.moves.around(cut, pieces.0));

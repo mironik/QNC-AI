@@ -58,15 +58,12 @@ pub fn copy(root: &Path, story_id: &str, bases: &[String]) -> Result<Copied, Str
             if !there.insert((clip.clone(), shot.in_frame, shot.out_frame)) {
                 continue;
             }
-            let saved = qnc_virtual_shots::save_short_now(&story, story_id, &clip, &shot.name, shot.in_frame, shot.out_frame, ("", ""))?;
+            // Whole in one write and no step of Undo: it is the first record of the project's history.
+            let whole = parts.iter().map(|(clip, in_frame, out_frame, join)| qnc_virtual_shots::ShotPart { clip_id: clip.clone(), in_frame: *in_frame, out_frame: *out_frame, join: *join }).collect();
+            let new = qnc_virtual_shots::NewShort { project_id: story_id, clip_id: &clip, name: &shot.name, marks: (shot.in_frame, shot.out_frame), caption: (&shot.caption_name, &shot.caption_role), parts: whole, copied: true, ..Default::default() };
+            let saved = qnc_virtual_shots::save_new_now(&story, new)?;
             if let (Some(in_uri), Some(out_uri)) = (shot.in_still_uri.clone(), shot.out_still_uri.clone()) {
                 qnc_virtual_shots::publish_stills_now(&story, &saved.shot_id, Ok((in_uri, out_uri)))?;
-            }
-            if !shot.caption_name.is_empty() || !shot.caption_role.is_empty() {
-                qnc_virtual_shots::set_caption_now(&story, &saved.shot_id, &shot.caption_name, &shot.caption_role)?;
-            }
-            for (clip, in_frame, out_frame, join) in parts {
-                qnc_virtual_shots::add_part_now(&story, &saved.shot_id, &clip, in_frame, out_frame, join)?;
             }
             done.copied += 1;
         }
