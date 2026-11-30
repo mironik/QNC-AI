@@ -49,9 +49,10 @@ impl Transcription {
         }
         let reader = active.settings_reader().clone();
         let settings = snapshot.settings;
-        let fine = settings
-            .speech_language()
-            .is_ok_and(|language| language == "hr")
+        // One engine hears Croatian alone (user 2026-11-30): nothing is corrected, no fine pass.
+        let croatian = settings.speech_language().is_ok_and(|language| language == "hr");
+        let alone = !matches!(qnc_ai_catalog::installed_language_transcriber("hr"), Ok(None));
+        let fine = (croatian && !alone)
             .then(|| qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok())
             .flatten()
             .and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()));

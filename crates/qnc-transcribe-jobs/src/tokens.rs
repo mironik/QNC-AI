@@ -37,7 +37,7 @@ pub fn token_words(tokens: &[Token], offset: f64) -> Vec<Word> {
             *n += 1;
         }
     }
-    words
+    let mut words: Vec<Word> = words
         .into_iter()
         .map(|(mut word, sum, n)| {
             if n > 0 {
@@ -46,8 +46,23 @@ pub fn token_words(tokens: &[Token], offset: f64) -> Vec<Word> {
             word
         })
         .filter(|word| !word.text.is_empty())
-        .collect()
+        .collect();
+    // An engine whose tokens have no length (a transducer that is not TDT) gives a word the start
+    // of its last token as its end: the word then lasts to the next word, at most `LAST_TOKEN`
+    // seconds after that token began.
+    if tokens.iter().all(|token| token.duration <= 0.0) {
+        for index in 0..words.len() {
+            let next = words.get(index + 1).map(|next| next.start);
+            let word = &mut words[index];
+            let most = word.end + LAST_TOKEN;
+            word.end = next.map_or(most, |next| next.min(most)).max(word.start);
+        }
+    }
+    words
 }
+
+/// How long the last token of a word is taken to last when the engine gives its tokens no length.
+const LAST_TOKEN: f64 = 0.24;
 
 fn is_punctuation(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_punctuation())
@@ -71,6 +86,16 @@ pub fn segments(words: &[Word]) -> Vec<Segment> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_word_of_tokens_without_a_length_lasts_to_the_next_word_or_a_little() {
+        let token = |text: &str, start: f32| Token { text: text.into(), start, duration: 0.0, log_prob: None };
+        let words = token_words(&[token(" je", 1.0), token(" za", 1.08), token(" sa", 1.40), token("da", 1.56), token(" primio", 3.0)], 10.0);
+        let times: Vec<(i64, i64)> = words.iter().map(|w| ((w.start * 100.0).round() as i64, (w.end * 100.0).round() as i64)).collect();
+        // "je" to the next word; "za" a little (the next word is far); "sada" from its last token on.
+        assert_eq!(times, [(1100, 1108), (1108, 1132), (1140, 1180), (1300, 1324)]);
+        assert_eq!(words[2].text, "sada");
+    }
     use super::*;
 
     fn token(text: &str, start: f32) -> Token {

@@ -91,7 +91,10 @@ impl StreamTranscript {
 fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &AtomicBool) -> Result<(), String> {
     let settings = locator.settings();
     let language = settings.speech_language().map_err(|error| error.to_string())?;
-    let quality = if language == "hr" { qnc_transcribe_run::Quality::Best } else { qnc_transcribe_run::Quality::Fast };
+    // Croatian with an engine that hears it alone is heard by it as any piece (user 2026-11-30);
+    // without one the fine model hears what plays.
+    let alone = qnc_ai_catalog::installed_language_transcriber(&language)?.is_some();
+    let quality = if language == "hr" && !alone { qnc_transcribe_run::Quality::Best } else { qnc_transcribe_run::Quality::Fast };
     let place = locator.locate_sound(clip_id)?;
     let second = u64::from(place.fps.0 / place.fps.1.max(1)).max(1);
     let end = place.media.streams.iter().find_map(|stream| match &stream.details {
@@ -100,7 +103,7 @@ fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &At
     });
     let target = qnc_db_broker::ProjectDbTarget::for_project(locator.reader(), settings)?;
     // What a transcript of the fine engine already says is not heard again.
-    let fine = qnc_ai_catalog::installed_transcriber_for(quality).ok().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()));
+    let fine = qnc_ai_catalog::installed_transcribers_in(&language, quality).ok().and_then(|engines| engines.first().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned())));
     let mut heard: Vec<(u64, u64)> = qnc_transcript_db::read_spans(&target)?
         .into_iter()
         .filter(|span| span.clip_id == clip_id && fine.as_deref().is_some_and(|fine| span.engine.contains(fine)))

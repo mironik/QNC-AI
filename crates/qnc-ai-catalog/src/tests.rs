@@ -95,3 +95,24 @@ fn a_model_named_share_is_in_the_shared_ai_folder_the_setting_names_another_besi
     assert_eq!(model_path(&catalogs, "share:models/opus").unwrap(), shared.join("models/opus"));
     assert_eq!(chosen_share(&root), Some(shared));
 }
+
+#[test]
+fn a_language_one_engine_hears_alone_is_its_and_another_language_has_none() {
+    let folder = folder("alone");
+    std::fs::write(folder.join("model.bin"), b"m").unwrap();
+    std::fs::create_dir_all(folder.join("croatian")).unwrap();
+    let path = folder.join("catalog.json");
+    std::fs::write(
+        &path,
+        r#"{"version":"1","transcribe":{"selected":"w.cpu","alone":{"hr":"hr.cpu"},"engines":[
+          {"id":"w.cpu","program":"qnc-transcribe-whisper","backend":"cpu","model":"model.bin","threads":4},
+          {"id":"hr.cpu","program":"qnc-transcribe-parakeet","backend":"cpu","model":"croatian","threads":2,"parallel":3}]}}"#,
+    )
+    .unwrap();
+    let alone = language_transcriber(&path, "hr").unwrap().expect("named for hr");
+    assert_eq!((alone.id.as_str(), alone.model, alone.parallel), ("hr.cpu", folder.join("croatian"), 3));
+    assert!(language_transcriber(&path, "en").unwrap().is_none());
+    // Its model must be on the computer: nothing falls back.
+    std::fs::remove_dir_all(folder.join("croatian")).unwrap();
+    assert!(language_transcriber(&path, "hr").is_err());
+}

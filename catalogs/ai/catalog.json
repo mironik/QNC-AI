@@ -19,6 +19,9 @@
     "program": "qnc-ai-store"
   },
   "transcribe": {
+    "alone": {
+      "hr": "fastconformer.hr-hybrid-large-pc.transducer.cpu"
+    },
     "engines": [
       {
         "backend": "vulkan",
@@ -42,6 +45,14 @@
         "model": "share:models/wav2vec2-parlaspeech-hr",
         "program": "qnc-transcribe-wav2vec2",
         "threads": 4
+      },
+      {
+        "backend": "cpu",
+        "id": "fastconformer.hr-hybrid-large-pc.transducer.cpu",
+        "model": "share:models/fastconformer-hr-transducer",
+        "parallel": 3,
+        "program": "qnc-transcribe-parakeet",
+        "threads": 2
       },
       {
         "backend": "cpu",

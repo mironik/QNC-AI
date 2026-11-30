@@ -79,10 +79,8 @@ pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pac
     }
     // The fast pieces go to every fast engine of the computer: the graphics card's first, then the
     // processor's (user 2026-11-18: "grafička i procesor zajedno").
-    let engines = match quality {
-        Quality::Fast => qnc_ai_catalog::installed_fast_transcribers()?,
-        Quality::Best | Quality::Live => vec![qnc_ai_catalog::installed_transcriber_for(quality)?],
-    };
+    // A language one engine hears alone (Croatian, user 2026-11-30) goes to it whatever is asked.
+    let engines = qnc_ai_catalog::installed_transcribers_in(&settings.speech_language().map_err(|e| e.to_string())?, quality)?;
     let place = locator.locate_sound(&ask.clip_id)?;
     let job = Job {
         locator,
@@ -780,7 +778,7 @@ pub fn hear_samples(samples: &[f32], language: &str, cancel: &AtomicBool) -> Res
 
 /// `samples` heard by the engine of `quality` (the first of the fast ones for `Fast`).
 pub fn hear_samples_with(quality: Quality, samples: &[f32], language: &str, cancel: &AtomicBool) -> Result<qnc_transcribe_jobs::Transcript, String> {
-    let engine = qnc_ai_catalog::installed_transcriber_for(quality)?;
+    let engine = qnc_ai_catalog::installed_transcribers_in(language, quality)?.into_iter().next().ok_or("no transcription engine")?;
     run_engine(std::slice::from_ref(&engine), language, samples, cancel, &mut |_| {}).inspect_err(|_| forget_transcriber(&engine.program))
 }
 

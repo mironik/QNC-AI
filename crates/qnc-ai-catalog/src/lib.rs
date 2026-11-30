@@ -296,6 +296,11 @@ struct Job {
     /// 2026-11-18: the graphics card and the processor together).
     #[serde(default)]
     fast_with: Vec<String>,
+    /// The engine that alone hears a language (its code, as the project's speech language) right:
+    /// every transcript of a project in that language is its, the first time and at once, and
+    /// nothing corrects it (user 2026-11-30: "neka bude jedini prijepis za hrvatske projekte").
+    #[serde(default)]
+    alone: std::collections::BTreeMap<String, String>,
     /// The engine that hears a clip while it plays, a little ahead of the playhead (user
     /// 2026-11-19: Nemotron streaming while the player plays, wav2vec2 refines in the pauses).
     #[serde(default)]
@@ -412,6 +417,32 @@ pub fn transcriber_for(path: &Path, quality: Quality) -> Result<Transcriber, Str
         Quality::Live => file.transcribe.live.clone().ok_or("the AI catalog of this host has no live transcription engine")?,
     };
     engine_in(&file, folder, &selected)
+}
+
+/// The engine that alone hears `language` on this host, when the catalog names one; its model
+/// must be there (nothing falls back).
+pub fn installed_language_transcriber(language: &str) -> Result<Option<Transcriber>, String> {
+    language_transcriber(&installed_path()?, language)
+}
+
+/// The engine the catalog at `path` names to hear `language` alone.
+pub fn language_transcriber(path: &Path, language: &str) -> Result<Option<Transcriber>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file: File = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let folder = path.parent().ok_or("the AI catalog has no folder")?;
+    file.transcribe.alone.get(language).map(|id| engine_in(&file, folder, id)).transpose()
+}
+
+/// The engines that hear `language` at `quality` on this host: the one that hears the language
+/// alone when the catalog names it, else those of the quality (every fast one for `Fast`).
+pub fn installed_transcribers_in(language: &str, quality: Quality) -> Result<Vec<Transcriber>, String> {
+    if let Some(alone) = installed_language_transcriber(language)? {
+        return Ok(vec![alone]);
+    }
+    match quality {
+        Quality::Fast => installed_fast_transcribers(),
+        Quality::Best | Quality::Live => Ok(vec![installed_transcriber_for(quality)?]),
+    }
 }
 
 /// The transcription engine `id` of this host's catalog, whatever is selected (plug-in contracts

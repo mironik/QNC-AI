@@ -435,7 +435,8 @@ impl Transcript {
         };
         // What the Croatian model has heard already (the ingest's fine pass, or the form's) is not
         // heard again (user 2026-11-30): the correction is there before the user needs it.
-        if self.fine_mark().is_some_and(|mark| qnc_transcript_db::heard_by(&self.spans, &clip_id, &mark, from_frame, to_frame)) {
+        // Without a fine engine (one engine hears the language alone) nothing is heard again.
+        if self.fine_mark().is_none_or(|mark| qnc_transcript_db::heard_by(&self.spans, &clip_id, &mark, from_frame, to_frame)) {
             return true;
         }
         self.queue_repass(target, clip_id, from_frame, to_frame);
@@ -453,6 +454,10 @@ impl Transcript {
     fn fine_mark(&mut self) -> Option<String> {
         self.fine_mark
             .get_or_insert_with(|| {
+                // Croatian heard by one engine alone has no fine pass (user 2026-11-30).
+                if !matches!(qnc_ai_catalog::installed_language_transcriber("hr"), Ok(None)) {
+                    return None;
+                }
                 qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()))
             })
             .clone()
