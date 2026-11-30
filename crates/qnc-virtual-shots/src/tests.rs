@@ -291,20 +291,3 @@ fn a_statement_copied_from_a_base_is_no_step_of_undo() {
     assert!(!step_now(&target, true).unwrap());
     assert_eq!(list_shorts(&target).unwrap().len(), 1);
 }
-
-#[test]
-fn what_was_made_from_a_removed_statement_goes_to_the_one_statement_that_holds_it() {
-    let short = |id: &str, clip: &str, range: (u64, u64)| ShortClip { shot_id: id.into(), clip_id: clip.into(), in_frame: range.0, out_frame: range.1, name: String::new(), in_still_uri: None, out_still_uri: None, still_status: "ready".into(), b_roll: false, caption_name: String::new(), caption_role: String::new(), parts: Vec::new() };
-    let made = |id: &str, clip: &str, range: (u64, u64)| (id.to_string(), Some((clip.to_string(), range.0, range.1)));
-    let statements = [short("c_shot_002", "c", (100, 400)), short("d_shot_001", "d", (0, 50))];
-    // The block of the removed c_shot_001, cut shorter since, is the new statement's.
-    assert_eq!(heirs(&statements, &[made("c_shot_001", "c", (100, 350))]), [Some("c_shot_002".to_string())]);
-    // One whose statement is there, one of no statement and one past the new statement stay.
-    assert_eq!(heirs(&statements, &[made("d_shot_001", "d", (0, 50)), made("", "c", (100, 350)), made("c_shot_001", "c", (90, 350))]), [None, None, None]);
-    // A statement something is made from already takes no other; two that hold it: none is guessed.
-    assert_eq!(heirs(&statements, &[made("c_shot_002", "c", (100, 400)), made("c_shot_001", "c", (100, 350))]), [None, None]);
-    let two = [short("c_shot_002", "c", (100, 400)), short("c_shot_003", "c", (50, 400))];
-    assert_eq!(heirs(&two, &[made("c_shot_001", "c", (100, 350))]), [None]);
-    // Two made from the removed one: the first takes the new statement.
-    assert_eq!(heirs(&statements, &[made("c_shot_001", "c", (100, 200)), made("c_shot_001", "c", (200, 350))]), [Some("c_shot_002".to_string()), None]);
-}

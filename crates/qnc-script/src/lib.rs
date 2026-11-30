@@ -1331,7 +1331,7 @@ impl Script {
                 match result {
                     Ok(read::Script { blocks, profile, target, title, voices, letters, statements, timecodes }) => {
                         self.letters = letters;
-                        self.blocks = view::with_heirs(blocks, &statements);
+                        self.blocks = blocks;
                         self.statements = statements;
                         self.timecodes = timecodes;
                         self.view.profile = profile;

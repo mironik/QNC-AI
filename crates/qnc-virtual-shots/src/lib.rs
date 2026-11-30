@@ -400,26 +400,6 @@ pub fn step_now(target: &ProjectDbTarget, undo: bool) -> Result<bool> {
     }
 }
 
-/// The statement that takes the place of a deleted one in what was made from it (user
-/// 2026-11-30: a statement deleted and made again was kept as the deleted one, the new one not
-/// taken). `made` is what was made from statements: the statement each remembers and the clip and
-/// frames it plays (`None`: of several clips). One whose statement is gone goes to the statement
-/// of one range on its clip that holds all of it, when there is exactly one and nothing else is
-/// made from it; the answer names it, in the order of `made`.
-pub fn heirs(statements: &[ShortClip], made: &[(String, Option<(String, u64, u64)>)]) -> Vec<Option<String>> {
-    let there = |id: &str| statements.iter().any(|statement| statement.shot_id == id);
-    let mut taken: std::collections::HashSet<String> = made.iter().map(|(id, _)| id.clone()).filter(|id| there(id)).collect();
-    made.iter()
-        .map(|(id, played)| {
-            let (clip, from, to) = played.as_ref().filter(|_| !id.is_empty() && !there(id))?;
-            let mut holding = statements.iter().filter(|s| !s.b_roll && s.parts.is_empty() && s.clip_id == *clip && s.in_frame <= *from && *to <= s.out_frame && !taken.contains(&s.shot_id));
-            let heir = holding.next().filter(|_| holding.next().is_none())?;
-            taken.insert(heir.shot_id.clone());
-            Some(heir.shot_id.clone())
-        })
-        .collect()
-}
-
 /// New IN/OUT of a SubClip (fine tuned on the source timeline), with their timecode, written
 /// and waited for.
 pub fn trim_short_now(target: &ProjectDbTarget, shot_id: &str, in_frame: u64, out_frame: u64, (tc_in, tc_out): (&str, &str)) -> Result<()> {

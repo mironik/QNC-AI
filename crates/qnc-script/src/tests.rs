@@ -216,12 +216,11 @@ fn a_statement_goes_in_as_the_kind_the_profile_says_not_as_the_first_clip_kind()
 }
 
 #[test]
-fn a_block_of_a_deleted_statement_is_the_statements_made_again_on_its_clip() {
-    // User 2026-11-30: the statement deleted and made again; the block kept the deleted one.
+fn a_statement_made_again_is_new_and_takes_nothing_of_the_deleted_one() {
+    // User 2026-11-30: what is deleted is deleted; the statement made again is fresh from its clip.
     let cut = Block { clip_id: "c".into(), from_frame: 200, to_frame: 400, statement_id: "c_shot_001".into(), ..Block::written("sot", "") };
-    let blocks = with_heirs(vec![cut], &[statement("c_shot_002", "c", 200, 400, "Dr. Ana")]);
-    assert_eq!(blocks[0].statement_id, "c_shot_002");
-    let mut shown = rows(&blocks, Some(&general_tv()), 2.5);
+    let mut shown = rows(&[cut], Some(&general_tv()), 2.5);
     with_statements(&mut shown, &[statement("c_shot_002", "c", 200, 400, "Dr. Ana")]);
-    assert_eq!(shown[0].caption.as_ref().map(|caption| caption.name.as_str()), Some("Dr. Ana"));
+    assert_eq!(shown[0].block.statement_id, "c_shot_001");
+    assert!(shown[0].caption.is_none());
 }

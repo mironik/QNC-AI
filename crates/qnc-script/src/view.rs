@@ -591,20 +591,6 @@ pub fn with_statements(rows: &mut [BlockRow], statements: &[qnc_virtual_shots::S
     }
 }
 
-/// The blocks, each whose statement was deleted going to the statement that takes its place
-/// (`qnc_virtual_shots::heirs`; user 2026-11-30: a statement deleted and made again): the block
-/// keeps its place and its cut, its caption is the new statement's, and the new statement does
-/// not wait as one more.
-pub fn with_heirs(mut blocks: Vec<Block>, statements: &[qnc_virtual_shots::ShortClip]) -> Vec<Block> {
-    let made: Vec<_> = blocks.iter().map(|block| (block.statement_id.clone(), block.played())).collect();
-    for (block, heir) in blocks.iter_mut().zip(qnc_virtual_shots::heirs(statements, &made)) {
-        if let Some(heir) = heir {
-            block.statement_id = heir;
-        }
-    }
-    blocks
-}
-
 /// The statement a clip range was made from: the statement of the same clip with the same IN/OUT
 /// (user 2026-11-24: never guessed by overlap; the statement chosen in the pool goes in whole).
 pub fn statement_of<'a>(statements: &'a [qnc_virtual_shots::ShortClip], clip_id: &str, from: u64, to: u64) -> Option<&'a qnc_virtual_shots::ShortClip> {

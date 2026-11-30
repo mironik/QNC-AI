@@ -349,14 +349,9 @@ fn local_path(roots: &[(String, PathBuf)], uri: &str) -> Result<PathBuf> {
 /// it was made of, the statements and the header of the story, written to the export folder.
 fn cue_sheet(settings: &qnc_work_settings::WorkSettings, target: &qnc_db_broker::ProjectDbTarget, folder: &std::path::Path) -> Result<PathBuf> {
     let snapshot = qnc_program_db::StoryReader::open(target)?.program_snapshot()?;
-    let mut blocks = qnc_script_db::read(target)?;
+    let blocks = qnc_script_db::read(target)?;
     let profile = qnc_script_db::read_profile(target)?;
     let statements = qnc_virtual_shots::list_shorts(target).unwrap_or_default();
-    // A block whose statement was deleted is the statement's that took its place, as in the Script.
-    let made: Vec<_> = blocks.iter().map(|block| (block.statement_id.clone(), block.played())).collect();
-    for (block, heir) in blocks.iter_mut().zip(qnc_virtual_shots::heirs(&statements, &made)) {
-        block.statement_id = heir.unwrap_or_else(|| std::mem::take(&mut block.statement_id));
-    }
     let sheet = qnc_newsroom_sheet_db::read(target).unwrap_or_default();
     let header_values = sheet.values.iter().map(|(code, value)| (code.clone(), value.as_str().map_or_else(|| value.to_string(), str::to_string))).collect();
     let picture = settings.video_picture().ok().map(|(width, height, fps)| (width, height, fps, settings.video_fields().ok().flatten()));
