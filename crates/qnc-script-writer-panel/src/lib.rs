@@ -22,7 +22,7 @@ pub const MODULE_ID: &str = "qnc.module.script-writer-panel";
 const STORY_BUTTON: f32 = 112.0;
 const STORY_GAP: f32 = 8.0;
 /// The frame of writing at the bottom: its height, and the widest its text is.
-const FRAME_HEIGHT: f32 = 236.0;
+const FRAME_HEIGHT: f32 = 150.0;
 const EDITOR_WIDTH: f32 = 1100.0;
 /// The column of the statements that wait, as wide as a poster of the pool.
 const WAITING_WIDTH: f32 = 200.0;
@@ -66,7 +66,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     }
 
     // The frame of writing at the bottom, where the other forms have the source timeline.
-    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.42);
+    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.3);
     let frame = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - frame_height), rect.max);
     ui.painter().rect_filled(frame, 0.0, theme.surface);
     ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(1.0, theme.focus));

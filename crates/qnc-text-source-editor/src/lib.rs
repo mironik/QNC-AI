@@ -1,7 +1,8 @@
 //! TextSourceEditor (user 2026-10-28): the small editor at the bottom of a panel where text is
 //! written and corrected before it goes somewhere (the OFF text of the script goes into its
-//! table with Add OFF). It paints the text it is given, a line of what the text is (its
-//! length to read) and the buttons the caller names; it gives back the text when typing
+//! table with Add OFF). It paints the text it is given, in the line above it what the text is
+//! (its words and its length to read; user 2026-11-30: above the text, the text takes the rest)
+//! and the buttons the caller names; it gives back the text when typing
 //! changed it, or the action of a pressed button. It holds no text, reads nothing and knows no
 //! form: the caller keeps the text and gives it again at the next paint.
 
@@ -31,7 +32,8 @@ pub struct Editor<'a> {
     pub id: &'a str,
     pub title: &'a str,
     pub text: &'a str,
-    /// A line under the text (for example how long it takes to read).
+    /// What the text is (for example its words and how long it takes to read), beside the title
+    /// above the text.
     pub info: &'a str,
     /// Shown greyed in an empty editor.
     pub hint: &'a str,
@@ -80,6 +82,10 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
     let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     ui.horizontal(|ui| {
         ui.label(RichText::new(editor.title).color(theme.text_muted).size(theme.font_ui));
+        if !editor.info.is_empty() {
+            ui.add_space(GROUP_GAP);
+            ui.label(RichText::new(editor.info).color(theme.text_muted).size(theme.font_ui));
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let mut group = None;
             for button in editor.buttons.iter().rev() {
@@ -95,7 +101,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
     });
     let info_height = ui.text_style_height(&egui::TextStyle::Body) + 6.0;
     let second_height = if editor.second.is_some() { SECOND_HEIGHT } else { 0.0 };
-    let height = (ui.available_height() - info_height - second_height).max(48.0);
+    let height = (ui.available_height() - second_height).max(48.0);
     let mut text = editor.text.to_string();
     egui::ScrollArea::vertical().id_salt((editor.id, "scroll")).max_height(height).auto_shrink([false, false]).show(ui, |ui| {
         let edit = qnc_ui_kit::text_area(&mut text)
@@ -103,7 +109,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
             .hint_text(editor.hint)
             .font(egui::FontId::proportional(theme.font_ui + 1.0))
             .desired_width(f32::INFINITY)
-            .desired_rows(4)
+            .desired_rows(3)
             .frame(true);
         let response = ui.add_sized([ui.available_width(), height.max(ui.available_height())], edit);
         if ui.ctx().data_mut(|data| data.remove_temp::<bool>(focus_id(editor.id))).is_some() {
@@ -113,7 +119,6 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
             answer = Some(Answer::Text(text.clone()));
         }
     });
-    ui.label(RichText::new(editor.info).color(theme.text_muted).size(theme.font_ui));
     if let Some(second) = &editor.second {
         ui.label(RichText::new(second.label).color(theme.text_muted).size(theme.font_ui));
         let mut text = second.text.to_string();
