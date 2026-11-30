@@ -184,6 +184,10 @@
             "action_id": "go_to_script"
           },
           {
+            "label": "@statement.caption_edit",
+            "action_id": "statement_caption_edit"
+          },
+          {
             "label": "@story.update_statement",
             "action_id": "statement_update"
           },

@@ -158,6 +158,7 @@
     "story.add_statement": "Add statement",
     "story.update_statement": "Update",
     "statement.caption_title": "Caption",
+    "statement.caption_edit": "Caption",
     "statement.caption_message": "Who speaks: the director uses it for the on-screen caption. Several names, then no role.",
     "statement.caption_needed": "A statement needs the name of who speaks.",
     "statement.removed_undo": "Statement removed. Backspace on the statements brings it back.",

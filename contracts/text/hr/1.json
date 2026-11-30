@@ -158,6 +158,7 @@
     "story.add_statement": "Dodaj izjavu",
     "story.update_statement": "Ažuriraj",
     "statement.caption_title": "Potpis",
+    "statement.caption_edit": "Potpis",
     "statement.caption_message": "Tko govori: realizator to koristi za potpis na ekranu. Više imena, onda bez funkcije.",
     "statement.caption_needed": "Izjava treba ime onoga tko govori.",
     "statement.removed_undo": "Izjava je obrisana. Backspace na izjavama je vraća.",

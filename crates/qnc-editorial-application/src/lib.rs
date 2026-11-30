@@ -391,6 +391,7 @@ impl EditorialApplication {
             "undo_object" | "redo_object" => { self.pool_shots.step(self.content_target.as_ref().map(|targets| &targets.1), action_id == "undo_object"); self.view.shown_shot_id = None; true } // the statements' Undo and Redo (user 2026-11-30)
             qnc_pool_tabs::REMOVE_SHORT => { self.pool_shots.remove(self.content_target.as_ref().map(|targets| &targets.1), target); self.view.chosen_shot_id = None; self.view.shown_shot_id = None; self.view.message = qnc_ui_text::text("statement.removed_undo").into(); true }
             qnc_short_save::ADD_PART => self.short_save.add_part(qnc_virtual_short_cards::chosen(&self.view.shorts, self.view.chosen_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
+            qnc_short_save::CAPTION_EDIT => self.short_save.edit_caption(self.view.shorts.iter().find(|card| Some(card.shot_id.as_str()) == self.view.chosen_shot_id.as_deref()), self.content_target.as_ref().map(|targets| &targets.1)),
             qnc_short_save::UPDATE => self.short_save.update(qnc_virtual_short_cards::chosen_single(&self.view.shorts, self.view.shown_shot_id.as_deref()), self.view.preview.clip_id.as_deref(), self.view.preview.timeline.visible_source_marks(), self.content_target.as_ref().map(|targets| &targets.1)),
             other => self.short_save.answer(other, target), // Overwrite or Cancel of the same statement (user 2026-11-01), the caption of a new one
         }
@@ -402,6 +403,7 @@ impl EditorialApplication {
             Ok(saved) => saved,
             Err(error) => { qnc_virtual_short_cards::drop_saving(&mut self.view.shorts); return self.view.message = qnc_notice::raised(error) }
         };
+        if saved.caption { return self.reload_shorts() } // the caption alone: nothing else moves (user 2026-11-30)
         if !saved.part { self.store_short_stills(Some((&saved.shot_id, &saved.clip_id, saved.marks))) } // a part keeps the statement's own stills
         self.reload_shorts(); self.view.preview.timeline.clear_source_marks(); self.pending_marks.clear(); // IN/OUT and the transcript's text let go for the next one (user 2026-11-27)
         if self.statements_tab && self.view.library_tab != LibraryTab::Transcript { self.view.library_tab = LibraryTab::Virtual } // the keyboard stays on the panel last clicked (user 2026-11-15); from the transcript more follow (2026-11-01)

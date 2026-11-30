@@ -193,6 +193,9 @@
     "statement_update": {
       "label": "Spremi promjenu IN/OUT otvorene izjave"
     },
+    "statement_caption_edit": {
+      "label": "Uredi potpis izabrane izjave"
+    },
     "short_remove": {
       "label": "Obrisi izjavu ili SubClip s kartice"
     },

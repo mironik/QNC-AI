@@ -19,6 +19,8 @@ pub struct Saved {
     pub marks: (u64, u64),
     /// A part added to the statement (its own stills stay; user 2026-11-19).
     pub part: bool,
+    /// Only its caption was written (user 2026-11-30): its IN/OUT, stills and the source marks stay.
+    pub caption: bool,
 }
 
 /// The save of one short at a time.
@@ -62,6 +64,8 @@ pub const CANCEL: &str = "statement_cancel";
 /// The caption of a new statement written (target: the fields) or given up.
 pub const CAPTION_SAVE: &str = "statement_caption_save";
 pub const CAPTION_CANCEL: &str = "statement_caption_cancel";
+/// The caption of the chosen statement opened to be written again (user 2026-11-30).
+pub const CAPTION_EDIT: &str = "statement_caption_edit";
 
 /// A save asked about: the statement already there with the same clip and IN/OUT.
 #[derive(Debug, Clone)]
@@ -134,7 +138,7 @@ impl ShortSave {
         let (target, clip_id) = (target.clone(), clip_id.to_string());
         let (sender, receiver) = mpsc::channel();
         let started = std::thread::Builder::new().name("qnc-short-trim".into()).spawn(move || {
-            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false });
+            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false, caption: false });
             let _ = sender.send(trimmed);
         });
         if started.is_ok() {
@@ -159,7 +163,7 @@ impl ShortSave {
         log(&format!("short-save part {shot} {clip_id} {cut:?} join={}", join.code()));
         let (sender, receiver) = mpsc::channel();
         let started = std::thread::Builder::new().name("qnc-short-part".into()).spawn(move || {
-            let added = qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: true });
+            let added = qnc_virtual_shots::add_part_now(&target, &shot, &clip_id, cut.0, cut.1, join).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: true, caption: false });
             let _ = sender.send(added);
         });
         if started.is_ok() {
@@ -175,7 +179,7 @@ impl ShortSave {
         let (target, shot, clip_id) = (target.clone(), shot.to_string(), clip_id.to_string());
         let (sender, receiver) = mpsc::channel();
         let started = std::thread::Builder::new().name("qnc-short-trim".into()).spawn(move || {
-            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false });
+            let trimmed = qnc_virtual_shots::trim_short_now(&target, &shot, cut.0, cut.1, (&tc_in, &tc_out)).map(|_| Saved { shot_id: shot, clip_id, marks: cut, part: false, caption: false });
             let _ = sender.send(trimmed);
         });
         if started.is_ok() {
@@ -220,17 +224,42 @@ impl ShortSave {
         Ok(())
     }
 
+    /// The caption of the statement `card` asked again, with what it has (user 2026-11-30: a
+    /// statement was deleted and made again only to write its caption anew); Save writes the
+    /// caption alone, one step of Undo. `false`: no statement, or a write under way.
+    pub fn edit_caption(&mut self, card: Option<&qnc_virtual_short_cards::VirtualShortCard>, target: Option<&ProjectDbTarget>) -> bool {
+        let (Some(card), Some(target)) = (card.filter(|card| !card.b_roll), target) else { return false };
+        if self.pending.is_some() {
+            return false;
+        }
+        self.captioning = Some(Writing { clip_id: card.clip_id.clone(), name: card.name.clone(), marks: (card.in_frame, card.out_frame), target: target.clone(), project_id: String::new(), caption: (card.caption_name.clone(), card.caption_role.clone()), shot_id: Some(card.shot_id.clone()) });
+        self.caption_needed = false;
+        true
+    }
+
     /// Writes the statement with its caption and its IN and OUT as timecode.
     fn write(&mut self, writing: Writing) -> Result<(), String> {
+        if let Some(shot_id) = writing.shot_id.clone() {
+            let (sender, receiver) = mpsc::channel();
+            std::thread::Builder::new()
+                .name("qnc-short-caption".into())
+                .spawn(move || {
+                    let written = qnc_virtual_shots::set_caption_now(&writing.target, &shot_id, &writing.caption.0, &writing.caption.1);
+                    let _ = sender.send(written.map(|()| Saved { shot_id, clip_id: writing.clip_id, marks: writing.marks, part: true, caption: true }));
+                })
+                .map_err(|error| error.to_string())?;
+            self.pending = Some(receiver);
+            return Ok(());
+        }
         let (tc_in, tc_out) = self.labels(&writing.clip_id, writing.marks);
-        let Writing { clip_id, name, marks: (in_frame, out_frame), target, project_id, caption: (caption_name, caption_role) } = writing;
+        let Writing { clip_id, name, marks: (in_frame, out_frame), target, project_id, caption: (caption_name, caption_role), shot_id: _ } = writing;
         let (sender, receiver) = mpsc::channel();
         std::thread::Builder::new()
             .name("qnc-short-save".into())
             .spawn(move || {
                 // The statement with its caption: one write, one step of Undo (user 2026-11-30).
                 let new = qnc_virtual_shots::NewShort { project_id: &project_id, clip_id: &clip_id, name: &name, marks: (in_frame, out_frame), timecode: (&tc_in, &tc_out), caption: (&caption_name, &caption_role), ..Default::default() };
-                let saved = qnc_virtual_shots::save_new_now(&target, new).map(|shot| Saved { shot_id: shot.shot_id, clip_id: clip_id.clone(), marks: (in_frame, out_frame), part: false });
+                let saved = qnc_virtual_shots::save_new_now(&target, new).map(|shot| Saved { shot_id: shot.shot_id, clip_id: clip_id.clone(), marks: (in_frame, out_frame), part: false, caption: false });
                 let _ = sender.send(saved.map_err(|error| error.to_string()));
             })
             .map_err(|error| error.to_string())?;
@@ -329,7 +358,7 @@ impl ShortSave {
         let started = std::thread::Builder::new().name("qnc-short-overwrite".into()).spawn(move || {
             let (in_frame, out_frame) = asked.marks;
             let written = qnc_virtual_shots::trim_short_now(&asked.target, &asked.shot_id, in_frame, out_frame, (&tc_in, &tc_out))
-                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, part: false });
+                .map(|_| Saved { shot_id: asked.shot_id, clip_id: asked.clip_id, marks: asked.marks, part: false, caption: false });
             let _ = sender.send(written);
         });
         if started.is_ok() {
@@ -445,6 +474,15 @@ mod tests {
         assert!(save.pending.is_none() && !again.solution.is_empty(), "no statement without the name of who speaks");
         assert!(save.answer(CAPTION_CANCEL, None));
         assert!(save.question().is_none() && save.pending.is_none(), "Cancel writes no statement");
+        // The caption of a statement already there is asked again with what it has (user 2026-11-30).
+        let there = qnc_virtual_short_cards::VirtualShortCard { caption_name: "Doktor Ljubić".into(), ..card(false) };
+        assert!(!save.edit_caption(Some(&card(true)), Some(&target)), "a B-roll shot has no caption");
+        assert!(save.edit_caption(Some(&there), Some(&target)));
+        let edited = save.question().expect("its caption is asked");
+        assert_eq!(edited.fields.iter().map(|f| f.value.as_str()).collect::<Vec<_>>(), ["Doktor Ljubić", ""]);
+        assert_eq!(save.captioning.as_ref().and_then(|writing| writing.shot_id.as_deref()), Some("c_shot_001"), "that statement's, no new one");
+        assert!(save.answer(CAPTION_CANCEL, None));
+        assert!(save.question().is_none() && save.pending.is_none(), "Cancel leaves the caption");
     }
 }
 
@@ -458,6 +496,8 @@ struct Writing {
     project_id: String,
     /// Who speaks and their role.
     caption: (String, String),
+    /// The statement already there whose caption is written again (`None`: a new statement).
+    shot_id: Option<String>,
 }
 
 /// A new statement of `chosen` between `marks`, checked before it is written.
@@ -469,5 +509,5 @@ fn check(chosen: Option<&str>, clips: &[ClipRow], marks: Option<(u64, u64)>, tar
     let marks = marks.ok_or_else(|| text("story.msg.marks_not_confirmed"))?;
     let target = target.ok_or_else(|| text("story.msg.db_not_writable"))?.clone();
     let project_id = project_id.ok_or_else(|| text("story.msg.no_active_project"))?.to_string();
-    Ok(Writing { clip_id: clip.clip_id.clone(), name: clip.name.clone(), marks, target, project_id, caption: Default::default() })
+    Ok(Writing { clip_id: clip.clip_id.clone(), name: clip.name.clone(), marks, target, project_id, caption: Default::default(), shot_id: None })
 }
