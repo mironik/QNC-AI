@@ -209,6 +209,7 @@
     "writer.story_empty": "Priča je prazna: počni dugmetom ispod.",
     "writer.editing": "Uređuješ {kind}",
     "writer.clip_title": "{kind}: IN-OUT označen na source timelineu ide u priču.",
+    "writer.covers_button": "Pokrivalice",
     "writer.broll_note": "Kadrovi koje želim (pokrivalice):",
     "writer.broll_note_hint": "pojmovi ili fraze, zarez između: luka, ribarski brodovi, ribari na poslu",
     "script.broll_suggest": "Predloži pokrivalice",

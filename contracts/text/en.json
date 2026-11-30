@@ -560,6 +560,7 @@
     "writer.story_empty": "The story is empty: start with a button below.",
     "writer.editing": "Editing {kind}",
     "writer.clip_title": "{kind}: the IN-OUT marked on the source timeline goes into the story.",
+    "writer.covers_button": "Covers",
     "writer.broll_note": "Shots I want (B-roll):",
     "writer.broll_note_hint": "terms or phrases, a comma between them: harbour, fishing boats, fishermen at work",
     "script.broll_suggest": "Suggest B-roll",

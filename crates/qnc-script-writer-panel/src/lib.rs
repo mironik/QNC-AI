@@ -68,12 +68,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     }
 
     // The frame of writing at the bottom, where the other forms have the source timeline.
-    // An OFF's frame holds, under its text, the shots wanted for its covers: a line that opens
-    // and closes (user 2026-11-30); the frame grows by it.
-    let wanted = open_spec.as_ref().is_some_and(|kind| kind.role == Role::Spoken);
-    let wanted_open = wanted && ui.ctx().data(|data| data.get_temp::<bool>(Id::new(WANTED_OPEN))).unwrap_or(false);
-    let extra = if wanted_open { qnc_text_source_editor::SECOND_HEIGHT } else if wanted { qnc_text_source_editor::SECOND_CLOSED } else { 0.0 };
-    let frame_height = (FRAME_HEIGHT + extra).min(rect.height() * 0.45);
+    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.3);
     let frame = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - frame_height), rect.max);
     ui.painter().rect_filled(frame, 0.0, theme.surface);
     ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(1.0, theme.focus));
@@ -284,9 +279,10 @@ fn editor(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_t
         EditorButton { label: qnc_ui_text::text("common.cancel"), action_id: CLEAR_EDITOR, target: "", enabled: true, group: 0 },
     ];
     let info = qnc_ui_text::fill("script.editor_info", &[("words", &view.editor.split_whitespace().count().to_string()), ("length", &seconds_label(view.editor_seconds))]);
-    // Under an OFF's text the shots wanted for its covers, opened to write and hidden again.
+    // Beside an OFF's text the shots wanted for its covers: hidden while the OFF is written, a
+    // button on the right of the frame's title row opens them (the frame keeps its height).
     let open = ui.ctx().data(|data| data.get_temp::<bool>(Id::new(WANTED_OPEN))).unwrap_or(false);
-    let second = (kind.role == Role::Spoken).then(|| qnc_text_source_editor::Second { label: qnc_ui_text::text("writer.broll_note"), text: &view.editor_note, hint: qnc_ui_text::text("writer.broll_note_hint"), open });
+    let second = (kind.role == Role::Spoken).then(|| qnc_text_source_editor::Second { button: qnc_ui_text::text("writer.covers_button"), label: qnc_ui_text::text("writer.broll_note"), text: &view.editor_note, hint: qnc_ui_text::text("writer.broll_note_hint"), open });
     let editor = Editor { id: EDITOR_ID, title: &title, text: &view.editor, info: &info, hint: qnc_ui_text::text("script.editor_hint"), buttons: &buttons, second };
     match qnc_text_source_editor::show(ui, &editor, theme)? {
         Answer::SecondOpen(open) => {
