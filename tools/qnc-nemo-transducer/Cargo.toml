@@ -1,0 +1,8 @@
+[package]
+name = "qnc-nemo-transducer"
+version = "0.1.0"
+edition = "2021"
+description = "QNC tool: the transducer of an NVIDIA NeMo FastConformer-Hybrid model as the folder sherpa-onnx reads (encoder, decoder, joiner, tokens), made from the model's CTC ONNX export and the weights of its .nemo checkpoint; reads both, writes only the folder it is given"
+
+[dependencies]
+candle-core = "0.9"

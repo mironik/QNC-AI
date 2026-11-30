@@ -6452,6 +6452,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-nemo-transducer"
+version = "0.1.0"
+dependencies = [
+ "candle-core",
+]
+
+[[package]]
 name = "qnc-newsroom-sheet"
 version = "0.1.0"
 dependencies = [
