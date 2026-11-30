@@ -90,6 +90,9 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
     let cancel = AtomicBool::new(false);
     // The steps go round while this is set; it is cleared once every step is idle.
     let going = AtomicBool::new(true);
+    // Set while the fine pass of the transcription has anything left: the run does not end before.
+    let fine = AtomicBool::new(false);
+    let fine = &fine;
     let run = qnc_ingest_import_worker::ImportRun { project_id: &started, lease: &lease, cancel: stops.flag(qnc_stopped_work::IMPORT) };
     let steps: Vec<Step> = plan.stages.iter().flatten().copied().collect();
     let begun: Vec<AtomicBool> = steps.iter().map(|_| AtomicBool::new(false)).collect();
@@ -308,7 +311,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                 // the watch left, the copy went on and the user's stop was never read).
                 {
                     let rounds = rounds.lock().unwrap_or_else(|e| e.into_inner());
-                    let all_idle = *rounds == 0 && steps.iter().enumerate().all(|(i, _)| begun[i].load(Relaxed) && idle[i].load(Relaxed));
+                    let all_idle = *rounds == 0 && steps.iter().enumerate().all(|(i, _)| begun[i].load(Relaxed) && idle[i].load(Relaxed)) && !fine.load(Relaxed);
                     quiet = if all_idle { quiet + 1 } else { 0 };
                     if quiet >= 2 {
                         going.store(false, Relaxed);
@@ -432,7 +435,16 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             // The clips whose wave this run reads are heard from its sound (statements only); the
                             // queue takes the rest once the copy and the waves are done (live 2026-11-19: before
                             // anything was copied the waves looked done and a long clip was heard twice).
-                            crate::transcribe::run(root, going, stops.flag(qnc_stopped_work::TRANSCRIPTS), idle, &|| !not_done(Step::Import) && !not_done(Step::Waves));
+                            // The fine pass once the copy, the waves and the filmstrips are done: beside the AI steps.
+                            crate::transcribe::run(
+                                root,
+                                going,
+                                stops.flag(qnc_stopped_work::TRANSCRIPTS),
+                                idle,
+                                &|| !not_done(Step::Import) && !not_done(Step::Waves),
+                                &|| ![Step::Import, Step::Waves, Step::Filmstrips].into_iter().any(not_done),
+                                fine,
+                            );
                             idle.store(true, Relaxed);
                             return;
                         }

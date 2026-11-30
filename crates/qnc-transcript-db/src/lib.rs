@@ -398,6 +398,22 @@ pub fn read_spans(target: &ProjectDbTarget) -> Result<Vec<Span>> {
     }
 }
 
+/// Whether transcripts made by an engine whose name has `fine` in it say all of `[from, to)` of
+/// `clip`: the fine pass has heard it and it is not asked again (user 2026-11-30: the correction
+/// is made before the user needs it; a second fine pass over the same words corrects nothing).
+pub fn heard_by(spans: &[Span], clip: &str, fine: &str, from: u64, to: u64) -> bool {
+    let mut ranges: Vec<(u64, u64)> = spans.iter().filter(|span| span.clip_id == clip && span.engine.contains(fine)).map(|span| (span.from_frame, span.to_frame)).collect();
+    ranges.sort_unstable();
+    let mut at = from;
+    for (heard_from, heard_to) in ranges {
+        if heard_from > at {
+            break;
+        }
+        at = at.max(heard_to);
+    }
+    to > from && at >= to
+}
+
 /// What the fine pass has still to hear (user 2026-11-16: after the rough transcript of
 /// Parakeet the Croatian model goes over everything in the background): of each clip, the frames
 /// a kept transcript says that no transcript made by an engine whose name has `fine` in it says,

@@ -205,6 +205,8 @@ pub struct Transcript {
     runner: QueueRunner,
     running: Option<Running>,
     queue: Vec<Queued>,
+    /// The range and the engine of every kept transcript, as last read with the queue.
+    spans: Vec<qnc_transcript_db::Span>,
     queue_read: Option<mpsc::Receiver<Result<QueueRead, String>>>,
     /// A clip and IN/OUT to open on the source timeline (a statement chosen).
     source_request: Option<(String, u64, u64)>,
@@ -235,6 +237,7 @@ impl Default for Transcript {
             runner: QueueRunner::new(),
             running: None,
             queue: Vec::new(),
+            spans: Vec::new(),
             queue_read: None,
             source_request: None,
             queue_at: None,
@@ -430,6 +433,11 @@ impl Transcript {
             self.view.message = qnc_ui_text::text("transcribe.repass_marks").into();
             return true;
         };
+        // What the Croatian model has heard already (the ingest's fine pass, or the form's) is not
+        // heard again (user 2026-11-30): the correction is there before the user needs it.
+        if self.fine_mark().is_some_and(|mark| qnc_transcript_db::heard_by(&self.spans, &clip_id, &mark, from_frame, to_frame)) {
+            return true;
+        }
         self.queue_repass(target, clip_id, from_frame, to_frame);
         true
     }
@@ -439,6 +447,15 @@ impl Transcript {
     fn queue_repass(&mut self, target: ProjectDbTarget, clip_id: String, from_frame: u64, to_frame: u64) {
         let queued = Queued { clip_id, from_frame, to_frame, quality: QueueQuality::Best, state: QueueState::Waiting, error: String::new(), took_ms: 0 };
         self.ask(target, Box::new(move |target| qnc_transcript_db::enqueue(target, vec![queued])));
+    }
+
+    /// The name of the fine (Croatian) model of this computer, read once.
+    fn fine_mark(&mut self) -> Option<String> {
+        self.fine_mark
+            .get_or_insert_with(|| {
+                qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()))
+            })
+            .clone()
     }
 
     /// The fine pass (user 2026-11-16: "isti proces bi trebao nakon grubog prepisa s Parakeetom;
@@ -457,10 +474,7 @@ impl Transcript {
             settings.ai_feature(qnc_ai_features::TRANSCRIPTION).unwrap_or(false) && settings.speech_language().is_ok_and(|language| language == "hr")
         });
         let Some(target) = preview.project_target().cloned().filter(|_| croatian) else { return };
-        let mark = self.fine_mark.get_or_insert_with(|| {
-            qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()))
-        });
-        let Some(mark) = mark.clone() else { return };
+        let Some(mark) = self.fine_mark() else { return };
         let failed = |clip: &str, from: u64, to: u64| self.queue.iter().any(|q| q.quality == QueueQuality::Best && q.state == QueueState::Failed && q.clip_id == clip && q.from_frame < to && from < q.to_frame);
         let left: Vec<_> = qnc_transcript_db::not_heard_by(spans, &mark, LEAST_PLAYED).into_iter().filter(|(clip, from, to)| !failed(clip, *from, *to)).collect();
         let shown = preview.view().clip_id.clone();
@@ -652,6 +666,7 @@ impl Transcript {
                                 self.write(preview, qnc_transcript_db::clear_done);
                             }
                             self.fine_pass(preview, &spans);
+                            self.spans = spans;
                         }
                         Err(error) => self.view.message = error,
                     }

@@ -239,6 +239,11 @@ fn the_fine_pass_hears_what_only_the_rough_one_heard() {
         span("c", 0, 30, "parakeet m"),
     ];
     assert_eq!(crate::not_heard_by(&spans, "parlaspeech", 25), vec![("a".into(), 0, 200), ("a".into(), 600, 1000), ("c".into(), 0, 30)]);
+    // What it has heard whole is not asked of it again; a part it heard only some of is.
+    assert!(crate::heard_by(&spans, "a", "parlaspeech", 250, 600), "two of its transcripts say it together");
+    assert!(!crate::heard_by(&spans, "a", "parlaspeech", 250, 601));
+    assert!(!crate::heard_by(&spans, "a", "parlaspeech", 100, 300));
+    assert!(!crate::heard_by(&spans, "c", "parlaspeech", 0, 30));
 }
 
 #[test]
