@@ -53,9 +53,18 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
             b.from.saturating_sub(a.to) <= second.max(1) / 2
         })
     };
+    // The rough word each fine word is, and each word of the lines as a rough word (`None`: added).
+    let mut is_rough: Vec<Option<usize>> = vec![None; fine_words.len()];
+    let mut made_of: Vec<Vec<Option<usize>>> = Vec::new();
+    for (r, &(l, _)) in rough_words.iter().enumerate() {
+        made_of.resize(made_of.len().max(l + 1), Vec::new());
+        made_of[l].push(Some(r));
+    }
+    made_of.resize(lines.len(), Vec::new());
     for (r, f) in pairs {
         let (l, w) = rough_words[r];
         taken[f] = true;
+        is_rough[f] = Some(r);
         let said = core(&fine_words[f].text);
         // Digits over one word of a number spelled in several, or two words run together over
         // one of them: no correction.
@@ -66,7 +75,11 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
         let word = &mut lines[l].words[w];
         word.text = styled(&fine_words[f].text, &word.text);
     }
-    for word in fine_words.iter().zip(&taken).filter(|(_, taken)| !**taken).map(|(word, _)| word) {
+    for (f, word) in fine_words.iter().enumerate().filter(|(f, _)| !taken[*f]) {
+        // The rough words the fine engine said it between: its order of words is surer than its
+        // times ("za" of "za sada" timed after "sada").
+        let said_after = is_rough[..f].iter().rev().find_map(|r| *r);
+        let said_before = is_rough[f + 1..].iter().find_map(|r| *r);
         let at = middle(word);
         let place = lines.iter().position(|line| line.from <= at && at < line.to.max(line.from + 1)).or_else(|| (0..lines.len()).min_by_key(|&l| lines[l].from.abs_diff(at)));
         match place {
@@ -74,6 +87,10 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
                 let line = &mut lines[l];
                 // In the order said: of two that begin together the shorter is the first.
                 let index = line.words.iter().position(|kept| (kept.from, kept.to) > (word.from, word.to)).unwrap_or(line.words.len());
+                let least = said_after.and_then(|r| made_of[l].iter().position(|made| *made == Some(r))).map_or(0, |i| i + 1);
+                let most = said_before.and_then(|r| made_of[l].iter().position(|made| *made == Some(r))).unwrap_or(line.words.len());
+                let index = if least <= most { index.clamp(least, most) } else { index };
+                made_of[l].insert(index, None);
                 let mut word = word.clone();
                 // Within a sentence the fine engine's capital (it begins each of its lines
                 // with one) is not a capital.
@@ -87,7 +104,13 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
                     before.to = word.from;
                 }
                 if let Some(after) = line.words.get_mut(index).filter(|after| after.from < word.to) {
-                    if word.to < after.to {
+                    if after.from <= word.from && word.from < after.to {
+                        // Said before the word it is timed inside: the two share that time by
+                        // their letters.
+                        let (own, other) = (core(&word.text).len().max(1) as u64, core(&after.text).len().max(1) as u64);
+                        let cut = after.from + (after.to - after.from) * own / (own + other);
+                        (word.from, word.to, after.from) = (after.from, cut, cut);
+                    } else if word.to < after.to {
                         after.from = word.to;
                     } else {
                         word.to = after.from.max(word.from);
@@ -95,7 +118,10 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
                 }
                 line.words.insert(index, word);
             }
-            None => lines.push(Line { from: word.from, to: word.to, text: String::new(), words: vec![word.clone()] }),
+            None => {
+                lines.push(Line { from: word.from, to: word.to, text: String::new(), words: vec![word.clone()] });
+                made_of.push(vec![None]);
+            }
         }
     }
     for line in &mut lines {
