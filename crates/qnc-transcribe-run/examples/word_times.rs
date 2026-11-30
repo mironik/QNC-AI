@@ -23,11 +23,34 @@ fn main() -> Result<(), String> {
     let piece_from = (from - 0.5).max(0.0);
     let piece = &samples[(piece_from * 16000.0) as usize..(((to + 0.5) * 16000.0) as usize).min(samples.len())];
     let aligner = qnc_ai_catalog::installed_letter_aligner()?;
-    let laid = qnc_letter_align::Aligner::for_program(&aligner.program)?.align(&qnc_letter_align::AlignRequest {
+    let program = qnc_letter_align::Aligner::for_program(&aligner.program)?;
+    let request = qnc_letter_align::AlignRequest {
         model: qnc_ai_catalog::model_name(&aligner.model),
         wav: qnc_plugin_process::Bytes(qnc_transcribe_jobs::wav_bytes(piece)?),
         words: words.iter().map(|word| word.text.clone()).collect(),
-    })?;
+    };
+    // How long the laying takes: the first time with the program started and its model loaded,
+    // then with the model there; and the first and the last words alone (the edges of a statement).
+    let started = std::time::Instant::now();
+    let laid = program.align(&request)?;
+    let cold = started.elapsed().as_secs_f64();
+    let started = std::time::Instant::now();
+    program.align(&request)?;
+    let warm = started.elapsed().as_secs_f64();
+    let edge = |edge_words: &[qnc_transcribe_jobs::Word]| -> Result<f64, String> {
+        let (a, b) = ((edge_words[0].start - 0.5).max(0.0), edge_words[edge_words.len() - 1].end + 0.5);
+        let sound = &samples[(a * 16000.0) as usize..((b * 16000.0) as usize).min(samples.len())];
+        let started = std::time::Instant::now();
+        program.align(&qnc_letter_align::AlignRequest {
+            model: request.model.clone(),
+            wav: qnc_plugin_process::Bytes(qnc_transcribe_jobs::wav_bytes(sound)?),
+            words: edge_words.iter().map(|word| word.text.clone()).collect(),
+        })?;
+        Ok(started.elapsed().as_secs_f64())
+    };
+    let few = words.len().min(3);
+    let edges = edge(&words[..few])? + edge(&words[words.len() - few..])?;
+    println!("laying {:.1} s of speech: {cold:.1} s the first time, {warm:.1} s with the model loaded; the first and last {few} words alone {edges:.1} s", piece.len() as f64 / 16000.0);
     // The words moved to the sound: frames of 1/50 s, four columns of the wave a frame.
     let frame = |seconds: f64| (seconds * FPS).round() as u64;
     let (window_from, window_to) = (frame(piece_from), frame(piece_from) + (piece.len() as f64 / 16000.0 * FPS) as u64);
