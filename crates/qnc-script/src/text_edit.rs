@@ -81,6 +81,65 @@ fn cut(units: &[Unit], (from, to): (u64, u64)) -> Vec<(u64, u64)> {
     kept
 }
 
+/// The cuts of `kept` settled on the quiet of the sound (user 2026-11-30: "krivo izrezuje
+/// rijeci, ne dodaje razmak za ritam govora"): the time a transcript gives a word is a few frames
+/// off its voice, so a cut laid on it clips the word that stays. Every cut made inside the part
+/// `[from, to)` (not the part's own start and end) that falls in voice goes to the nearest quiet
+/// within `reach` frames (as far either way: away from the word that stays, so its start and its
+/// tail are whole) and keeps one quiet frame as the breath between the words; a cut already in
+/// the quiet stays, with the pause the speaker made. `quiet` says whether a clip frame is quiet.
+/// A cut never crosses its neighbour; with no quiet in reach it stays where the words put it.
+pub fn settled_on_quiet(kept: &[(u64, u64)], (from, to): (u64, u64), reach: u64, quiet: impl Fn(u64) -> bool) -> Vec<(u64, u64)> {
+    // A part starts whole when the frame before it is quiet; it ends whole when the frame after
+    // its last is quiet.
+    let start_at = |at: u64, low: u64, high: u64| {
+        let whole = |cut: u64| cut > 0 && (low..=high).contains(&cut) && quiet(cut - 1);
+        if whole(at) {
+            return at;
+        }
+        (1..=reach)
+            .flat_map(|by| [at.checked_sub(by), at.checked_add(by)])
+            .flatten()
+            .find(|cut| whole(*cut))
+            .map_or(at, |cut| if cut - 1 >= low { cut - 1 } else { cut })
+    };
+    let end_at = |at: u64, low: u64, high: u64| {
+        let whole = |cut: u64| (low..=high).contains(&cut) && quiet(cut);
+        if whole(at) {
+            return at;
+        }
+        (1..=reach)
+            .flat_map(|by| [at.checked_add(by), at.checked_sub(by)])
+            .flatten()
+            .find(|cut| whole(*cut))
+            .map_or(at, |cut| if cut + 1 <= high { cut + 1 } else { cut })
+    };
+    let mut settled: Vec<(u64, u64)> = Vec::new();
+    for (index, (start, end)) in kept.iter().copied().enumerate() {
+        let floor = settled.last().map_or(from, |last| last.1);
+        let start = if start == from { start } else { start_at(start, floor, end.saturating_sub(1)) };
+        let ceiling = kept.get(index + 1).map_or(to, |next| next.0);
+        let end = if end == to { end } else { end_at(end, start + 1, ceiling) };
+        if end > start {
+            settled.push((start, end));
+        }
+    }
+    settled
+}
+
+/// The level under which a frame of `levels` (the sound of a part, 0..1 a frame) is quiet: twice
+/// its quietest fifth, no more than half its loud and no less than an eighth of it (the rule of
+/// the voice's end on the source timeline).
+pub fn quiet_level(levels: &[f32]) -> f32 {
+    if levels.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = levels.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let (quiet, loud) = (sorted[sorted.len() / 5], sorted[sorted.len() * 9 / 10]);
+    (quiet * 2.0).min(loud * 0.5).max(loud / 8.0).max(0.008)
+}
+
 /// The letters of `word` the edited token `edit` still has, in order (a letter deleted is cut);
 /// a word without laid letters stays whole.
 fn letters_kept(word: &TimedWord, edit: &str) -> Vec<Unit> {
@@ -151,6 +210,24 @@ mod tests {
         assert_eq!(kept_ranges(&words, "ovo je ono pa", (95, 170)), vec![(95, 140)], "at the end: only shorter");
         assert_eq!(kept_ranges(&words, "ovo   je  ono, pa dobro novo", (95, 170)), vec![(95, 120), (130, 170)], "a changed word is gone, typed text is not kept");
         assert!(kept_ranges(&words, "", (95, 170)).is_empty(), "all of it");
+    }
+
+    #[test]
+    fn a_cut_in_voice_goes_to_the_quiet_beside_it_and_keeps_a_breath() {
+        // "ono" is given to 130 but its voice runs on to 133; "dobro" is given from 140, its voice
+        // starts at 138. Quiet only at 133..138.
+        let quiet = |frame: u64| (133..138).contains(&frame);
+        // The part's own start and end stay; each cut goes to the quiet and keeps one frame of it.
+        assert_eq!(settled_on_quiet(&[(95, 130), (140, 170)], (95, 170), 4, quiet), vec![(95, 134), (137, 170)]);
+        // A cut already in the quiet stays, with the speaker's pause.
+        assert_eq!(settled_on_quiet(&[(95, 134), (137, 170)], (95, 170), 4, quiet), vec![(95, 134), (137, 170)]);
+        // No quiet in reach: nothing moves.
+        assert_eq!(settled_on_quiet(&[(95, 130), (140, 170)], (95, 170), 4, |_| false), vec![(95, 130), (140, 170)]);
+        // Two words that touch, one cut out: the cuts never cross each other.
+        assert_eq!(settled_on_quiet(&[(95, 120), (121, 170)], (95, 170), 4, |frame| frame == 123), vec![(95, 120), (123, 170)]);
+        // The quiet is under the loud of the part, whatever the room.
+        let level = quiet_level(&[0.15, 0.16, 0.14, 0.02, 0.015, 0.15, 0.17, 0.16, 0.01, 0.15]);
+        assert!(level > 0.02 && level < 0.08, "{level}");
     }
 
     #[test]

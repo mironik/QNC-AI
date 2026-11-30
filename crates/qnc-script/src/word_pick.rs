@@ -216,13 +216,37 @@ impl Script {
             self.view.message = qnc_ui_text::text("db.script_last_piece").into();
             return true;
         }
-        let said = |from: u64, to: u64| words.iter().filter(|word| (from..to).contains(&((word.from + word.to.max(word.from + 1)) / 2))).map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ");
-        let kept: Vec<Piece> = kept
-            .into_iter()
-            .map(|(from, to)| Piece { text: said(from, to), ..qnc_subsegment_edit::trimmed_piece(&self.names, &piece, from, to) })
-            .collect();
+        // The cuts go to the quiet of the sound beside where the words put them (the stored wave
+        // of the clip, read with the write, off the form thread).
+        let names = self.names.clone();
+        let (clip_frames, fps) = names.get(&piece.clip_id).filter(|(_, _, seconds)| *seconds > 0.0).map_or((0, 0.0), |(_, frames, seconds)| (*frames, *frames as f64 / seconds));
+        let reach = ((fps / 12.0).round() as u64).max(2);
+        let range = (piece.from_frame, piece.to_frame);
         self.edit.let_go();
         self.message_after_write = Some(qnc_ui_text::text("script.words_cut_out").into());
-        self.write(preview, move |target| qnc_script_db::keep_of(target, id, index, kept).map(|_| None))
+        self.write(preview, move |target| {
+            let peaks = qnc_artifact_db::ArtifactReader::open(target)
+                .ok()
+                .and_then(|mut reader| reader.read_wave(&piece.clip_id).ok().flatten())
+                .filter(|wave| wave.status == "ready" && !wave.coarse)
+                .map(|wave| wave.a1_peaks)
+                .unwrap_or_default();
+            let level_of = |frame: u64| peaks.get((frame as usize).saturating_mul(peaks.len()) / clip_frames.max(1) as usize).copied().unwrap_or(0.0);
+            let settled = if peaks.is_empty() || clip_frames == 0 {
+                kept.clone()
+            } else {
+                let quiet = crate::text_edit::quiet_level(&(range.0..range.1).map(level_of).collect::<Vec<_>>());
+                crate::text_edit::settled_on_quiet(&kept, range, reach, |frame| level_of(frame) <= quiet)
+            };
+            if qnc_dev_diagnostics::player_diagnostics_enabled() {
+                qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("script-text-cut block={id} part={index} by-words={kept:?} on-quiet={settled:?} peaks={} reach={reach}", peaks.len()));
+            }
+            let said = |from: u64, to: u64| words.iter().filter(|word| (from..to).contains(&((word.from + word.to.max(word.from + 1)) / 2))).map(|word| word.text.as_str()).collect::<Vec<_>>().join(" ");
+            let kept: Vec<Piece> = settled
+                .into_iter()
+                .map(|(from, to)| Piece { text: said(from, to), ..qnc_subsegment_edit::trimmed_piece(&names, &piece, from, to) })
+                .collect();
+            qnc_script_db::keep_of(target, id, index, kept).map(|_| None)
+        })
     }
 }

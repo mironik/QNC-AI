@@ -7417,6 +7417,7 @@ name = "qnc-script"
 version = "0.1.0"
 dependencies = [
  "qnc-ai-features",
+ "qnc-artifact-db",
  "qnc-clip-row",
  "qnc-clip-sound",
  "qnc-clip-transcripts",
