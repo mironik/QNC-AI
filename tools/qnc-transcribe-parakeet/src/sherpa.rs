@@ -117,6 +117,34 @@ impl Recognizer {
         Ok(Self { library, recognizer })
     }
 
+    /// The recognizer of the NeMo CTC model in `folder` (`model.onnx` with sherpa-onnx's metadata,
+    /// `tokens.txt`): a measurement's way in (example `measure`), no engine uses it yet.
+    #[allow(dead_code)]
+    pub fn open_ctc(folder: &Path, threads: u32) -> Result<Self, String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let path = exe.parent().ok_or("the program has no folder")?.join(LIBRARY);
+        // SAFETY: the library is sherpa-onnx's C API, loaded from beside this program.
+        let library = unsafe { Library::new(&path) }.map_err(|e| format!("{} is not beside the program: {e}", path.display()))?;
+        let file = |name: &str| CString::new(folder.join(name).to_string_lossy().into_owned()).map_err(|e| e.to_string());
+        let (model, tokens) = (file("model.onnx")?, file("tokens.txt")?);
+        let (provider, model_type) = (CString::new("cpu").unwrap(), CString::new("nemo_ctc").unwrap());
+        // SAFETY: every field the C API reads is set or zero (its default).
+        let mut config: Config = unsafe { std::mem::zeroed() };
+        config.nemo_ctc_model = model.as_ptr();
+        config.tokens = tokens.as_ptr();
+        config.num_threads = threads.max(1) as i32;
+        config.provider = provider.as_ptr();
+        config.model_type = model_type.as_ptr();
+        let recognizer = unsafe {
+            let create: Symbol<unsafe extern "C" fn(*const Config) -> *const Opaque> = symbol(&library, b"SherpaOnnxCreateOfflineRecognizer\0")?;
+            create(&config)
+        };
+        if recognizer.is_null() {
+            return Err(format!("sherpa-onnx could not load the model in {}", folder.display()));
+        }
+        Ok(Self { library, recognizer })
+    }
+
     /// The tokens of `samples` (mono, -1..1, `rate` Hz; sherpa-onnx resamples) and the language.
     pub fn decode(&self, samples: &[f32], rate: u32) -> Result<(Vec<Token>, String), String> {
         let n = i32::try_from(samples.len()).map_err(|_| "too much sound for one decode")?;
