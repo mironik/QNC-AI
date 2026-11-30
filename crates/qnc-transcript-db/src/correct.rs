@@ -11,6 +11,16 @@
 //! rough one is (its capital, its punctuation, its frames); a rough word the fine engine did not
 //! hear stays; a fine word no rough word has goes into the line it falls in, in its time. The
 //! rough lines and their order stay.
+//!
+//! Three things the fine engine writes are not corrections (user 2026-11-30, a statement whose
+//! text read "sedam tisuća 7440 četrdeset", "o isporukuplaniramo", "dvije 2027."):
+//! - a number in digits for a number the rough engine spelled in several words: one token over
+//!   the time of several words, it overwrote one of them and left the others. The spelled words
+//!   stay (each has its own time, which a cut by words needs). Digits for one rough word (the
+//!   words beside it heard by both engines) still correct it;
+//! - two words run together ("isporukuplaniramo") over one of them: the rough word stays;
+//! - a word it adds inside the time of the word before it ("za" + "sada" for "zasada"): the two
+//!   share that time, no word of a line lies inside another.
 
 use crate::{Line, Word};
 
@@ -31,11 +41,30 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
     let pairs = align(&rough_words.iter().map(|&(l, w)| &rough[l].words[w]).collect::<Vec<_>>(), &fine_words, second.max(1));
     let mut lines: Vec<Line> = rough.iter().map(|line| Line { from: line.from, to: line.to, text: String::new(), words: line.words.clone() }).collect();
     let mut taken = vec![false; fine_words.len()];
+    let rough_cores: Vec<Vec<char>> = rough_words.iter().map(|&(l, w)| core(&rough[l].words[w].text)).collect();
+    let mut heard = vec![false; rough_words.len()];
+    for &(r, _) in &pairs {
+        heard[r] = true;
+    }
+    // A rough word only the rough engine heard, said right beside rough word `r` (within half a second).
+    let beside = |r: usize, other: Option<usize>| {
+        other.filter(|&other| other < rough_words.len() && !heard[other]).is_some_and(|other| {
+            let (a, b) = (&rough[rough_words[r.min(other)].0].words[rough_words[r.min(other)].1], &rough[rough_words[r.max(other)].0].words[rough_words[r.max(other)].1]);
+            b.from.saturating_sub(a.to) <= second.max(1) / 2
+        })
+    };
     for (r, f) in pairs {
         let (l, w) = rough_words[r];
+        taken[f] = true;
+        let said = core(&fine_words[f].text);
+        // Digits over one word of a number spelled in several, or two words run together over
+        // one of them: no correction.
+        let digits = said.iter().any(char::is_ascii_digit) && !rough_cores[r].iter().any(char::is_ascii_digit);
+        if (digits && (beside(r, r.checked_sub(1)) || beside(r, Some(r + 1)))) || runs_together(&said, r, &rough_cores) {
+            continue;
+        }
         let word = &mut lines[l].words[w];
         word.text = styled(&fine_words[f].text, &word.text);
-        taken[f] = true;
     }
     for word in fine_words.iter().zip(&taken).filter(|(_, taken)| !**taken).map(|(word, _)| word) {
         let at = middle(word);
@@ -43,12 +72,26 @@ pub fn corrected(rough: &[Line], fine: &[Line], second: u64) -> Vec<Line> {
         match place {
             Some(l) => {
                 let line = &mut lines[l];
-                let index = line.words.iter().position(|kept| kept.from > word.from).unwrap_or(line.words.len());
+                // In the order said: of two that begin together the shorter is the first.
+                let index = line.words.iter().position(|kept| (kept.from, kept.to) > (word.from, word.to)).unwrap_or(line.words.len());
                 let mut word = word.clone();
                 // Within a sentence the fine engine's capital (it begins each of its lines
                 // with one) is not a capital.
                 if index > 0 {
                     word.text = lowered_first(&word.text);
+                }
+                // No word lies inside another: one added inside the word before it shares its
+                // time, and ends where the word after it begins.
+                if let Some(before) = index.checked_sub(1).map(|i| &mut line.words[i]).filter(|before| before.from < word.from && word.from < before.to) {
+                    word.to = word.to.max(before.to);
+                    before.to = word.from;
+                }
+                if let Some(after) = line.words.get_mut(index).filter(|after| after.from < word.to) {
+                    if word.to < after.to {
+                        after.from = word.to;
+                    } else {
+                        word.to = after.from.max(word.from);
+                    }
                 }
                 line.words.insert(index, word);
             }
@@ -116,6 +159,24 @@ fn align(rough: &[&Word], fine: &[Word], second: u64) -> Vec<(usize, usize)> {
     }
     pairs.reverse();
     pairs
+}
+
+/// Whether `said` (a fine word's core) is the rough word `r` run together with a rough word near
+/// it (within three words): it begins or ends with that word and the rest is the other one.
+fn runs_together(said: &[char], r: usize, rough: &[Vec<char>]) -> bool {
+    let own = &rough[r];
+    if own.is_empty() || said.len() <= own.len() {
+        return false;
+    }
+    let rest = if said.ends_with(own) {
+        &said[..said.len() - own.len()]
+    } else if said.starts_with(own) {
+        &said[own.len()..]
+    } else {
+        return false;
+    };
+    let near = r.saturating_sub(3)..(r + 4).min(rough.len());
+    rest.len() >= 2 && near.filter(|&other| other != r).any(|other| rough[other] == rest)
 }
 
 /// A word's letters and digits, lower case.

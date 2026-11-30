@@ -294,3 +294,21 @@ fn a_word_heard_twice_at_the_same_time_is_read_once_a_word_said_again_stays() {
     let read = without_echoes(&[line]);
     assert_eq!(read[0].text, "ne ne igrača,", "the echo goes, the 'ne' said again after it stays");
 }
+
+#[test]
+fn a_number_spelled_in_several_words_two_words_run_together_and_a_word_inside_another_stay_right() {
+    // User 2026-11-30, a statement read "za sada primio sedam tisuća 7440 četrdeset doza ... o
+    // isporukuplaniramo ... dvije 2027.": the frames are the clip's.
+    let w = |text: &str, from: u64, to: u64| Word { from, to, text: text.into() };
+    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: String::new(), words };
+    let rough = [
+        line(vec![w("je", 2128, 2143), w("zasada", 2143, 2171), w("primio", 2171, 2191), w("sedam", 2200, 2216), w("tisuća", 2216, 2239), w("četiristo", 2243, 2267), w("četrdeset", 2267, 2295), w("doza", 2295, 2320), w("isporuku", 2635, 2675), w("o", 2675, 2691)]),
+        line(vec![w("planiramo", 2729, 2765), w("negdje", 2765, 2785), w("početkom", 2853, 2893), w("dvije", 2893, 2909), w("tisuće", 2909, 2925)]),
+    ];
+    let fine = [line(vec![w("je", 2128, 2143), w("za", 2143, 2149), w("sada", 2149, 2153), w("primio", 2171, 2191), w("7440", 2243, 2267), w("doza", 2295, 2320), w("isporukuplaniramo", 2700, 2765), w("negdje", 2765, 2785), w("početkom", 2853, 2893), w("2027.", 2909, 2925)])];
+    let lines = corrected(&rough, &fine, 50);
+    let said: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(said, ["je za sada primio sedam tisuća četiristo četrdeset doza isporuku o", "planiramo negdje početkom dvije tisuće"]);
+    let times: Vec<(u64, u64)> = lines[0].words[1..3].iter().map(|word| (word.from, word.to)).collect();
+    assert_eq!(times, [(2143, 2149), (2149, 2171)], "'sada' is not inside 'za': the two share the time of 'zasada'");
+}
