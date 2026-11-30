@@ -32,6 +32,7 @@ qnc-source-preview = { workspace = true }
 qnc-timeline-assets = { workspace = true }
 qnc-virtual-short-cards = { workspace = true }
 qnc-virtual-shots = { workspace = true }
+qnc-script-db = { workspace = true }
 qnc-shot-stills = { workspace = true }
 qnc-work-settings = { workspace = true }
 qnc-notice.workspace = true

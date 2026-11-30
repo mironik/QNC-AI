@@ -291,3 +291,10 @@ fn a_statement_copied_from_a_base_is_no_step_of_undo() {
     assert!(!step_now(&target, true).unwrap());
     assert_eq!(list_shorts(&target).unwrap().len(), 1);
 }
+
+#[test]
+fn the_statements_that_went_and_the_ones_that_came_are_told_apart() {
+    let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    assert_eq!(went_and_came(&ids(&["a", "b"]), &ids(&["b", "c"])), (ids(&["a"]), ids(&["c"])));
+    assert_eq!(went_and_came(&ids(&["a"]), &ids(&["a"])), (Vec::new(), Vec::new()));
+}

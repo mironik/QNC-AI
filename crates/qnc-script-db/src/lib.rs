@@ -402,6 +402,12 @@ pub enum Operation {
     Undo,
     /// The change the last Undo took back.
     Redo,
+    /// Every block made from the statement leaves the script (user 2026-11-30: what is deleted
+    /// is deleted): one step of undo.
+    RemoveOfStatement { statement_id: String },
+    /// The blocks of the statement that left with it come back, when their leaving is the
+    /// script's last step (the statement came back by its own Undo); otherwise nothing.
+    ReturnOfStatement { statement_id: String },
 }
 
 impl Operation {
@@ -629,6 +635,21 @@ pub fn undo(target: &ProjectDbTarget) -> Result<bool> {
 /// The change the last undo took back; `Ok(false)`: nothing to redo.
 pub fn redo(target: &ProjectDbTarget) -> Result<bool> {
     write(target, Operation::Redo).map(|data| data == Data::Changed)
+}
+
+/// The script follows the statements (user 2026-11-30: "kad se izbrise nesto, onda je to
+/// izbrisano, samo ga undo ili history mogu vratiti"): the blocks made from every statement of
+/// `gone` leave, the blocks that left with a statement of `back` return when that is the script's
+/// last step. A project without a script, or an Ingest base, has nothing to follow.
+pub fn follow_statements(target: &ProjectDbTarget, gone: &[String], back: &[String]) {
+    for (ids, leaving) in [(back, false), (gone, true)] {
+        for statement_id in ids {
+            let operation = if leaving { Operation::RemoveOfStatement { statement_id: statement_id.clone() } } else { Operation::ReturnOfStatement { statement_id: statement_id.clone() } };
+            if let Err(error) = write(target, operation) {
+                eprintln!("script follows statement {statement_id}: {error}");
+            }
+        }
+    }
 }
 
 /// Several changes of parts written as one: one transaction, one step of undo, none written

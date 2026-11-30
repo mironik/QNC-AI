@@ -529,3 +529,28 @@ fn a_recording_made_after_a_change_stays_when_the_change_is_undone() {
     assert!(redo(&target).unwrap());
     assert_eq!(texts(&target), ["novo"]);
 }
+
+/// User 2026-11-30 ("kad se izbrise nesto, onda je to izbrisano, samo ga undo ili history mogu
+/// vratiti"): the blocks made from a deleted statement leave with it as one step, come back with
+/// it while that is the script's last step, and not after another change of the script.
+#[test]
+fn the_blocks_of_a_deleted_statement_leave_with_it_and_return_only_as_the_last_step() {
+    let (_dir, target) = written();
+    let other = add(&target, None, sot("2002")).unwrap();
+    let first = add(&target, Some(other), Block { statement_id: "c_shot_001".into(), ..sot("2002") }).unwrap();
+    add(&target, Some(first), Block { statement_id: "c_shot_001".into(), ..sot("2002") }).unwrap();
+    let of = |target: &qnc_db_broker::ProjectDbTarget| read(target).unwrap().iter().filter(|block| block.statement_id == "c_shot_001").count();
+    follow_statements(&target, &["c_shot_001".to_string(), "c_shot_009".to_string()], &[]);
+    assert_eq!((read(&target).unwrap().len(), of(&target)), (1, 0), "both blocks of the statement left, the other stays");
+    follow_statements(&target, &[], &["c_shot_002".to_string()]);
+    assert_eq!(of(&target), 0, "another statement coming back returns nothing");
+    follow_statements(&target, &[], &["c_shot_001".to_string()]);
+    assert_eq!((read(&target).unwrap().len(), of(&target)), (3, 2), "the statement back: its blocks back, in one step");
+    assert_eq!(read(&target).unwrap()[1].id, first, "with their ids and places");
+    follow_statements(&target, &["c_shot_001".to_string()], &[]);
+    add(&target, None, sot("2002")).unwrap();
+    follow_statements(&target, &[], &["c_shot_001".to_string()]);
+    assert_eq!(of(&target), 0, "after another change of the script they wait for the script's own Undo");
+    assert!(undo(&target).unwrap() && undo(&target).unwrap());
+    assert_eq!(of(&target), 2);
+}

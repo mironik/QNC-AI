@@ -27,3 +27,17 @@ pub(crate) fn step(conn: &Connection, undo: bool) -> Result<Option<Step>> {
         Ok(Some(Step::Redo(target)))
     }
 }
+
+/// The blocks that left with the statement `statement_id` come back: the script's last step,
+/// when it took blocks of that statement away, is taken back; `None`: the last step is another.
+pub(crate) fn return_of(conn: &Connection, statement_id: &str) -> Result<Option<Step>> {
+    let stacks = qnc_project_journal::stacks(conn, crate::MODULE_ID)?;
+    let Some(&target) = stacks.undo.last() else { return Ok(None) };
+    let Some(commit) = qnc_project_journal::commit(conn, target)? else { return Ok(None) };
+    let theirs = commit.changes.iter().any(|change| change.table == "script_blocks" && change.op == "delete" && change.before.get("statement_id").and_then(|id| id.as_str()) == Some(statement_id));
+    if !theirs {
+        return Ok(None);
+    }
+    qnc_journal_revert::revert(conn, &commit.changes, LOOSE)?;
+    Ok(Some(Step::Undo(target)))
+}

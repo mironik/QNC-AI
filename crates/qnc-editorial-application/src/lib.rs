@@ -89,7 +89,7 @@ impl Default for EditorialApplication {
             pending_marks: qnc_pending_marks::PendingMarks::new(),
             trim_stills: qnc_trim_stills::TrimStills::new(),
             short_stills: Default::default(),
-            pool_shots: Default::default(),
+            pool_shots: qnc_virtual_shots::PoolShotsReader::followed_by(qnc_script_db::follow_statements),
             short_save: Default::default(),
             segments: qnc_program_segments::ProgramSegments::new(),
             wrap: qnc_wrap_session::WrapSession::new(),

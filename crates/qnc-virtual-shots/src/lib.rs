@@ -225,6 +225,12 @@ pub fn list_pool_shots(target: &ProjectDbTarget) -> Result<Vec<ShortClip>> {
     Ok(shots)
 }
 
+/// The statements of `before` that `after` has no more, and the ones of `after` new to `before`.
+pub fn went_and_came(before: &[String], after: &[String]) -> (Vec<String>, Vec<String>) {
+    let missing = |all: &[String], of: &[String]| of.iter().filter(|id| !all.contains(id)).cloned().collect::<Vec<_>>();
+    (missing(after, before), missing(before, after))
+}
+
 /// `list_pool_shots` off the caller's thread (user 2026-10-11: the form stood 2.9 s
 /// while the read waited for a background write to the project database). A request
 /// while one reads is read again after it; `take` gives the newest finished read once.
@@ -234,9 +240,21 @@ pub struct PoolShotsReader {
     again: Option<ProjectDbTarget>,
     /// Why the last step of Undo or Redo was refused, until the form takes it.
     refused: Arc<std::sync::Mutex<Option<String>>>,
+    /// Told the statements that went and the ones that came back, after each removal and step.
+    follower: Option<Follower>,
 }
 
+/// What follows the statements: called off the form thread with the project, the statements
+/// that are gone and the ones that are back (user 2026-11-30: what was made from a deleted
+/// statement goes with it and comes back with it).
+pub type Follower = fn(&ProjectDbTarget, &[String], &[String]);
+
 impl PoolShotsReader {
+    /// A reader whose removals and steps of Undo are told to `follower`.
+    pub fn followed_by(follower: Follower) -> Self {
+        Self { follower: Some(follower), ..Self::default() }
+    }
+
     pub fn request(&mut self, target: &ProjectDbTarget) {
         if self.reading.is_some() {
             self.again = Some(target.clone());
@@ -255,9 +273,14 @@ impl PoolShotsReader {
         let (Some(target), Some(shot_id)) = (target, shot_id) else { return };
         let (send, receive) = std::sync::mpsc::channel();
         let (target, shot_id) = (target.clone(), shot_id.to_string());
-        let spawned = std::thread::Builder::new()
-            .name("qnc-pool-shots".into())
-            .spawn(move || _ = send.send(forget_short_now(&target, &shot_id).and_then(|()| list_pool_shots(&target))));
+        let follower = self.follower;
+        let spawned = std::thread::Builder::new().name("qnc-pool-shots".into()).spawn(move || {
+            let removed = forget_short_now(&target, &shot_id);
+            if let (Ok(()), Some(follower)) = (&removed, follower) {
+                follower(&target, &[shot_id], &[]);
+            }
+            _ = send.send(removed.and_then(|()| list_pool_shots(&target)));
+        });
         if spawned.is_ok() {
             (self.reading, self.again) = (Some(receive), None); // a read under way is older than this
         }
@@ -269,9 +292,20 @@ impl PoolShotsReader {
         let Some(target) = target.cloned() else { return };
         let (send, receive) = std::sync::mpsc::channel();
         let refused = self.refused.clone();
+        let follower = self.follower;
         let spawned = std::thread::Builder::new().name("qnc-pool-shots".into()).spawn(move || {
-            if let Err(error) = step_now(&target, undo) {
-                *refused.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error);
+            let ids = |target: &ProjectDbTarget| list_shorts(target).map(|shorts| shorts.into_iter().map(|short| short.shot_id).collect::<Vec<_>>());
+            let before = follower.and_then(|_| ids(&target).ok());
+            match step_now(&target, undo) {
+                Err(error) => *refused.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(error),
+                Ok(_) => {
+                    if let (Some(follower), Some(before), Ok(after)) = (follower, before, ids(&target)) {
+                        let (gone, back) = went_and_came(&before, &after);
+                        if !gone.is_empty() || !back.is_empty() {
+                            follower(&target, &gone, &back);
+                        }
+                    }
+                }
             }
             _ = send.send(list_pool_shots(&target));
         });

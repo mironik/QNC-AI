@@ -4977,6 +4977,7 @@ dependencies = [
  "qnc-pending-marks",
  "qnc-pool-tabs",
  "qnc-program-segments",
+ "qnc-script-db",
  "qnc-short-save",
  "qnc-shot-stills",
  "qnc-source-bindings",

@@ -61,6 +61,11 @@ impl Store {
                 store.step = crate::undo::step(&store.conn, matches!(operation, Operation::Undo))?;
                 Ok(if store.step.is_some() { Data::Changed } else { Data::Blocks(Vec::new()) })
             }),
+            Operation::RemoveOfStatement { .. } | Operation::ReturnOfStatement { .. } if !self.ready || self.no_statement => Ok(Data::Blocks(Vec::new())),
+            Operation::ReturnOfStatement { statement_id } => self.in_one(|store| {
+                store.step = crate::undo::return_of(&store.conn, statement_id)?;
+                Ok(if store.step.is_some() { Data::Changed } else { Data::Blocks(Vec::new()) })
+            }),
             // A change of the blocks is one step of undo: one transaction, so one commit.
             operation if self.ready && undoable(operation) => self.in_one(|store| store.change(operation)),
             operation => self.change(operation),
@@ -93,6 +98,8 @@ impl Store {
             Operation::SetText { id, text } => self.set_text(*id, text),
             Operation::Move { id, up } => self.move_block(*id, *up),
             Operation::Remove { id } => self.remove(*id),
+            Operation::RemoveOfStatement { statement_id } => self.remove_of_statement(statement_id),
+            Operation::ReturnOfStatement { .. } => Ok(Data::Blocks(Vec::new())),
             Operation::SetVoice { id, uri, seconds, tc } => self.set_voice(*id, uri, *seconds, tc),
             Operation::SetFields { id, fields } => self.set_fields(*id, fields),
             Operation::AddPiece { id, piece } => self.add_piece(*id, piece),
@@ -558,6 +565,29 @@ impl Store {
         Ok(Data::Changed)
     }
 
+    /// Every block made from `statement_id` leaves, as one change.
+    fn remove_of_statement(&mut self, statement_id: &str) -> Result<Data> {
+        if statement_id.is_empty() {
+            return Ok(Data::Blocks(Vec::new()));
+        }
+        let tx = qnc_db_broker::begin_write(&mut self.conn).map_err(err)?;
+        let ids: Vec<i64> = {
+            let mut query = tx.prepare("SELECT block_id FROM script_blocks WHERE statement_id = ?1").map_err(err)?;
+            let rows = query.query_map(params![statement_id], |row| row.get(0)).map_err(err)?;
+            rows.collect::<rusqlite::Result<_>>().map_err(err)?
+        };
+        if ids.is_empty() {
+            return Ok(Data::Blocks(Vec::new()));
+        }
+        for id in ids {
+            tx.execute("DELETE FROM script_blocks WHERE block_id = ?1", params![id]).map_err(err)?;
+            crate::voice::forget(&tx, id)?;
+        }
+        renumber(&tx)?;
+        tx.commit().map_err(err)?;
+        Ok(Data::Changed)
+    }
+
     pub(crate) fn connection(&self) -> &Connection {
         &self.conn
     }
@@ -754,6 +784,7 @@ fn undoable(operation: &Operation) -> bool {
             | Operation::SetText { .. }
             | Operation::Move { .. }
             | Operation::Remove { .. }
+            | Operation::RemoveOfStatement { .. }
             | Operation::SetFields { .. }
             | Operation::SetMarks { .. }
             | Operation::SetBrollNote { .. }
