@@ -57,6 +57,14 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         }
         return Some(event.at(qnc_script::PANEL));
     }
+    // While the header is asked nothing of the form is under it: only the background, so the
+    // form does not appear and go around its overlay.
+    if view.header.alone {
+        if view.header.saving {
+            ui.centered_and_justified(|ui| ui.label(RichText::new(qnc_ui_text::text("header.title")).color(theme.text_muted).size(theme.font_ui + 2.0)));
+        }
+        return None;
+    }
     let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let mut asked = None;
     // A block taken into the frame by a click opens the editor of its kind.

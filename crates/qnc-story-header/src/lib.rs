@@ -73,7 +73,16 @@ pub struct HeaderView {
     /// An Ingest base is the active project: without the header there is no project to write in,
     /// so the form that asks closes when the header is let go (user 2026-12-01).
     pub needed: bool,
+    /// The header is asked before anything of the form is shown (the form was opened to ask it,
+    /// or it is asked over an Ingest base): the form paints only its background under the
+    /// overlay, so nothing appears and goes (user 2026-12-01: "pozivas formu, a forma poziva svoj
+    /// overlay": the form flashed).
+    pub alone: bool,
 }
+
+/// The environment variable a Script opened to ask the header carries (`ASK_ENV=1`, set by "Idi
+/// na Script" over a base without the user's story): the header is the first thing it shows.
+pub const ASK_ENV: &str = "QNC_STORY_HEADER";
 
 #[derive(Default)]
 pub struct StoryHeader {
@@ -104,6 +113,8 @@ pub struct StoryHeader {
     asks_on_base: bool,
     /// The project read is an Ingest base.
     on_base: bool,
+    /// Opened to ask the header, which is not read yet: nothing of the form is shown.
+    waits: bool,
 }
 
 impl std::fmt::Debug for StoryHeader {
@@ -127,6 +138,13 @@ impl StoryHeader {
     /// confirm makes.
     pub fn asking_on_base() -> Self {
         Self { asks_on_base: true, ..Self::default() }
+    }
+
+    /// The header of the Script as it starts: opened to ask it (`ASK_ENV`), the header is all it
+    /// shows from its first picture; otherwise as `asking_on_base`.
+    pub fn of_script() -> Self {
+        let asked = std::env::var(ASK_ENV).is_ok_and(|value| value == "1");
+        Self { asks_on_base: true, waits: asked, ..Self::default() }
     }
 
     /// Whether a confirm was kept in the project (the form then goes on to the Script).
@@ -153,7 +171,7 @@ impl StoryHeader {
             // it made opens without the overlay (it was just filled).
             let (made, saving) = (self.made.take(), self.saving.take());
             let just_made = saving.is_some() || (made.is_some() && made == key);
-            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, asks: self.asks, asks_on_base: self.asks_on_base, done: self.done, ..Self::default() };
+            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, asks: self.asks, asks_on_base: self.asks_on_base, waits: self.waits, done: self.done, ..Self::default() };
             self.quiet = just_made;
             if let Some(target) = target.cloned() {
                 let (send, receive) = mpsc::channel();
@@ -172,8 +190,12 @@ impl StoryHeader {
                     if !std::mem::take(&mut self.quiet) && (self.asks || (self.asks_on_base && on_base)) {
                         self.begin();
                     }
+                    self.waits = false;
                 }
-                Err(error) => self.message = error,
+                Err(error) => {
+                    self.message = error;
+                    self.waits = false;
+                }
             }
         }
         if let Some(Ok(saved)) = self.saving.as_ref().map(Receiver::try_recv) {
@@ -280,7 +302,7 @@ impl StoryHeader {
 
     fn refresh(&mut self) {
         let Some(sheet) = &self.sheet else {
-            self.view = HeaderView { message: self.message.clone(), ..HeaderView::default() };
+            self.view = HeaderView { message: self.message.clone(), alone: self.waits, ..HeaderView::default() };
             return;
         };
         let values = if self.open { &self.draft } else { &self.kept };
@@ -312,7 +334,7 @@ impl StoryHeader {
                 (!text.trim().is_empty()).then(|| (field.label.clone(), text))
             })
             .collect();
-        self.view = HeaderView { open: self.open, sheet_name: sheet.name.clone(), fields, shown: kept_fields, message: self.message.clone(), saving: self.saving.is_some(), needed: self.on_base };
+        self.view = HeaderView { open: self.open, sheet_name: sheet.name.clone(), fields, shown: kept_fields, message: self.message.clone(), saving: self.saving.is_some(), needed: self.on_base, alone: self.waits || (self.on_base && (self.open || self.saving.is_some())) };
     }
 }
 

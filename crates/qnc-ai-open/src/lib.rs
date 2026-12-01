@@ -51,6 +51,11 @@ pub fn go_to_script() -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// The variable a Script opened to ask the story header carries (`qnc-story-header` `ASK_ENV`).
+fn qnc_story_header_env() -> &'static str {
+    "QNC_STORY_HEADER"
+}
+
 fn script_or_header(root: &Path) -> Result<String, String> {
     if !qnc_ingest_base::active_is_base(root) {
         return open(root, "qnc-ma-script").map(|program| format!("go-to-script a story's project is active: {}", program.display()));
@@ -62,7 +67,12 @@ fn script_or_header(root: &Path) -> Result<String, String> {
             open(root, "qnc-ma-script").map(|program| format!("go-to-script the user's story {name} on base {} opened: {}", base.id, program.display()))
         }
         // The header is MA Script's own overlay over a base (user 2026-12-01).
-        None => open(root, "qnc-ma-script").map(|program| format!("go-to-script no story of this user on base {}: MA Script asks the header {}", base.id, program.display())),
+        None => {
+            // Opened to ask the header: it is the first thing the Script shows (user 2026-12-01).
+            let program = beside("qnc-ma-script")?;
+            std::process::Command::new(&program).current_dir(root).env("QNC_ROOT", root).env(qnc_story_header_env(), "1").spawn().map_err(|error| format!("{}: {error}", program.display()))?;
+            Ok(format!("go-to-script no story of this user on base {}: MA Script asks the header {}", base.id, program.display()))
+        }
     }
 }
 

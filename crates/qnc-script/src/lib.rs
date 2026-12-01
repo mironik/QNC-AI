@@ -252,7 +252,7 @@ impl Script {
     /// read, recorded and edited in MA Audio, so no recording starts here.
     pub fn text_only() -> Self {
         // The header of the story is this form's overlay over an Ingest base (user 2026-12-01).
-        let mut script = Self { header: qnc_story_header::StoryHeader::asking_on_base(), ..Self::default() };
+        let mut script = Self { header: qnc_story_header::StoryHeader::of_script(), ..Self::default() };
         script.view.text_only = true;
         script
     }
