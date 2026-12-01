@@ -144,7 +144,11 @@ impl StoryHeader {
     pub fn poll(&mut self, target: Option<&ProjectDbTarget>) -> bool {
         let before = self.view.clone();
         let key = target.map(|target| target.uri().to_string());
-        if key != self.project {
+        // A form that has no project for a moment (its preview loads it again while the worker
+        // still writes the base) keeps the header as it is: the overlay flashed, closed and opened
+        // with every such moment (user 2026-12-01: "forma bljeska, pojavljuje se i nestaje").
+        if key.is_some() && key != self.project {
+            qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("story-header reads {key:?} (was {:?})", self.project));
             // A keep running is the one making the project from a base: it goes on, and the project
             // it made opens without the overlay (it was just filled).
             let (made, saving) = (self.made.take(), self.saving.take());
