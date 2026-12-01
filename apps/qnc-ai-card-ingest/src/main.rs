@@ -221,21 +221,33 @@ impl eframe::App for Window {
         // window closes when it is out, the work goes on in the background.
         self.card_out.imported(status.progress.clips, status.progress.imported, status.progress.failed);
         let card_said = self.card_out.said();
-        // Breaking news on this computer (the tray's setting): once the card is copied and its
-        // clips are transcribed the Wizard opens its form and goes to the background; the rest of
-        // the work goes on there and the form's header shows it (user 2026-12-01). Once a card.
+        // The Wizard is only the window of the ingest (user 2026-12-01: "nakon zavrsetka AI prijepisa
+        // wizard zatvori, ostale poslove preuzima pozadinski radnik"): once the card is copied and its
+        // clips are transcribed the window closes; the background worker does the rest. Breaking news
+        // on this computer (the tray's setting) opens its form first, whose header shows that work.
         let copied = status.progress.clips > 0 && status.progress.imported > 0 && status.progress.imported + status.progress.failed >= status.progress.clips;
         let breaking = qnc_tray_mode::read(&self.root).ok().flatten().filter(|mode| matches!(mode, qnc_tray_mode::Mode::Local { work: qnc_tray_mode::Work::BreakingNews }));
         let form = breaking.filter(|_| !self.cancelled && is_base(&self.root, &self.base)).and_then(qnc_tray_mode::Mode::opens);
-        if let Some((form, args)) = form.filter(|_| copied && status.progress.heard() && !self.desktop_opened && (self.card_out.settled() || status.progress.failed > 0)) {
+        let heard = copied && status.progress.heard() && matches!(status.phase, Phase::Making | Phase::Done) && (self.card_out.settled() || status.progress.failed > 0);
+        if heard && !self.cancelled && !self.desktop_opened {
             self.desktop_opened = true;
-            // The card's base is what is worked on: it becomes the active project, then the form opens.
-            let opened = qnc_ingest_base::open(&self.root, &self.base).and_then(|_| qnc_wizard_open::open(&self.root, form, args));
-            match opened {
-                Ok(opened) => log(format!("ai-card-ingest breaking news: {form} {opened:?}; the window goes to the background")),
-                Err(error) => log(format!("ai-card-ingest breaking news: {form} not opened: {error}")),
+            if let Some((form, args)) = form {
+                // The card's base is what is worked on: it becomes the active project, then the form opens.
+                let opened = qnc_ingest_base::open(&self.root, &self.base).and_then(|_| qnc_wizard_open::open(&self.root, form, args));
+                match opened {
+                    Ok(opened) => log(format!("ai-card-ingest breaking news: {form} {opened:?}")),
+                    Err(error) => log(format!("ai-card-ingest breaking news: {form} not opened: {error}")),
+                }
             }
-            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            // The base gets its card index before the window goes: every clip is copied by now.
+            if is_base(&self.root, &self.base) {
+                match qnc_ingest_base::write_card_index(&self.root, &self.base) {
+                    Ok(clips) => log(format!("ai-card-ingest card index of {}: {clips} clips", self.base)),
+                    Err(error) => log(format!("ai-card-ingest card index of {} not written: {error}", self.base)),
+                }
+            }
+            log(format!("ai-card-ingest copied and transcribed: the window closes, the worker goes on {:?}", status.progress));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         // The card is out: the window closes, but not before the form it is to open is open.
         self.close_due |= self.card_out.window_closes();
