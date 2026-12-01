@@ -1,12 +1,12 @@
 //! QNC-AI card ingest (user 2026-11-12: "info prozor Ingest proces u tijeku; kada završi šalje info
 //! i daje dugme Pokreni QNC; dugme pokreće Ingest formu koja čita podatke iz globalne baze"). The
-//! tray opens it when a card of a known camera is put in; the block `qnc-card-ingest` does the work
-//! in the global Ingest base, this window only says where it is. One copy runs: a card put in while
-//! it runs is taken by it.
+//! tray opens it when a card of a known camera is put in. It only shows (user 2026-12-01: "forma ne
+//! radi nista, ona je samo UI"): the work is done by the run without a window the tray starts
+//! beside it (`qnc-card-ingest-run`) and by the background worker; this window reads how far they
+//! are, takes the base's name, the X of a function and Cancel, and closes when the run says the
+//! clips are copied and transcribed. Closed earlier, nothing stops.
 
 #![windows_subsystem = "windows"]
-
-mod eject;
 
 use eframe::egui::{self, RichText};
 use qnc_card_ingest::{CardIngest, Phase, Status};
@@ -19,17 +19,25 @@ fn log(line: String) {
 struct Window {
     root: std::path::PathBuf,
     contracts: qnc_ingest_layout::IngestContracts,
-    ingest: CardIngest,
+    /// How far the ingest is, read only.
+    viewer: qnc_card_ingest::Viewer,
+    /// Ingest's browser while a folder is picked; it Selects nothing here.
+    picker: Option<CardIngest>,
+    /// The folder picked (its uri and how the browser showed it), until its run is started.
+    folder_picked: Option<(String, String)>,
+    /// Started for a folder alone, no card.
+    folder_alone: bool,
+    /// The run of the folder picked was started.
+    folder_run: bool,
+    /// The run says the clips are copied and transcribed.
+    ready: Option<qnc_tray::Signal>,
+    opened_at: std::time::Instant,
     last: Option<Phase>,
     /// When the work started (the card Selected), how long all of it took, and when each
     /// function was done (user 2026-11-12: "dodaj vrijeme trajanja u prikazu"); only shown.
     started: Option<std::time::Instant>,
     took: Option<std::time::Duration>,
     done_after: std::collections::HashMap<&'static str, std::time::Duration>,
-    /// Brought above the other applications when the ingest ended (when), until the user is in it
-    /// or goes to another window (user 2026-11-14: a click on another ingest window brings that one
-    /// to the front).
-    on_top: qnc_window_front::WindowFront,
     /// A second copy started for a folder asks this one to show the browser.
     folder_asked: Option<qnc_tray::Signal>,
     /// The base this window ingests into, its name and description as typed, and as written
@@ -46,12 +54,8 @@ struct Window {
     /// After the cancel: whether the partial import of the base is deleted or kept (user
     /// 2026-11-17: "pitaj hoćete li obrisati ili zadržati djelomični import baze").
     delete_asked: bool,
-    /// The card taken out by itself after a Cancel or the import.
-    card_out: eject::CardOut,
-    /// The form of Breaking news was opened after the copy, once.
+    /// The window closes by itself (the run is ready): the base's name is not asked for.
     desktop_opened: bool,
-    /// The card is out and its notice shown: the window closes once the form it opens is open.
-    close_due: bool,
 }
 
 /// The name, place and description of the base, typed and written.
@@ -174,11 +178,29 @@ impl eframe::App for Window {
         // browser is shown here, the card's import goes on (user 2026-11-13).
         if self.folder_asked.as_ref().is_some_and(qnc_tray::Signal::fired) {
             log("ai-card-ingest a folder is asked for beside what runs".into());
-            self.ingest.pick_folder();
+            if self.picker.is_none() {
+                self.picker = CardIngest::start_folder(&self.root).map_err(|error| log(format!("ai-card-ingest browser not started: {error}"))).ok();
+            }
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
-        let status: Status = self.ingest.poll();
+        let mut status: Status = self.viewer.poll();
+        if let Some(picker) = &mut self.picker {
+            picker.poll();
+            status.phase = Phase::Choosing;
+        } else if self.folder_alone && status.progress.clips == 0 && self.folder_picked.is_none() && !self.folder_run {
+            status.phase = Phase::Waiting;
+        }
+        // The folder picked goes to a run of its own, once the card's run has read its card.
+        if self.folder_picked.is_some() && (self.folder_alone || status.progress.clips > 0) {
+            if let Some((uri, label)) = self.folder_picked.take() {
+                match qnc_ai_open::run_card_ingest(&self.root, &self.base, &["--folder-uri", &uri, "--folder-label", &label]) {
+                    Ok(_) => log(format!("ai-card-ingest folder {uri} ({label}): its run started")),
+                    Err(error) => log(format!("ai-card-ingest folder {uri}: run not started: {error}")),
+                }
+                self.folder_run = true;
+            }
+        }
         // Choosing a folder has a window of its own size (user 2026-11-22: "za Uvoz iz direktorija
         // napravi manji prozor"; "sam ću podešavati": `browser_width`, `browser_height`).
         let size = if status.phase == Phase::Choosing { ("browser_width", "browser_height") } else { ("window_width", "window_height") };
@@ -217,60 +239,17 @@ impl eframe::App for Window {
                 self.info.keep(&self.root, &self.base);
             }
         }
-        // The card out once the import has copied it whole (when the base needs it no more); the
-        // window closes when it is out, the work goes on in the background.
-        self.card_out.imported(status.progress.clips, status.progress.imported, status.progress.failed);
-        let card_said = self.card_out.said();
-        // The Wizard is only the window of the ingest (user 2026-12-01: "nakon zavrsetka AI prijepisa
-        // wizard zatvori, ostale poslove preuzima pozadinski radnik"): once the card is copied and its
-        // clips are transcribed the window closes; the background worker does the rest. Breaking news
-        // on this computer (the tray's setting) opens its form first, whose header shows that work.
-        let copied = status.progress.clips > 0 && status.progress.imported > 0 && status.progress.imported + status.progress.failed >= status.progress.clips;
-        let breaking = qnc_tray_mode::read(&self.root).ok().flatten().filter(|mode| matches!(mode, qnc_tray_mode::Mode::Local { work: qnc_tray_mode::Work::BreakingNews }));
-        let form = breaking.filter(|_| !self.cancelled && is_base(&self.root, &self.base)).and_then(qnc_tray_mode::Mode::opens);
-        let heard = copied && status.progress.heard() && matches!(status.phase, Phase::Making | Phase::Done) && (self.card_out.settled() || status.progress.failed > 0);
-        if heard && !self.cancelled && !self.desktop_opened {
+        // The run says the clips are copied and transcribed (user 2026-12-01: "nakon zavrsetka AI
+        // prijepisa wizard zatvori"): the window closes, the background worker does the rest. A
+        // window opened when no run is left closes once everything is done.
+        let told = self.ready.as_ref().is_some_and(qnc_tray::Signal::fired);
+        let all_done = status.phase == Phase::Done && self.opened_at.elapsed() >= std::time::Duration::from_secs(60);
+        if (told || all_done) && !self.cancelled && !self.desktop_opened && self.picker.is_none() {
             self.desktop_opened = true;
-            if let Some((form, args)) = form {
-                // The card's base is what is worked on: it becomes the active project, then the form opens.
-                let opened = qnc_ingest_base::open(&self.root, &self.base).and_then(|_| qnc_wizard_open::open(&self.root, form, args));
-                match opened {
-                    Ok(opened) => log(format!("ai-card-ingest breaking news: {form} {opened:?}")),
-                    Err(error) => log(format!("ai-card-ingest breaking news: {form} not opened: {error}")),
-                }
-            }
-            // The base gets its card index before the window goes: every clip is copied by now.
-            if is_base(&self.root, &self.base) {
-                match qnc_ingest_base::write_card_index(&self.root, &self.base) {
-                    Ok(clips) => log(format!("ai-card-ingest card index of {}: {clips} clips", self.base)),
-                    Err(error) => log(format!("ai-card-ingest card index of {} not written: {error}", self.base)),
-                }
-            }
-            log(format!("ai-card-ingest copied and transcribed: the window closes, the worker goes on {:?}", status.progress));
+            log(format!("ai-card-ingest the window closes (told by the run: {told}), the worker goes on {:?}", status.progress));
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        // The card is out: the window closes, but not before the form it is to open is open.
-        self.close_due |= self.card_out.window_closes();
-        if !self.cancelled && self.close_due && (form.is_none() || self.desktop_opened) {
-            self.close_due = false;
-            log("ai-card-ingest the card is out: the window closes".into());
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        }
-        // While it waits to close, the window says the card is out and the work goes on (user
-        // 2026-11-18: "treba dati obavijest koja traje desetak sekundi").
-        if let Some((notice, left)) = self.card_out.notice() {
-            egui::Area::new(egui::Id::new("card_out_notice")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(24)).show(ui, |ui| {
-                    ui.set_max_width(420.0);
-                    ui.vertical_centered(|ui| {
-                        ui.label(egui::RichText::new(notice).size(20.0).strong());
-                        ui.add_space(8.0);
-                        ui.label(qnc_wizard_text::fill("card_ingest.window_closes_in", &[("seconds", &left.to_string())]));
-                    });
-                });
-            });
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        }
+        let card_said: Option<String> = None;
         if self.last != Some(status.phase) {
             log(format!("ai-card-ingest {:?} {:?} cameras={:?}", status.phase, status.progress, status.cameras));
             self.last = Some(status.phase);
@@ -284,25 +263,6 @@ impl eframe::App for Window {
             if let Some(took) = elapsed {
                 log(format!("ai-card-ingest done after {}", clock(took)));
             }
-            // The base gets its card index: QNC reads it as a card (user 2026-11-15).
-            let (root, base) = (self.root.clone(), self.base.clone());
-            std::thread::spawn(move || match qnc_ingest_base::write_card_index(&root, &base) {
-                Ok(clips) => log(format!("ai-card-ingest card index of {base}: {clips} clips")),
-                Err(error) => log(format!("ai-card-ingest card index of {base} not written: {error}")),
-            });
-            if self.desktop_opened {
-                // The form the Wizard opened shows the work in its header: the window in the
-                // background never comes over it; with everything done it closes (user 2026-12-01).
-                log("ai-card-ingest done behind its form: the window closes".into());
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            } else {
-                // The user worked on something else meanwhile (mail, the web): the window, minimised
-                // or behind, comes back above the other applications so the end is seen (user
-                // 2026-11-13). It stays on top until the user clicks or types in it (`qnc-window-front`).
-                self.on_top.bring(ctx);
-            }
-        } else {
-            self.on_top.follow(ctx);
         }
         for bar in status.progress.bars() {
             if status.progress.clips > 0 && bar.done >= status.progress.clips {
@@ -319,17 +279,31 @@ impl eframe::App for Window {
                 ui.label(RichText::new(text("card_ingest.choose_folder")).size(theme.font_ui + 6.0).color(theme.text).strong());
                 ui.add_space(8.0);
                 let rect = ui.available_rect_before_wrap();
-                answer = qnc_ingest_blocks::source_browser(ui, rect, &self.contracts, &theme, self.ingest.view(), self.ingest.card_cameras());
+                if let Some(picker) = &self.picker {
+                    answer = qnc_ingest_blocks::source_browser(ui, rect, &self.contracts, &theme, picker.view(), picker.card_cameras());
+                }
             });
             match answer {
                 Some(intent) if intent.action_id == qnc_ingest_application::action_ids::INGEST_DIR_CANCEL => {
                     // Started for a folder alone: the window ends; beside a card: back to its import.
-                    if !self.ingest.cancel_folder() {
+                    self.picker = None;
+                    if self.folder_alone {
                         log("ai-card-ingest folder not picked: the window closes".into());
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 }
-                Some(intent) => self.ingest.choose(intent),
+                // The folder chosen: its ingest is a run's, not this window's.
+                Some(intent) if intent.action_id == qnc_ingest_application::action_ids::INGEST_DIR_CONFIRM => {
+                    if let (qnc_ingest_application::IngestPayload::LocationUri(uri), Some(picker)) = (&intent.payload, &self.picker) {
+                        self.folder_picked = Some((uri.clone(), picker.view().browser.path_label.clone()));
+                        self.picker = None;
+                    }
+                }
+                Some(intent) => {
+                    if let Some(picker) = &mut self.picker {
+                        picker.choose(intent);
+                    }
+                }
                 None => {}
             }
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -440,8 +414,9 @@ impl eframe::App for Window {
                     let running: Vec<&'static str> = status.progress.bars().iter().filter(|bar| !bar.stopped && bar.done < status.progress.clips).map(|bar| bar.function).collect();
                     log(format!("ai-card-ingest cancelled by the user: stops {running:?}"));
                     qnc_card_ingest::stop_all(&self.root, running);
-                    // The card goes out (tried again while the stopping work still has it open).
-                    self.card_out.start("cancel");
+                    // The run is told: it takes the card out and ends.
+                    let told = qnc_tray::Signal::fire(&qnc_card_ingest::cancel_signal(&self.base));
+                    log(format!("ai-card-ingest the run is told of the cancel ({told})"));
                     self.cancel_asked = false;
                     self.cancelled = true;
                     // Only a base's partial import may be deleted; a story's project is never offered (user
@@ -546,29 +521,18 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     };
     let root = qnc_dev_diagnostics::resolve_qnc_root().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    // `--goes-on`: a base cancelled and kept goes on (its card put in again): what was stopped then
-    // runs again (user 2026-11-17).
-    if std::env::args().any(|arg| arg == "--goes-on") {
-        match qnc_card_ingest::resume_all(&root) {
-            Ok(()) => log(format!("ai-card-ingest base {base} goes on: nothing stopped")),
-            Err(error) => log(format!("ai-card-ingest base {base} goes on, stops not cleared: {error}")),
-        }
-    }
     let folder_asked = qnc_tray::Signal::listen(&signal_name).map_err(|error| log(format!("ai-card-ingest folder signal: {error}"))).ok();
+    // A folder to pick: Ingest's browser; a card or a folder given: only the view of its run.
+    let picks = folder && folder_uri.is_none();
     let started = qnc_ingest_layout::IngestContracts::load().and_then(|contracts| {
-        let ingest = match &folder_uri {
-            // A card or folder the Ingest form chose: Selected without being picked again.
-            Some(uri) => CardIngest::start_folder_at(&root, uri)?,
-            None if folder => CardIngest::start_folder(&root)?,
-            None => CardIngest::start(&root)?,
+        let picker = match picks {
+            true => Some(CardIngest::start_folder(&root)?),
+            false => None,
         };
-        Ok((contracts, match &card {
-            Some(serial) => ingest.only_card(serial),
-            None => ingest,
-        }))
+        Ok((contracts, picker))
     });
     log(format!("ai-card-ingest base={base} card={card:?} folder={folder}"));
-    let (contracts, ingest) = match started {
+    let (contracts, picker) = match started {
         Ok(started) => started,
         Err(error) => {
             log(format!("ai-card-ingest not started: {error}"));
@@ -589,8 +553,10 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     };
-    let card_out = eject::CardOut::new(card.clone(), card.is_some() && eject::free_when_imported(&root, &base));
-    let app = Window { root, contracts, ingest, last: None, started: None, took: None, done_after: Default::default(), on_top: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, card_out, desktop_opened: false, close_due: false };
+    let viewer = qnc_card_ingest::Viewer::start(&root, card.as_deref());
+    let ready = qnc_tray::Signal::listen(&qnc_card_ingest::ready_signal(&base)).map_err(|error| log(format!("ai-card-ingest ready signal: {error}"))).ok();
+    let folder_alone = card.is_none();
+    let app = Window { root, contracts, viewer, picker, folder_picked: None, folder_alone, folder_run: false, ready, opened_at: std::time::Instant::now(), last: None, started: None, took: None, done_after: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, desktop_opened: false };
     // `--place <n>`: the n-th ingest window open (the tray counts them); each opens down and to
     // the right of the one before, not behind it (user 2026-11-14).
     let place = std::env::args().skip_while(|arg| arg != "--place").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0) % 8;

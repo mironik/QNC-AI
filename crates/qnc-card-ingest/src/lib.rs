@@ -20,6 +20,15 @@ use qnc_work_progress::progress;
 
 mod start_ask;
 pub use start_ask::{Ask, StartAsk};
+pub mod out;
+mod run;
+mod viewer;
+pub use run::{cancel_signal, ready_signal, run, RunAsk};
+pub use viewer::Viewer;
+
+pub(crate) fn log(line: String) {
+    qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, line);
+}
 
 /// How often what is done is read from the base.
 const READ: Duration = Duration::from_secs(1);
@@ -89,6 +98,9 @@ pub struct CardIngest {
     card_cameras: std::collections::BTreeMap<String, String>,
     /// The one card this window ingests (a base per card, user 2026-11-14); `None`: every card.
     only_card: Option<String>,
+    /// The folder as the user's browser showed it (the run is given it; its own browser never
+    /// went there).
+    label: Option<String>,
 }
 
 /// Where the pick of a folder is.
@@ -102,6 +114,48 @@ enum FolderPick {
     Selecting,
     /// Select ended: the rest is as for a card.
     Taken,
+}
+
+/// What is done in the base this program works in, read once a second on a thread of its own;
+/// `left` once the base is no longer its own (closed to be deleted, another opened).
+pub(crate) fn watch(root: &Path) -> Receiver<Progress> {
+    let (send, read) = channel();
+    let at = root.to_path_buf();
+    std::thread::spawn(move || {
+        let mut said = String::new();
+        // The base this ingest works in: once the active project is another one (the base
+        // closed to be deleted, another opened) the window lets it go (live 2026-11-12: a
+        // window still open held the base the tray deleted).
+        let mut base: Option<String> = None;
+        loop {
+            let now = qnc_active_project_read::ActiveProjectReader::from_root(&at)
+                .ok()
+                .and_then(|active| active.read().ok())
+                .map(|snapshot| snapshot.settings.project_id);
+            if base.is_none() {
+                base = now.clone();
+            }
+            // Its base deleted (a base per card: the active project no longer says it).
+            let closing = base.as_deref().is_some_and(|id| qnc_ingest_base::closing(&at, id));
+            if base.is_some() && (now != base || closing) {
+                let _ = send.send(Progress { left: true, ..Progress::default() });
+                return;
+            }
+            let read = progress(&at).unwrap_or_else(|error| {
+                // A base that cannot be read is said once in the log, not hidden as nothing done.
+                if error != said {
+                    qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-card-ingest progress not read: {error}"));
+                    said = error;
+                }
+                Progress::default()
+            });
+            if send.send(read).is_err() {
+                return;
+            }
+            std::thread::sleep(READ);
+        }
+    });
+    read
 }
 
 impl CardIngest {
@@ -121,6 +175,12 @@ impl CardIngest {
         let mut ingest = Self::start_folder(root)?;
         ingest.preset = Some(uri.to_string());
         Ok(ingest)
+    }
+
+    /// The folder of `start_folder_at` is written in the base under `label`.
+    pub fn labelled(mut self, label: Option<String>) -> Self {
+        self.label = label.filter(|label| !label.trim().is_empty());
+        self
     }
 
     /// A folder to pick beside what runs (the tray's "Import from a folder" while a card is
@@ -169,7 +229,7 @@ impl CardIngest {
         if intent.action_id == action_ids::INGEST_DIR_CONFIRM {
             if let qnc_ingest_application::IngestPayload::LocationUri(uri) = &intent.payload {
                 // The folder as the browser shows it is written in the base, for the tray to tell.
-                let label = self.application.view().browser.path_label.clone();
+                let label = self.label.clone().unwrap_or_else(|| self.application.view().browser.path_label.clone());
                 qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-card-ingest folder {uri} ({label})"));
                 let root = self.root.clone();
                 std::thread::spawn(move || {
@@ -213,42 +273,7 @@ impl CardIngest {
     }
 
     pub fn start(root: &Path) -> Result<Self, String> {
-        let (send, read) = channel();
-        let at = root.to_path_buf();
-        std::thread::spawn(move || {
-            let mut said = String::new();
-            // The base this ingest works in: once the active project is another one (the base
-            // closed to be deleted, another opened) the window lets it go (live 2026-11-12: a
-            // window still open held the base the tray deleted).
-            let mut base: Option<String> = None;
-            loop {
-                let now = qnc_active_project_read::ActiveProjectReader::from_root(&at)
-                    .ok()
-                    .and_then(|active| active.read().ok())
-                    .map(|snapshot| snapshot.settings.project_id);
-                if base.is_none() {
-                    base = now.clone();
-                }
-                // Its base deleted (a base per card: the active project no longer says it).
-                let closing = base.as_deref().is_some_and(|id| qnc_ingest_base::closing(&at, id));
-                if base.is_some() && (now != base || closing) {
-                    let _ = send.send(Progress { left: true, ..Progress::default() });
-                    return;
-                }
-                let read = progress(&at).unwrap_or_else(|error| {
-                    // A base that cannot be read is said once in the log, not hidden as nothing done.
-                    if error != said {
-                        qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-card-ingest progress not read: {error}"));
-                        said = error;
-                    }
-                    Progress::default()
-                });
-                if send.send(read).is_err() {
-                    return;
-                }
-                std::thread::sleep(READ);
-            }
-        });
+        let read = watch(root);
         Ok(Self {
             root: root.to_path_buf(),
             application: IngestApplication::with_store_root(root)?,
@@ -267,6 +292,7 @@ impl CardIngest {
             cards_too: true,
             card_cameras: Default::default(),
             only_card: None,
+            label: None,
         })
     }
 

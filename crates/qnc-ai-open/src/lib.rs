@@ -93,9 +93,27 @@ mod tests {
 }
 
 
+/// Starts the ingest of a card or a folder without a window (`qnc-card-ingest-run`, beside this
+/// program), working in the base `base_id`; `args` say the source (`--card <serial>`,
+/// `--folder-uri <uri>`, `--folder-label <text>`, `--goes-on`). It keeps one copy per base and
+/// source itself.
+pub fn run_card_ingest(root: &Path, base_id: &str, args: &[&str]) -> Result<std::process::Child, String> {
+    let program = beside("qnc-card-ingest-run")?;
+    let mut command = std::process::Command::new(&program);
+    command.current_dir(root).env("QNC_ROOT", root).env(qnc_work_settings::PINNED_PROJECT_ENV, base_id).args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    command.spawn().map_err(|error| format!("{}: {error}", program.display()))
+}
+
 /// Opens the tray's ingest window for the folder or card `uri`, working in the base `base_id`, as
 /// the tray's "Import from a folder" does once the folder is picked (user 2026-11-16).
 pub fn open_card_ingest(root: &Path, base_id: &str, uri: &str) -> Result<PathBuf, String> {
+    // The work is the run's, without a window; the window only shows it (user 2026-12-01).
+    run_card_ingest(root, base_id, &["--folder-uri", uri])?;
     let program = beside("qnc-ai-card-ingest")?;
     std::process::Command::new(&program)
         .current_dir(root)

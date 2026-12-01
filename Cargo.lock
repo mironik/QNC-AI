@@ -3755,8 +3755,8 @@ name = "qnc-ai-card-ingest"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-ai-open",
  "qnc-base-admin",
- "qnc-card-eject",
  "qnc-card-ingest",
  "qnc-confirm-dialog",
  "qnc-dev-diagnostics",
@@ -3771,7 +3771,6 @@ dependencies = [
  "qnc-tray",
  "qnc-tray-mode",
  "qnc-ui-kit",
- "qnc-window-front",
  "qnc-wizard-open",
  "qnc-wizard-text",
  "qnc-work-progress-view",
@@ -4455,18 +4454,33 @@ dependencies = [
  "qnc-artifact-db",
  "qnc-attached-cards",
  "qnc-card-autoselect",
+ "qnc-card-eject",
  "qnc-content-read",
  "qnc-content-store",
  "qnc-db-broker",
  "qnc-dev-diagnostics",
  "qnc-ingest-application",
  "qnc-ingest-base",
+ "qnc-ingest-work-plan",
  "qnc-shot-captions",
  "qnc-shot-content-db",
  "qnc-shot-db",
+ "qnc-source-volumes",
  "qnc-stopped-work",
  "qnc-transcript-db",
+ "qnc-tray-mode",
+ "qnc-wizard-open",
  "qnc-work-progress",
+ "qnc-work-settings",
+]
+
+[[package]]
+name = "qnc-card-ingest-run"
+version = "0.1.0"
+dependencies = [
+ "qnc-card-ingest",
+ "qnc-dev-diagnostics",
+ "qnc-tray",
  "qnc-work-settings",
 ]
 

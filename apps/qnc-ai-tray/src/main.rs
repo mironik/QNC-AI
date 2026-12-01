@@ -529,6 +529,29 @@ fn open_window(tray: &Tray, root: &std::path::Path, ingest: &mut Windows, base: 
         .ok()
         .and_then(|exe| exe.parent().map(|folder| folder.join(format!("qnc-ai-card-ingest{}", std::env::consts::EXE_SUFFIX))))
         .unwrap_or_default();
+    // The work is the run's, a program without a window (user 2026-12-01: no form does any work);
+    // a folder still to be picked has none until the window's browser gave it.
+    if card.is_some() || folder_uri.is_some() {
+        let mut args: Vec<&str> = Vec::new();
+        if let Some(card) = card {
+            args.extend(["--card", card]);
+        }
+        if let Some(uri) = folder_uri {
+            args.extend(["--folder-uri", uri]);
+        }
+        if goes_on {
+            args.push("--goes-on");
+        }
+        match qnc_ai_open::run_card_ingest(root, &base.id, &args) {
+            Ok(child) => {
+                log(format!("ingest run started base={} {args:?}", base.id));
+                if let Err(error) = ingest.job.take(&child) {
+                    log(format!("ingest run not held by the tray: {error}"));
+                }
+            }
+            Err(error) => return fail(tray, error),
+        }
+    }
     let mut command = std::process::Command::new(&program);
     command.current_dir(root).env("QNC_ROOT", root).env(qnc_work_settings::PINNED_PROJECT_ENV, &base.id);
     if folder {

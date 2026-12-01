@@ -16,13 +16,12 @@ qnc-work-settings = { workspace = true }
 qnc-ingest-blocks = { workspace = true }
 qnc-ingest-layout = { workspace = true }
 qnc-tray = { workspace = true }
-qnc-window-front = { workspace = true }
 qnc-wizard-text = { workspace = true }
 qnc-ui-kit = { workspace = true }
 qnc-form-look = { workspace = true }
 qnc-confirm-dialog = { workspace = true }
 qnc-base-admin = { workspace = true }
-qnc-card-eject = { workspace = true }
+qnc-ai-open = { workspace = true }
 qnc-tray-mode = { workspace = true }
 qnc-wizard-open = { workspace = true }
 qnc-source-volumes = { workspace = true }

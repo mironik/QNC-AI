@@ -23,3 +23,8 @@ qnc-shot-captions = { workspace = true }
 qnc-ai-catalog = { workspace = true }
 qnc-ingest-application = { workspace = true }
 qnc-work-progress = { workspace = true }
+qnc-card-eject = { workspace = true }
+qnc-source-volumes = { workspace = true }
+qnc-ingest-work-plan = { workspace = true }
+qnc-tray-mode = { workspace = true }
+qnc-wizard-open = { workspace = true }

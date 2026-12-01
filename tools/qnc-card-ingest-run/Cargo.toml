@@ -1,0 +1,11 @@
+[package]
+name = "qnc-card-ingest-run"
+version.workspace = true
+edition.workspace = true
+description = "QNC-AI: the ingest of a card or a folder into its Ingest base without a window (read, hand to the import, card out, the form of Breaking news); the Wizard's window only shows it"
+
+[dependencies]
+qnc-card-ingest = { workspace = true }
+qnc-dev-diagnostics = { workspace = true }
+qnc-work-settings = { workspace = true }
+qnc-tray = { workspace = true }
