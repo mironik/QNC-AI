@@ -17,6 +17,8 @@ struct Form {
     theme: Option<qnc_ingest_layout::theme::Theme>,
     /// MA Script was opened (or the form cancelled): the window closes, nothing is done again.
     finished: bool,
+    /// The size of the form the window was last given.
+    fitted: Option<egui::Vec2>,
 }
 
 impl eframe::App for Form {
@@ -52,6 +54,13 @@ impl eframe::App for Form {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
+        // The window is as big as its form, no more.
+        if let Some(size) = qnc_story_header_view::overlay_size(ctx).filter(|size| size.x > 1.0 && size.y > 1.0) {
+            if self.fitted.is_none_or(|fitted| (fitted - size).length() > 0.5) {
+                self.fitted = Some(size);
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            }
+        }
     }
 }
 
@@ -78,7 +87,7 @@ fn main() -> eframe::Result<()> {
     let theme = qnc_ingest_layout::IngestContracts::load().ok().map(|contracts| qnc_ingest_layout::theme::Theme::from_contract(&contracts.shell));
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: egui::ViewportBuilder::default().with_title("QNC AI").with_inner_size([640.0, 760.0]).with_active(true),
+        viewport: egui::ViewportBuilder::default().with_title("QNC AI").with_inner_size([602.0, 420.0]).with_resizable(false).with_active(true),
         persist_window: false,
         centered: true,
         ..Default::default()
@@ -91,7 +100,7 @@ fn main() -> eframe::Result<()> {
                 qnc_ingest_layout::theme::apply(&cc.egui_ctx, theme);
             }
             cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-            Ok(Box::new(Form { root, target, header: qnc_story_header::StoryHeader::asking(), theme, finished: false }))
+            Ok(Box::new(Form { root, target, header: qnc_story_header::StoryHeader::asking(), theme, finished: false, fitted: None }))
         }),
     )
 }

@@ -63,11 +63,15 @@ impl Progress {
     /// or the transcript off); what is left (filmstrips, waves, AI) goes on in the background
     /// (user 2026-11-13: "čim je završen Prijepis učini dostupnim dugme Pokreni QNC").
     pub fn ready_for_qnc(&self) -> bool {
-        let heard = match self.transcripts {
+        self.clips > 0 && self.imported >= self.clips && self.heard()
+    }
+
+    /// The first channel of every clip is heard: transcribed, the transcript stopped, or off.
+    pub fn heard(&self) -> bool {
+        match self.transcripts {
             Some(done) => done >= self.clips || self.is_stopped(qnc_stopped_work::TRANSCRIPTS),
             None => true,
-        };
-        self.clips > 0 && self.imported >= self.clips && heard
+        }
     }
 
     /// Whether the user stopped `function`.

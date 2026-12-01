@@ -22,6 +22,12 @@ fn field_id(path: &str, index: usize) -> Id {
     Id::new(("qnc_story_header_field", path, index))
 }
 
+/// How big the overlay's box was drawn last: a window that shows nothing else takes its size
+/// (user 2026-12-01: the header's own window stood far bigger than its form).
+pub fn overlay_size(ctx: &egui::Context) -> Option<egui::Vec2> {
+    ctx.memory(|memory| memory.area_rect(Id::new("qnc_story_header"))).map(|rect| rect.size())
+}
+
 /// The overlay while it is open; its answer.
 pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     const PANEL: &str = PANEL_NAME;

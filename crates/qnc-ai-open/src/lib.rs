@@ -61,7 +61,8 @@ fn script_or_header(root: &Path) -> Result<String, String> {
             qnc_ingest_base::open_story(root, &story)?;
             open(root, "qnc-ma-script").map(|program| format!("go-to-script the user's story {name} on base {} opened: {}", base.id, program.display()))
         }
-        None => open(root, HEADER_FORM).map(|program| format!("go-to-script no story of this user on base {}: the header's form {}", base.id, program.display())),
+        // The header is MA Script's own overlay over a base (user 2026-12-01).
+        None => open(root, "qnc-ma-script").map(|program| format!("go-to-script no story of this user on base {}: MA Script asks the header {}", base.id, program.display())),
     }
 }
 

@@ -50,6 +50,8 @@ struct Window {
     card_out: eject::CardOut,
     /// The form of Breaking news was opened after the copy, once.
     desktop_opened: bool,
+    /// The card is out and its notice shown: the window closes once the form it opens is open.
+    close_due: bool,
 }
 
 /// The name, place and description of the base, typed and written.
@@ -202,7 +204,7 @@ impl eframe::App for Window {
             if !is_base(&self.root, &self.base) {
                 // A story's project (the header's, user 2026-11-27) keeps nothing of a base.
             } else if !self.cancelled && self.info.title.trim().is_empty() && !self.base.is_empty() {
-                if self.info.asked_at.is_none() {
+                if self.info.asked_at.is_none() && !self.desktop_opened {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                     self.info.needed = true;
                     self.info.asked_at = Some(std::time::Instant::now());
@@ -219,20 +221,26 @@ impl eframe::App for Window {
         // window closes when it is out, the work goes on in the background.
         self.card_out.imported(status.progress.clips, status.progress.imported, status.progress.failed);
         let card_said = self.card_out.said();
-        // Breaking news on this computer (the tray's setting): the Wizard opens as soon as the card is
-        // copied, the work goes on in the background (user 2026-11-18). Once a card.
+        // Breaking news on this computer (the tray's setting): once the card is copied and its
+        // clips are transcribed the Wizard opens its form and goes to the background; the rest of
+        // the work goes on there and the form's header shows it (user 2026-12-01). Once a card.
         let copied = status.progress.clips > 0 && status.progress.imported > 0 && status.progress.imported + status.progress.failed >= status.progress.clips;
         let breaking = qnc_tray_mode::read(&self.root).ok().flatten().filter(|mode| matches!(mode, qnc_tray_mode::Mode::Local { work: qnc_tray_mode::Work::BreakingNews }));
-        if let Some((form, args)) = breaking.filter(|_| !self.cancelled && copied && !self.desktop_opened && (self.card_out.settled() || status.progress.failed > 0) && is_base(&self.root, &self.base)).and_then(qnc_tray_mode::Mode::opens) {
+        let form = breaking.filter(|_| !self.cancelled && is_base(&self.root, &self.base)).and_then(qnc_tray_mode::Mode::opens);
+        if let Some((form, args)) = form.filter(|_| copied && status.progress.heard() && !self.desktop_opened && (self.card_out.settled() || status.progress.failed > 0)) {
             self.desktop_opened = true;
             // The card's base is what is worked on: it becomes the active project, then the form opens.
             let opened = qnc_ingest_base::open(&self.root, &self.base).and_then(|_| qnc_wizard_open::open(&self.root, form, args));
             match opened {
-                Ok(opened) => log(format!("ai-card-ingest breaking news: {form} {opened:?}")),
+                Ok(opened) => log(format!("ai-card-ingest breaking news: {form} {opened:?}; the window goes to the background")),
                 Err(error) => log(format!("ai-card-ingest breaking news: {form} not opened: {error}")),
             }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
-        if !self.cancelled && self.card_out.window_closes() {
+        // The card is out: the window closes, but not before the form it is to open is open.
+        self.close_due |= self.card_out.window_closes();
+        if !self.cancelled && self.close_due && (form.is_none() || self.desktop_opened) {
+            self.close_due = false;
             log("ai-card-ingest the card is out: the window closes".into());
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
@@ -270,10 +278,17 @@ impl eframe::App for Window {
                 Ok(clips) => log(format!("ai-card-ingest card index of {base}: {clips} clips")),
                 Err(error) => log(format!("ai-card-ingest card index of {base} not written: {error}")),
             });
-            // The user worked on something else meanwhile (mail, the web): the window, minimised
-            // or behind, comes back above the other applications so the end is seen (user
-            // 2026-11-13). It stays on top until the user clicks or types in it (`qnc-window-front`).
-            self.on_top.bring(ctx);
+            if self.desktop_opened {
+                // The form the Wizard opened shows the work in its header: the window in the
+                // background never comes over it; with everything done it closes (user 2026-12-01).
+                log("ai-card-ingest done behind its form: the window closes".into());
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else {
+                // The user worked on something else meanwhile (mail, the web): the window, minimised
+                // or behind, comes back above the other applications so the end is seen (user
+                // 2026-11-13). It stays on top until the user clicks or types in it (`qnc-window-front`).
+                self.on_top.bring(ctx);
+            }
         } else {
             self.on_top.follow(ctx);
         }
@@ -563,7 +578,7 @@ fn main() -> eframe::Result<()> {
         }
     };
     let card_out = eject::CardOut::new(card.clone(), card.is_some() && eject::free_when_imported(&root, &base));
-    let app = Window { root, contracts, ingest, last: None, started: None, took: None, done_after: Default::default(), on_top: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, card_out, desktop_opened: false };
+    let app = Window { root, contracts, ingest, last: None, started: None, took: None, done_after: Default::default(), on_top: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, card_out, desktop_opened: false, close_due: false };
     // `--place <n>`: the n-th ingest window open (the tray counts them); each opens down and to
     // the right of the one before, not behind it (user 2026-11-14).
     let place = std::env::args().skip_while(|arg| arg != "--place").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0) % 8;

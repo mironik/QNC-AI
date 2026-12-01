@@ -70,6 +70,9 @@ pub struct HeaderView {
     pub shown: Vec<(String, String)>,
     pub message: String,
     pub saving: bool,
+    /// An Ingest base is the active project: without the header there is no project to write in,
+    /// so the form that asks closes when the header is let go (user 2026-12-01).
+    pub needed: bool,
 }
 
 #[derive(Default)]
@@ -82,7 +85,7 @@ pub struct StoryHeader {
     /// What is typed (the overlay's values).
     draft: BTreeMap<String, Value>,
     open: bool,
-    reading: Option<Receiver<Result<(SheetSpec, BTreeMap<String, Value>), String>>>,
+    reading: Option<Receiver<Result<(SheetSpec, BTreeMap<String, Value>, bool), String>>>,
     saving: Option<Receiver<Result<Option<String>, String>>>,
     /// The project the header made from a base (its database's uri): when it is opened the header is
     /// not asked again, it was just filled.
@@ -96,6 +99,11 @@ pub struct StoryHeader {
     asks: bool,
     /// A confirm was kept in the project.
     done: bool,
+    /// The overlay opens by itself when the project read is an Ingest base (MA Script, user
+    /// 2026-12-01: the header is the Script's overlay, a base has no story to write in).
+    asks_on_base: bool,
+    /// The project read is an Ingest base.
+    on_base: bool,
 }
 
 impl std::fmt::Debug for StoryHeader {
@@ -113,6 +121,12 @@ impl StoryHeader {
     /// The header asked (the form of the header): the overlay opens once it is read.
     pub fn asking() -> Self {
         Self { asks: true, ..Self::default() }
+    }
+
+    /// The header of the Script: asked by itself only over an Ingest base, whose project its
+    /// confirm makes.
+    pub fn asking_on_base() -> Self {
+        Self { asks_on_base: true, ..Self::default() }
     }
 
     /// Whether a confirm was kept in the project (the form then goes on to the Script).
@@ -135,7 +149,7 @@ impl StoryHeader {
             // it made opens without the overlay (it was just filled).
             let (made, saving) = (self.made.take(), self.saving.take());
             let just_made = saving.is_some() || (made.is_some() && made == key);
-            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, asks: self.asks, done: self.done, ..Self::default() };
+            *self = Self { project: key, target: target.cloned(), made: made.filter(|_| !just_made), saving, asks: self.asks, asks_on_base: self.asks_on_base, done: self.done, ..Self::default() };
             self.quiet = just_made;
             if let Some(target) = target.cloned() {
                 let (send, receive) = mpsc::channel();
@@ -147,10 +161,11 @@ impl StoryHeader {
         if let Some(Ok(read)) = self.reading.as_ref().map(Receiver::try_recv) {
             self.reading = None;
             match read {
-                Ok((sheet, values)) => {
+                Ok((sheet, values, on_base)) => {
                     self.sheet = Some(sheet);
                     self.kept = values;
-                    if !std::mem::take(&mut self.quiet) && self.asks {
+                    self.on_base = on_base;
+                    if !std::mem::take(&mut self.quiet) && (self.asks || (self.asks_on_base && on_base)) {
                         self.begin();
                     }
                 }
@@ -293,7 +308,7 @@ impl StoryHeader {
                 (!text.trim().is_empty()).then(|| (field.label.clone(), text))
             })
             .collect();
-        self.view = HeaderView { open: self.open, sheet_name: sheet.name.clone(), fields, shown: kept_fields, message: self.message.clone(), saving: self.saving.is_some() };
+        self.view = HeaderView { open: self.open, sheet_name: sheet.name.clone(), fields, shown: kept_fields, message: self.message.clone(), saving: self.saving.is_some(), needed: self.on_base };
     }
 }
 
@@ -336,12 +351,13 @@ fn keep_story(target: &ProjectDbTarget, story: StorySheet, name: &str) -> Result
 /// The sheet of the project and its values; a project without a sheet gets the one chosen on this
 /// computer, as the story sheet before 24. 11. (user 2026-11-27: "vrati stari obrazac"; every field
 /// one row), else the prepared TV package sheet.
-fn read(target: &ProjectDbTarget) -> Result<(SheetSpec, BTreeMap<String, Value>), String> {
+fn read(target: &ProjectDbTarget) -> Result<(SheetSpec, BTreeMap<String, Value>, bool), String> {
     let story = qnc_newsroom_sheet_db::read(target)?;
-    if let Ok(sheet) = serde_json::from_value::<SheetSpec>(story.sheet.clone()) {
-        return Ok((sheet, story.values));
-    }
     let root = qnc_dev_diagnostics::resolve_qnc_root().ok_or_else(|| qnc_ui_text::text("header.no_sheet").to_string())?;
+    let on_base = qnc_ingest_base::active_is_base(&root);
+    if let Ok(sheet) = serde_json::from_value::<SheetSpec>(story.sheet.clone()) {
+        return Ok((sheet, story.values, on_base));
+    }
     let (sheets, errors) = Sheets::load(&root);
     for error in errors {
         qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("story-header sheet refused {error}"));
@@ -351,7 +367,7 @@ fn read(target: &ProjectDbTarget) -> Result<(SheetSpec, BTreeMap<String, Value>)
         .or_else(|| sheets.list.iter().map(|(sheet, _)| sheet).find(|sheet| sheet.sheet_id == PREPARED))
         .cloned()
         .ok_or_else(|| qnc_ui_text::text("header.no_sheet").to_string())?;
-    Ok((sheet, story.values))
+    Ok((sheet, story.values, on_base))
 }
 
 /// The text of a value: a length as `m:ss`, a number as it is, text as it is.

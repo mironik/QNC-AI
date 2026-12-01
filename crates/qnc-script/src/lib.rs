@@ -251,7 +251,8 @@ impl Script {
     /// The script of a form that works with the text only (MA Script, user 2026-11-29): the OFF is
     /// read, recorded and edited in MA Audio, so no recording starts here.
     pub fn text_only() -> Self {
-        let mut script = Self::default();
+        // The header of the story is this form's overlay over an Ingest base (user 2026-12-01).
+        let mut script = Self { header: qnc_story_header::StoryHeader::asking_on_base(), ..Self::default() };
         script.view.text_only = true;
         script
     }
@@ -1116,7 +1117,7 @@ impl Script {
             // The story header goes on with its own save: the project its confirm made becomes the
             // active one, and the header must know it just made it (user 2026-11-27: the form opened
             // again, empty, after its confirm).
-            let header = std::mem::take(&mut self.header);
+            let header = std::mem::replace(&mut self.header, if self.view.text_only { qnc_story_header::StoryHeader::asking_on_base() } else { Default::default() });
             let text_only = self.view.text_only;
             *self = Self { project: key, header, ..Self::default() };
             self.view.text_only = text_only;

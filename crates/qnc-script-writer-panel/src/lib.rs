@@ -48,6 +48,15 @@ fn set_open_kind(ui: &Ui, kind: Option<String>) {
 pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let rect = ui.available_rect_before_wrap();
     ui.painter().rect_filled(rect, 0.0, theme.bg);
+    // The header of the story over everything while it is open (user 2026-12-01: the form of the
+    // project is the Script's overlay, not a program of its own). Let go over an Ingest base, the
+    // form closes: there is no project to write in.
+    if let Some(event) = qnc_story_header_view::overlay(ui.ctx(), &view.header, theme) {
+        if event.action_id == qnc_story_header::CANCEL && view.header.needed {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        return Some(event.at(qnc_script::PANEL));
+    }
     let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let mut asked = None;
     // A block taken into the frame by a click opens the editor of its kind.

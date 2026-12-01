@@ -7577,6 +7577,7 @@ dependencies = [
  "qnc-media-overlay",
  "qnc-script",
  "qnc-script-panel",
+ "qnc-story-header",
  "qnc-story-header-view",
  "qnc-text-source-editor",
  "qnc-transcript-panel",
