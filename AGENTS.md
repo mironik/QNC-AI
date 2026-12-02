@@ -358,6 +358,31 @@ s ranijim tekstom ovog odjeljka, vrijede ova.
   i rijeci prijepisa s vremenima), ne pisu novi tekst: pretraga po smislu i poredak po pravilima
   (granica recenice, trajanje, govornik u kadru, cist ton); odluku potvrduje novinar.
 
+### Jedna forma, segmenti (korisnik 2026-12-02, smjer; nista jos nije izvedeno)
+
+Reorganizacija cijele aplikacije. Gdje se ovo ne slaze s ranijim tekstom ovog odjeljka (Forma Script,
+Story i S-Story kao zasebne forme, slanje iz Scripta u S-Story i Story), vrijedi ovo, ali tek kad je
+izvedeno; dok nije, forme rade kako su opisane.
+
+- Aplikacija je jedan prozor koji mijenja izgled, graden na filozofiji segmenata iz Storyja. Prilog je
+  niz segmenata: svaki OFF je segment, svaka izjava je segment (i najava i odjava). Novinar prilog slaze
+  kao danas u Scriptu: pise OFF-ove i dodaje izjave.
+- Segment je jedan zapis. Scenarij i prica su isto: tekst, ton i slika su prikazi istog segmenta, pa se
+  izmjena u jednom odmah vidi u drugom. Slanja u S-Story i Story nema.
+- Zatvoren segment je linija visine jednog retka teksta (vrsta, trajanje, pocetak teksta, kod izjave tko
+  govori). Linije svih segmenata su uvijek vidljive.
+- Otvoren je najvise jedan segment: klik na liniju ga otvara (expand) i on dobiva sav prostor izmedu
+  linija; klik na drugu liniju zatvara otvoreni i otvara kliknuti; klik na liniju otvorenog ili Esc
+  zatvara. Otvoreni segment lista se unutar sebe, linije ne odlaze s ekrana.
+- Otvoreni segment ima mjesta za sve sto mu pripada: zoom (IN, player, OUT), tekst, prijepis, ton,
+  timeline. Segment ima vise vremenskih crta, jednu ispod druge, kao Pro Tools (slika, pokrivalice,
+  govor, ton pokrivalica i ostale); koje crte ima koja vrsta segmenta jos nije odluceno.
+- Nova mogucnost je nova crta, novi prikaz ili nova radnja segmenta, ne nova forma.
+- Izvorni materijal (pool, prijepisi, izrada izjava) nije segment: dio je istog prozora iz kojeg izjava
+  ulazi u prilog kao nova linija.
+- Sve ostaje u Rustu. Forme su samo prikaz i daljinski upravljac; sav kod je u radnicima i procesnim
+  skriptama (pravilo od 2026-12-01).
+
 ## 4. Kocke QNC-a preuzete u QNC-AI
 
 Sve: 2026-11-12 kopiran je cijeli QNC (oznaka v-2026-11-11), 2026-11-24 i 254 kocke iz QNC-shared
@@ -1593,3 +1618,4 @@ Izvedeno 2026-12-01 (korisnik: "ni jedna forma ne smije raditi nista, one su sam
 Pravilo 2026-12-01 (korisnik: "forma moze imati dugmad i prikaz poruka, dugme samo poziva neki keyboard shortcut, ali nema procesa.. forma moze prikazivati i sluziti kao remote kontroler, ali sve rade workeri"): upisano u 3a. Tray izgraden s pokretanjem `qnc-card-ingest-run` (korisnik je izasao iz traya). Protiv pravila jos stoji: prozor Wizarda sam pokrece program za direktorij izabran u njegovu pregledniku; ostale forme nisu pregledane.
 Popravak 2026-12-01 (korisnik: "Idi na Skript forma bljeska, pojavljuje se i nestaje vise puta"; "bljeska ti zato sto pozivas formu, a forma poziva svoj overlay... tu trebas trik za otvaranje, koga pozivati i kako"): "Idi na Script" nad bazom bez korisnikove price otvara MA Script s oznakom da je otvoren radi zaglavlja (`QNC_STORY_HEADER=1`, `qnc-story-header` `ASK_ENV`, `StoryHeader::of_script`). Dok se zaglavlje pita (od prve slike, dok se cita, dok je obrazac otvoren nad bazom i dok se projekt pravi) Script ispod obrasca crta samo pozadinu (`HeaderView.alone`, `qnc-script-writer-panel`), pa se forma ne pojavljuje pa nestaje oko svog overlaya; forma se prvi put vidi tek na napravljenom projektu. Uz to forma koja na trenutak nema projekt zadrzava obrazac kakav jest, a svako citanje projekta ide u log (`story-header reads`). Proba Wizarda istog dana (log): program bez prozora procitao je karticu, nakon kopije i prijepisa otvorio AI Media Assist i upisao indeks kartice, prozor se zatvorio na njegov znak; izbacivanje kartice odbijeno ("the disk was not opened (5)"), neistrazeno. Novog testa nema. Uzivo nije provjereno.
 Popravak 2026-12-02 (korisnik: "otvaranje media assista dugo je trajalo"; log: tray pokrenut 13:00:57, prvi pogled na diskove tek 13:01:19, forma otvorena 13:01:20 i sama krenula za 0,5 s): tray je 21 s stajao u prvom pogledu na diskove, pa je klik u izborniku cekao. Uzrok: slovo `U:` mapirano je na dijeljenu mapu mreznog citaca (`\192.168.55.1\kartica`, stanje "Reconnecting"), a popis diskova (`qnc-source-volumes` `mounted`) je za svako slovo pitao sustav i cekao mrezni timeout. Sada se slovo mapirano na mrezu nikad ne ceka: cita ga vlastita nit svake 2 s (`NETWORK_EVERY`), popis odmah daje zadnje sto je nasla, a prvi put joj daje do 300 ms (`NETWORK_FIRST_WAIT`); vrsta diska se cita bez mreze (`GetDriveTypeW`). Vrijedi za tray, Ingest i sve koji citaju diskove. Test `listing_the_disks_never_waits_for_the_network` (na ovom racunalu, s `U:` koji ne odgovara: 0,3 s); testovi (release) `qnc-source-volumes` (4). Uzivo nije provjereno.
+Smjer 2026-12-02 (korisnik: "bit reorganizacije je sve svesti na jednu formu koja mijenja izgled... graditi cijelu app na principu segment filozofije koju imamo u Story"; "svaki off jedan segment, svaka izjava jedan segment"; "kad se odabere neki segment... expand, sve ispred njega i iza njega se pretvara samo u liniju visine jednog reda teksta; klikom na te linije otvorena se zatvara, a kliknuta expandira"; "linije uvijek vidljive, jedan zapis segmenta"; "svakom segmentu mogli bi pridruziti vise vremenskih crta kao sto ima Pro Tools"; "sve ostaje u rustu"; "forme su samo UI... kompletan kod mora biti u radnicima i procesnim skriptama"): upisano u 3a kao "Jedna forma, segmenti". Mjerenje prije toga (gruba pretraga izvora): 105 od 410 kocki crta (oko 28 000 od 198 000 redaka), programi formi imaju po 27 redaka, a od kocki koje crtaju samo 5 uz to cita datoteke ili pokrece niti i procese (`qnc-desktop`, `qnc-form-look`, `qnc-program-output`, `qnc-tray-settings-view`, `qnc-user-settings-view`); rad forme se ipak izvrsava u procesu njezina prozora. Skica prozora pokazana je korisniku u razgovoru. Otvoreno: koje vremenske crte ima OFF, a koje izjava; je li u otvorenom segmentu sve odjednom na ekranu ili se prikaz bira; sto biva s verzijama S-Storyja; kako postojeci projekti (blokovi scenarija i segmenti price) prelaze u jedan zapis; odakle se krece. Nista nije izvedeno.
