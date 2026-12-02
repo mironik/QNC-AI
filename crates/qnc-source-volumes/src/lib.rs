@@ -72,24 +72,118 @@ pub fn describe(root: &std::path::Path) -> Description {
     }
 }
 
-/// The disks attached now.
+/// The disks attached now. A drive letter mapped to a share of the network is never waited for
+/// (user 2026-12-02: the tray stood 21 s at its start on `U:` mapped to a reader that did not
+/// answer, and the form asked of its menu opened only then): each is read by a thread of its own,
+/// again every [`NETWORK_EVERY`], and this gives what it last found; one asked for the first time
+/// is given [`NETWORK_FIRST_WAIT`] to answer.
 pub fn mounted() -> Vec<Volume> {
     #[cfg(windows)]
     {
         (b'A'..=b'Z')
             .filter_map(|letter| {
                 let root = PathBuf::from(format!("{}:\\", letter as char));
-                if !root.is_dir() {
-                    return None;
+                match describe_kind(&root) {
+                    DiskKind::Network => network::latest(letter, root),
+                    _ => read(root),
                 }
-                let (serial_number, volume_name) = identity(&root)?;
-                Some(Volume { root, serial_number, volume_name })
             })
             .collect()
     }
     #[cfg(not(windows))]
     {
         Vec::new()
+    }
+}
+
+/// How often a drive mapped to the network is read again.
+pub const NETWORK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long a drive mapped to the network, asked for the first time, is given to answer.
+pub const NETWORK_FIRST_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// The volume at a drive's root, when a disk is there.
+#[cfg(windows)]
+fn read(root: PathBuf) -> Option<Volume> {
+    if !root.is_dir() {
+        return None;
+    }
+    let (serial_number, volume_name) = identity(&root)?;
+    Some(Volume { root, serial_number, volume_name })
+}
+
+/// The kind of drive at a root as the system holds it (no disk or network is touched).
+#[cfg(windows)]
+fn describe_kind(root: &std::path::Path) -> DiskKind {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = root.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    // SAFETY: the path is a zero-terminated wide string living through the call.
+    match unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(wide.as_ptr()) } {
+        2 => DiskKind::Removable,
+        3 => DiskKind::Fixed,
+        4 => DiskKind::Network,
+        5 => DiskKind::Optical,
+        _ => DiskKind::Other,
+    }
+}
+
+/// The drives mapped to the network: each read by its own thread, so a share that does not answer
+/// holds nobody.
+#[cfg(windows)]
+mod network {
+    use super::{describe_kind, read, DiskKind, Volume, NETWORK_EVERY, NETWORK_FIRST_WAIT};
+    use std::{
+        collections::BTreeMap,
+        path::PathBuf,
+        sync::{Arc, Mutex, OnceLock},
+    };
+
+    /// What the thread of a drive last found: nothing yet, or its volume (none while it is away).
+    type Found = Arc<Mutex<Option<Option<Volume>>>>;
+
+    fn drives() -> &'static Mutex<BTreeMap<u8, Found>> {
+        static DRIVES: OnceLock<Mutex<BTreeMap<u8, Found>>> = OnceLock::new();
+        DRIVES.get_or_init(Default::default)
+    }
+
+    pub fn latest(letter: u8, root: PathBuf) -> Option<Volume> {
+        let (found, new) = {
+            let mut drives = drives().lock().ok()?;
+            match drives.get(&letter) {
+                Some(found) => (found.clone(), false),
+                None => {
+                    let found = Found::default();
+                    drives.insert(letter, found.clone());
+                    (found, true)
+                }
+            }
+        };
+        if new {
+            let shared = found.clone();
+            let spawned = std::thread::Builder::new().name(format!("qnc-network-drive-{}", letter as char)).spawn(move || {
+                // Read while the letter is a network drive; unmapped, the next ask starts anew.
+                while describe_kind(&root) == DiskKind::Network {
+                    let volume = read(root.clone());
+                    if let Ok(mut latest) = shared.lock() {
+                        *latest = Some(volume);
+                    }
+                    std::thread::sleep(NETWORK_EVERY);
+                }
+                if let Ok(mut drives) = drives().lock() {
+                    drives.remove(&letter);
+                }
+            });
+            if spawned.is_err() {
+                if let Ok(mut drives) = drives().lock() {
+                    drives.remove(&letter);
+                }
+                return None;
+            }
+            let since = std::time::Instant::now();
+            while since.elapsed() < NETWORK_FIRST_WAIT && found.lock().map(|found| found.is_none()).unwrap_or(false) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+        found.lock().ok().and_then(|found| found.clone().flatten())
     }
 }
 
@@ -127,6 +221,18 @@ mod tests {
     fn the_system_disk_is_listed_with_its_serial() {
         let volumes = mounted();
         assert!(volumes.iter().any(|volume| volume.root.to_string_lossy().starts_with("C:") && volume.serial_number.len() == 8));
+    }
+
+    /// Whatever drives are mapped to the network on this computer, answering or not.
+    #[cfg(windows)]
+    #[test]
+    fn listing_the_disks_never_waits_for_the_network() {
+        let since = std::time::Instant::now();
+        let _ = mounted();
+        assert!(since.elapsed() < NETWORK_FIRST_WAIT * 26 + std::time::Duration::from_secs(1), "{:?}", since.elapsed());
+        let since = std::time::Instant::now();
+        let _ = mounted();
+        assert!(since.elapsed() < std::time::Duration::from_secs(1), "the second listing waits for nothing: {:?}", since.elapsed());
     }
 
     #[cfg(windows)]
