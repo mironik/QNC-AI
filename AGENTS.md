@@ -394,6 +394,20 @@ izvedeno; dok nije, forme rade kako su opisane.
 - Sve ostaje u Rustu. Forme su samo prikaz i daljinski upravljac; sav kod je u radnicima i procesnim
   skriptama (pravilo od 2026-12-01).
 
+### Zajednicki rad na prilogu (korisnik 2026-12-04, smjer; nista jos nije izvedeno)
+
+- Na istom prilogu istodobno rade novinar i montazer, svaki na svom racunalu. Sto jedan zapise, drugi
+  odmah vidi, u svakoj formi.
+- Cilj (korisnik: "montaza priloga traje vremenski samo malo dulje od vremena koliko je potrebno
+  novinaru da napise prilog"): cim novinar napusti izjavu, montazer je moze sredivati; cim novinar
+  napise OFF, montazer trazi kadrove za ono sto je novinar istaknuo.
+- Svaki korisnik ima svoj otvoreni segment. Prelazak izmedu formi (Skript, Snimanje, Edit, Pregled)
+  ostaje na segmentu tog korisnika; tudi otvoreni segment nikad ne pomice moj prikaz.
+- Segment u kojem je netko drugi vidi se kod svih (oznaka i boja tog korisnika). Ureduje ga onaj tko je
+  u njemu; drugi ga gleda i preuzima ga cim ga ovaj napusti.
+- Povijest (Undo, Redo, povijest projekta) vodi se kao git: svaki korak ima autora i vrijeme, a u
+  prikazu povijesti izmjene su obojene bojom autora (dnevnik projekta vec biljezi autora).
+
 ### Demo projekt (korisnik 2026-12-04, smjer; nista jos nije izvedeno)
 
 - Uz aplikaciju se isporucuje demo projekt: prilog koji objasnjava kako se radi s aplikacijom
@@ -1646,3 +1660,4 @@ Smjer 2026-12-02 (korisnik: "bit reorganizacije je sve svesti na jednu formu koj
 Dopuna smjera 2026-12-02 (korisnik: "dodaj glazbu i titl, ostale crte su dobre, dodao bi posebne crte za nivoe tona, i neke druge... i mogucnost dodavanja buducih kocki... template koji imamo u postavkama i dalje bi trebao biti okosnica, s tim da bi u njega inkorporirali i postavke koje cemo dodati"): u 3a "Jedna forma, segmenti" upisane crte segmenta (Tekst, V1, V2, A1, A2, Glazba, Grafika, Titl, razina tona kao vlastita crta), crta kao kocka i predlozak projekta kao okosnica. Poruka korisnika je prekinuta ("tako da korisnik"), nastavak nije upisan. Koje su "neke druge" crte nije receno. Nista nije izvedeno.
 Dopuna smjera 2026-12-02 (korisnik, nastavak prekinute poruke: "tako da korisnik moze postaviti sebi potrebne opcije trajno u template"): upisano u 3a "Jedna forma, segmenti". Nista nije izvedeno.
 Smjer 2026-12-04 (korisnik: "uz aplikaciju se moze isporuciti demo projekt, pa ga korisnik da se upozna moze pokrenuti na pocetku... taj projekt moze biti prilog koji objasnjava kako se sa aplikacijom radi"; "da, upisi pravilo i napisi scenarij demo priloga"): upisano u 3a "Demo projekt"; scenarij demo priloga je `docs/demo-prilog.md` (osam segmenata uz najavu i odjavu, svaki uci jedan korak i ima zadatak; popis izvornog materijala koji treba snimiti). U HTML skicama formi (`docs/uzori/`, nisu u gitu) uklonjeni su "Tipke" i "Vrati primjer". Nista u aplikaciji nije izvedeno; materijal za demo nije snimljen.
+Smjer 2026-12-04 (korisnik: "na istom prilogu mogu raditi paralelno sa dva racunala Novinar i montazer.. sve sto napravi novinar u Skriptu vidi i montazer, i obrnuto"; "history (undo-redo) vodit cemo po sistemu gita... s razlicitom bojom oznacen tekst"; "montaza priloga traje vremenski samo malo dulje od vremena koliko je potrebno novinaru da napise prilog"): upisano u 3a "Zajednicki rad na prilogu". Ispravljena je skica od istog dana u kojoj je otvoreni segment bio zajednicki svim formama (s dva racunala novinar bi pomicao montazeru prikaz): u skicama (`docs/uzori/`) svaki korisnik ima svoj otvoreni segment (zapis prisutnosti; Skript i Snimanje su novinarovi, Edit montazerov), segment u kojem je drugi korisnik ima tocku u njegovoj boji (novinar zelenkasto, montazer ljubicasto), u otvorenom tudem segmentu stoji traka "Montazer ureduje ovaj segment" i tekst OFF-a se ne ureduje, a Pregled pokazuje tko je gdje. Zatvorena forma pamti svoj segment, ali korisnik vise nije "u njemu". Povijest po gitu s bojama autora nije izvedena ni u skici. Nista u aplikaciji nije izvedeno.

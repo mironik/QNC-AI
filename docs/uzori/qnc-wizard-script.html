@@ -260,6 +260,11 @@
   .forms .cap i { font-style: normal; font-family: var(--mono); margin-right: 6px; opacity: .6; }
   .peek { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px dashed var(--rule-strong); border-radius: 11px; color: var(--ink-2); text-decoration: none; font-size: 11.5px; }
   .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
+  /* prisutnost drugog korisnika */
+  .who { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; vertical-align: 1px; }
+  .busy { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 7px 12px; border-radius: 4px; font-size: 12px; color: var(--ink); background: rgba(169,147,214,.10); border: 1px solid rgba(169,147,214,.35); }
+  .busy.n { background: rgba(111,179,168,.10); border-color: rgba(111,179,168,.35); }
+  .body.held .txt[contenteditable] { opacity: .75; }
 </style>
 </head>
 <body>
@@ -350,13 +355,24 @@ function sot(id, name, role, parts) {
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
 const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
+const ROLE = "novinar";
+// Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
+// U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
+const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
+const presence = () => { try { return JSON.parse(localStorage.getItem(PRES_KEY)) || {}; } catch (e) { return {}; } };
+// live: korisnik je u formi; kad je zatvori, otvoreni segment se pamti (vraća se na njega), ali nije više "u njemu".
+function setPresence(open, live = true) { const p = presence(); p[ROLE] = { open: open ?? null, at: Date.now(), live }; try { localStorage.setItem(PRES_KEY, JSON.stringify(p)); } catch (e) {} }
+const otherRole = () => ROLE === "novinar" ? "montazer" : "novinar";
+const otherIn = id => { const o = presence()[otherRole()]; return o && o.live !== false && o.open === id ? otherRole() : null; };
+const dot = r => `<i class="who" style="background:${PEOPLE[r].color}" title="${PEOPLE[r].name} je u ovom segmentu"></i>`;
 function load() { try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : example(); } catch (e) { S = example(); }
   try { const u = JSON.parse(localStorage.getItem(UI_KEY)); if (u) for (const k of UI) if (k in u) S[k] = u[k]; } catch (e) {}
-  if (!S.op) S.op = { text: 1, v1: 1, a1: 1 }; if (!S.lvl) S.lvl = {}; if (S.intro == null) S.intro = ""; if (S.outro == null) S.outro = ""; S.segs = S.segs.filter(x => KINDS.some(k => k.id === x.kind)); if (S.open != null && !seg(S.open)) S.open = null; }
-function save() { const data = {}, ui = {}; for (const k in S) (UI.includes(k) ? ui : data)[k] = S[k];
+  if (!S.op) S.op = { text: 1, v1: 1, a1: 1 }; if (!S.lvl) S.lvl = {}; if (S.intro == null) S.intro = ""; if (S.outro == null) S.outro = ""; S.segs = S.segs.filter(x => KINDS.some(k => k.id === x.kind));
+  const me = presence()[ROLE]; S.open = me ? me.open : (S.open ?? null); if (S.open != null && !seg(S.open)) S.open = null; }
+function save() { const data = {}, ui = {}; for (const k in S) if (k !== "open") (UI.includes(k) ? ui : data)[k] = S[k]; setPresence(S.open);
   try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }
 // Kad druga forma promijeni prilog (druga kartica), ova ga pročita ponovo; ono što se upravo tipka ne prekida se.
-addEventListener("storage", e => { if (e.key !== KEY) return; const a = document.activeElement; if (a && (a.isContentEditable || a.tagName === "INPUT" || a.tagName === "TEXTAREA")) return; load(); render(); });
+addEventListener("storage", e => { if (e.key === PRES_KEY) { const a = document.activeElement; if (!(a && (a.isContentEditable || a.tagName === "INPUT" || a.tagName === "TEXTAREA"))) render(); return; } if (e.key !== KEY) return; const a = document.activeElement; if (a && (a.isContentEditable || a.tagName === "INPUT" || a.tagName === "TEXTAREA")) return; load(); render(); });
 function resetAll() { stop(); S = example(); save(); render(); }
 
 // ------------------------------------------------------------------ vrijeme i brojači
@@ -660,17 +676,17 @@ function textSeg(s, k) {
   return `<div class="seg"><div class="work txt one">
     <div class="pane"><header><span class="cap">Tekst za čitanje</span>${k.studio ? "" : `<button class="ghost" title="Dodaje M marker na mjesto kursora, i usred riječi. Mišem: Shift + klik u tekst. Ctrl+M ili desni klik uzima marker." onmousedown="event.preventDefault()" onclick="addMarker()"><span class="mm">M</span> marker</button><span class="tmsg" id="tmsg"></span>`}
         <span class="r tc"><span id="wc">${wordsIn(s.text)}</span> riječi · <span title="${readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a"}">${WPM} r/min</span> · čitanje <span id="rt">${mmss(secOf(s))}</span></span></header>
-      <div class="txt" id="txt" contenteditable="true" spellcheck="false" data-hint="${k.hint}" oninput="edited()" onpaste="pastePlain(event)" onmousedown="textDown(event)" oncontextmenu="textMenu(event)">${textHTML(s.text)}</div>${choose}</div></div>
+      <div class="txt" id="txt" contenteditable="${otherIn(s.id) ? "false" : "true"}" spellcheck="false" data-hint="${k.hint}" oninput="edited()" onpaste="pastePlain(event)" onmousedown="textDown(event)" oncontextmenu="textMenu(event)">${textHTML(s.text)}</div>${choose}</div></div>
     ${k.studio ? "" : `<div id="axis">${timeline(s)}</div>`}</div>`;
 }
 const numOf = s => kindOf(s).studio ? "" : S.segs.filter(x => !kindOf(x).studio).indexOf(s) + 1;
 // Gornji red pokazuje uvijek sve segmente priloga; otvoreni je istaknut. Donja traka pokazuje one koji slijede.
-function chip(s, on) { const st = kindOf(s).studio; return `<button class="chip${on ? " on" : ""}" title="${on ? "Otvoreni segment: klik ga zatvara" : "Otvori segment"}" onclick="event.stopPropagation();toggle(${s.id})">${st ? "" : `<span>${numOf(s)}</span>`}${kindOf(s).label}<em>${st ? "studio" : mmss(secOf(s))}</em></button>`; }
+function chip(s, on) { const st = kindOf(s).studio; return `<button class="chip${on ? " on" : ""}" title="${on ? "Otvoreni segment: klik ga zatvara" : "Otvori segment"}" onclick="event.stopPropagation();toggle(${s.id})">${st ? "" : `<span>${numOf(s)}</span>`}${kindOf(s).label}${otherIn(s.id) ? dot(otherIn(s.id)) : ""}<em>${st ? "studio" : mmss(secOf(s))}</em></button>`; }
 const who = s => esc([s.name, s.role].filter(Boolean).join(", "));
 // Otvoreni segment u retku ne ponavlja svoj tekst: izjava pokazuje samo potpis, OFF ništa.
 const rowSum = (s, open) => open ? (s.kind === "sot" && who(s) ? `<b class="cap-edit" title="Uredi potpis" onclick="editCaption(event)">${who(s)}</b>` : "") : summary(s);
 function rowOf(s, i, open) { const k = kindOf(s), sum = rowSum(s, open);
-  return `<div class="row${open ? " open" : ""}" onclick="toggle(${s.id})"><span class="n tc">${numOf(s)}</span><span class="k${k.clip ? " sot" : ""}"><i></i>${k.label}</span>
+  return `<div class="row${open ? " open" : ""}" onclick="toggle(${s.id})"><span class="n tc">${numOf(s)}</span><span class="k${k.clip ? " sot" : ""}"><i></i>${k.label}${otherIn(s.id) ? dot(otherIn(s.id)) : ""}</span>
     <span class="s${sum ? "" : " none"}" id="sum${s.id}">${sum || (open ? "" : "prazno")}</span>
     <span class="tools"><button class="ghost" title="Pomakni gore" onclick="move(${s.id},-1,event)">↑</button><button class="ghost" title="Pomakni dolje" onclick="move(${s.id},1,event)">↓</button><button class="ghost" title="Ukloni segment" onclick="removeSeg(${s.id},event)">×</button></span>
     <span class="st tc" id="st${s.id}"></span><span class="du tc" id="du${s.id}"></span></div>`; }
@@ -682,7 +698,7 @@ function render() {
     h = `<div class="hid" title="Zatvori segment i pokaži cijeli prilog" onclick="toggle(${cur.id})"><span class="cap">Prilog</span>`
       + S.segs.map(s => chip(s, s === cur)).join("")
       + `<span class="sum">${before.some(s => !kindOf(s).studio) ? "prilog do ovdje " + mmss(before.filter(s => !kindOf(s).studio).reduce((a, s) => a + secOf(s), 0)) : ""}</span></div>`
-      + rowOf(cur, at, true) + `<div class="body">${k.clip ? statement(cur) : textSeg(cur, k)}</div>`;
+      + rowOf(cur, at, true) + `<div class="body${otherIn(cur.id) ? " held" : ""}">${otherIn(cur.id) ? `<div class="busy${otherIn(cur.id) === "novinar" ? " n" : ""}">${dot(otherIn(cur.id))}<span><b>${PEOPLE[otherIn(cur.id)].name}</b> uređuje ovaj segment. Možete ga gledati; čim ga napusti, uređujete ga vi.</span></div>` : ""}${k.clip ? statement(cur) : textSeg(cur, k)}</div>`;
     const rest = S.segs.slice(at + 1);
     after = `<span class="cap">Iza</span>` + (rest.length ? rest.map(s => chip(s)).join("") : `<span class="empty">kraj priloga</span>`); }
   document.getElementById("story").innerHTML = h;
@@ -715,6 +731,7 @@ addEventListener("keydown", e => {
   else if (e.key === "o" || e.key === "O") mark("out");
   else if (e.key === "Enter") { e.preventDefault(); addPart(); }
 });
+addEventListener("pagehide", () => setPresence(S && S.open, false));
 load(); render(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 // Snimanje je u prekidaču formi aktivno tek kad je prilog odobren (Odobreno u Skriptu).
 function formsNav() { const a = document.querySelector('#forms [data-f="snimanje"]'); if (!a) return; let ok = false;
