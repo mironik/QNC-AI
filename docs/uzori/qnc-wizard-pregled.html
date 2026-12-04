@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QNC Pregled priloga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Samostalna forma: pregled cijelog priloga kao tekst (TXT) ili kao slika i ton (VIDEO). Prilog čita iz forme Skript. */
+  :root {
+    color-scheme: dark;
+    --ground: #0e1012; --surface: #15181b; --raised: #1c2024; --well: #0a0b0d;
+    --rule: #262b30; --rule-strong: #39414a;
+    --ink: #e4e7ea; --ink-2: #9aa3ac; --ink-3: #626b74;
+    --accent: #8fb0cc; --accent-wash: rgba(143,176,204,.16);
+    --cut: #d1524c; --wave: #7c8792; --mark: #d9a441;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ground); color: var(--ink); font: 13px/1.45 var(--sans); display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; cursor: pointer; color: var(--ink); background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 4px; }
+  .cap { font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .tc { font-family: var(--mono); }
+  .cols .sw { display: flex; align-items: center; justify-content: space-between; } .seg2 button { height: 20px !important; padding: 0 9px !important; font-size: 10px !important; }
+  .seg2 { display: inline-flex; } .seg2 button { height: 26px; padding: 0 14px; font: 500 11px var(--sans); letter-spacing: .12em; color: var(--ink-3); background: transparent; border-radius: 0; }
+  .seg2 button:first-child { border-radius: 4px 0 0 4px; } .seg2 button:last-child { border-radius: 0 4px 4px 0; border-left: 0; } .seg2 button.on { color: #0e1012; background: var(--ink-2); border-color: var(--ink-2); }
+  main { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 20px; }
+  .cols, .row { display: grid; grid-template-columns: 30px 92px minmax(0,1fr) 64px 64px; column-gap: 12px; }
+  .cols { position: sticky; top: 0; z-index: 1; height: 30px; align-items: center; background: var(--ground); border-bottom: 1px solid var(--rule); }
+  .cols span:nth-child(n+4), .row .st, .row .du { text-align: right; }
+  .row { align-items: start; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .row > * { line-height: 20px; } .row .n { color: var(--ink-3); font-size: 11px; text-align: right; }
+  .row .k { font: 500 11px var(--sans); letter-spacing: .08em; color: var(--ink-2); } .row .k i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border: 1px solid var(--ink-3); vertical-align: 0; } .row .k.sot i { background: var(--ink-3); }
+  .row .s { min-width: 0; color: var(--ink-2); line-height: 1.6; } .row .s b { font-weight: 500; color: var(--ink); } .row .s .pj { color: var(--ink-3); }
+  .row .st { color: var(--ink-3); } .row .du { color: var(--ink); }
+  .row.studio .k, .row.studio .s { color: var(--ink-3); } .row.studio .s { font-style: italic; }
+  .wrapv { display: flex; flex-direction: column; gap: 4px; } .wl { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; background: var(--well); }
+  .wv { position: relative; display: flex; height: 40px; } .wv img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid var(--well); }
+  .wv .cov { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); background: #1d232a; border-left: 2px solid var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wv .cov:first-child { border-left: 0; } .wv .cov.none { color: var(--ink-3); background: transparent; font-style: italic; }
+  .wa { position: relative; height: 18px; border-top: 1px solid var(--rule); } .wa span { position: absolute; inset: 0; } .wa i { position: absolute; bottom: 0; background: var(--wave); opacity: .8; } .wa span.off i { opacity: .25; }
+  .rst { display: block; font: 400 10.5px var(--sans); letter-spacing: 0; color: var(--ink-3); margin-top: 2px; } .rst.ok { color: var(--ink-2); }
+  .wa i.rec { opacity: .85; }
+  .scale { display: grid; grid-template-columns: 30px 92px minmax(0,1fr) 64px 64px; column-gap: 12px; padding-top: 6px; } .scale > div { grid-column: 3; display: flex; justify-content: space-between; color: var(--ink-3); font: 10px var(--mono); }
+  .empty { color: var(--ink-3); padding: 40px 0; text-align: center; }
+  /* Prekidač formi, isti u svim formama: Skript, Edit, Pregled, Snimanje. Svaka se otvara u istoj kartici. */
+  .forms { flex: none; display: flex; border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; }
+  .forms .cap { padding: 3px 10px; text-decoration: none; color: var(--ink-3); font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+  .forms .cap + .cap { border-left: 1px solid var(--rule-strong); }
+  .forms a.cap:hover { color: var(--ink); background: var(--raised); } .forms .on { color: #0e1012; background: var(--ink-2); }
+  .forms .off { opacity: .45; pointer-events: none; }
+  /* Zaglavlje je isto u svim formama (Skript, Edit, Pregled, Snimanje). */
+  .top { flex: none; display: flex; align-items: center; gap: 32px; padding: 12px 20px 10px; background: var(--surface); }
+  .top .slug { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+  .top .slug .ttl { min-width: 0; font-size: 17px; font-weight: 600; padding: 2px 0; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+  .count b { font: 500 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; } .count.over b { color: var(--cut); }
+  .count .ro { width: 78px; text-align: right; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 4px; }
+  .forms .cap i { font-style: normal; font-family: var(--mono); margin-right: 6px; opacity: .6; }
+  .peek { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px dashed var(--rule-strong); border-radius: 11px; color: var(--ink-2); text-decoration: none; font-size: 11.5px; }
+  .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><span class="peek on" aria-current="page"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</span><div class="ttl" id="title"></div></div>
+  <div class="count"><span class="cap">Dozvoljeno</span><b class="ro" id="allowed"></b></div>
+  <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
+  <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
+</div>
+<main id="main"></main>
+<script>
+// ------------------------------------------------------------------ podaci (primjer, izmišljeno)
+// Brzina čitanja novinara (riječi u minuti) mjeri se u formi Snimanje OFF-a i vrijedi za procjenu trajanja OFF-a dok se piše.
+const SPEED_KEY = "qnc-wizard-citanje-1", readSpeed = () => { try { const v = JSON.parse(localStorage.getItem(SPEED_KEY)); return v && v.wpm >= 60 && v.wpm <= 260 ? v : null; } catch (e) { return null; } };
+let WPM = (readSpeed() || { wpm: 140 }).wpm; const FPS = 25;
+const KINDS = [
+  { id:"off", label:"OFF", add:"OFF", hint:"Tekst koji novinar čita preko slike" },
+  { id:"sot", label:"IZJAVA", add:"Izjava", clip:true },
+  { id:"standup", label:"STAND-UP", add:"Stand-up", hint:"Tekst javljanja novinara s terena" }
+];
+const LANES = [["text","Tekst"],["v1","V1 slika"],["v2","V2 pokrivalice"],["a1","A1 govor"],["a1l","Razina A1"],
+               ["a2","A2 ton"],["a2l","Razina A2"],["music","Glazba"],["ml","Razina glazbe"],["gfx","Grafika"],["sub","Titl"]];
+function timed(text, startMs) {
+  let t = startMs; const words = text.split(" ").map(w => {
+    const len = w.replace(/[.,!?]/g, "").length || 2, dur = Math.min(680, Math.max(220, len * 62));
+    const end = /[.!?]$/.test(w), pause = end ? 420 : /,$/.test(w) ? 180 : 40;
+    const o = { w, from: t, to: t + dur, end }; t += dur + pause; return o; });
+  return { words, dur: t + 600 };
+}
+function clip(id, name, base, look, text) { const c = timed(text, 700); return { id, name, base, look, words: c.words, dur: c.dur, pic: true, wave: true }; }
+const CLIPS = [
+  clip("c1", "Klip 3798", 10*3600+21*60+30, { bg:"#3b4147", far:"#59626b", px:118, skin:"#85766d", hair:"#2a2726", cloth:"#20252b" },
+    "Naš zavod je za sada primio sedam tisuća četiristo četrdeset doza cjepiva protiv gripe, što predstavlja osamdeset posto naručenih količina. Sljedeću isporuku planiramo dobiti početkom prosinca. Cijepljenje počinje u ponedjeljak u svim ambulantama obiteljske medicine, a prednost imaju kronični bolesnici i stariji od šezdeset pet godina."),
+  clip("c2", "Klip 2676", 11*3600+2*60+5, { bg:"#46423b", far:"#6a6252", px:204, skin:"#8a7a6c", hair:"#4b4640", cloth:"#2b2f36" },
+    "Odaziv je svake godine sve bolji, ljudi su shvatili da je cijepljenje najbolja zaštita. Osobito to vrijedi za one s kroničnim bolestima. Lani smo imali nešto manje od devet tisuća cijepljenih, ove godine očekujemo više."),
+  clip("c3", "Klip 2679", 11*3600+14*60+40, { bg:"#36403d", far:"#566860", px:150, skin:"#8c7d73", hair:"#77706a", cloth:"#3a3136" },
+    "Ja se cijepim svake godine i nikad nisam imala problema. Dođem, to traje dvije minute i mirna sam cijelu zimu."),
+  clip("c4", "Klip 3801", 10*3600+40*60+12, { bg:"#3d3e47", far:"#5c5f70", px:108, skin:"#83756d", hair:"#1f1d1d", cloth:"#e0e3e6" },
+    "Cjepivo je za rizične skupine besplatno. Svi ostali mogu ga kupiti u ljekarni i donijeti svom liječniku, koji će ih cijepiti bez naručivanja.")
+];
+const KEYWORDS = [["hladnjak",6],["kutije cjepiva",9],["laboratorij",4],["liječnik",7],["cijepljenje",8],["ambulanta",6],
+                  ["čekaonica",5],["pacijenti",5],["ljekarna",4],["zgrada zavoda",3],["dostava",2],["ruke, detalj",7]];
+const clipOf = id => CLIPS.find(c => c.id === id) || CLIPS[0];
+// Slika klipa: mutan kadar sugovornika, nacrtan (pravih snimaka u skici nema).
+const frames = new Map();
+function frame(c, t) {
+  const key = c.id + ":" + Math.round(t / 900); if (frames.has(key)) return frames.get(key);
+  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 180; const x = cv.getContext("2d"), L = c.look, sway = Math.sin(t / 1100) * 3;
+  x.fillStyle = L.bg; x.fillRect(0, 0, 320, 180);
+  x.filter = "blur(18px)"; x.fillStyle = L.far; x.fillRect(L.px > 160 ? 30 : 200, 16, 96, 120); x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 140, 320, 60);
+  x.filter = "blur(5px)";
+  x.fillStyle = L.cloth; x.beginPath(); x.ellipse(L.px + sway, 200, 78, 72, 0, 0, 7); x.fill();
+  x.fillStyle = L.skin; x.beginPath(); x.ellipse(L.px + sway, 92 + Math.cos(t / 800) * 1.5, 26, 33, 0, 0, 7); x.fill();
+  x.fillStyle = L.hair; x.beginPath(); x.ellipse(L.px + sway, 72, 28, 22, 0, Math.PI, 2 * Math.PI); x.fill();
+  x.filter = "none"; x.fillStyle = "rgba(10,12,14,.22)"; x.fillRect(0, 0, 320, 180);
+  const url = cv.toDataURL("image/jpeg", .72); frames.set(key, url); return url;
+}
+
+
+const p2 = n => String(n).padStart(2, "0");
+const mmss = s => { s = Math.max(0, Math.round(s)); return p2(Math.floor(s/60)) + ":" + p2(s%60); };
+function tcOf(c, ms) { const f = Math.round(ms / 1000 * FPS) + c.base * FPS, s = Math.floor(f / FPS); return p2(Math.floor(s/3600)) + ":" + p2(Math.floor(s/60)%60) + ":" + p2(s%60) + ":" + p2(f % FPS); }
+const durF = ms => { const f = Math.round(ms/1000*FPS); return mmss(Math.floor(f/FPS)) + ":" + p2(f%FPS); };
+const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const kindOf = s => KINDS.find(k => k.id === s.kind);
+const MK = "";   // M marker u tekstu OFF-a: stoji bilo gdje, i usred riječi, i nije dio teksta
+const clean = t => t.split(MK).join("").replace(/\s+/g, " ").trim();
+const wordsIn = t => (clean(t).match(/\S+/g) || []).length;
+const secOf = s => s.kind === "sot" ? s.parts.reduce((a, p) => a + (p.to - p.from), 0) / 1000 : wordsIn(s.text) / WPM * 60;
+const saidIn = p => clipOf(p.clip).words.filter(w => w.from >= p.from && w.to <= p.to).map(w => w.w).join(" ");
+
+function stretches(s) { const total = wordsIn(s.text) / WPM * 60000, len = t => t.replace(/\s/g, "").length, all = len(clean(s.text)) || 1; let at = 0;
+  return s.text.split(MK).filter(t => len(t)).map(t => { const ms = total * len(t) / all, o = { text: t.replace(/\s+/g, " ").trim(), from: at, dur: ms }; at += ms; return o; }); }
+
+function textSource(s) { const n = (clean(s.text).match(/\S+/g) || []), stepMs = 60000 / WPM;
+  return { name: kindOf(s).label + " " + numOf(s), base: 0, dur: Math.max(1000, n.length * stepMs), pic: false, wave: false, seg: s,
+           words: n.map((w, i) => ({ w, from: i * stepMs, to: i * stepMs + stepMs * .9 })) }; }
+
+// ------------------------------------------------------------------ pregled
+// Forma samo čita prilog iz Skripta; izbor TXT/VIDEO pamti u svom zapisu.
+let S = null; const KEY = "qnc-wizard-script-1", OWN = "qnc-wizard-pregled-1";
+let VIEW = (() => { try { return localStorage.getItem(OWN) === "video" ? "video" : "txt"; } catch (e) { return "txt"; } })();
+function setView(v) { VIEW = v; try { localStorage.setItem(OWN, v); } catch (e) {} draw(); }
+// Snimljeni OFF (forma Snimanje OFF-a): prilog uzima složeni OFF, dio po dio od IN-a do OUT-a, s razinama snimke.
+const REC_KEY = "qnc-wizard-snimanje-1"; let REC = {};
+function recOf(s) { if (s.kind === "sot") return null; const l = (REC[s.id] || []).filter(x => x && x.w0 !== undefined && x.w1 != null), n = wordsIn(s.text); if (!l.length || !n) return null;
+  const pieces = []; let k = 0;
+  while (k < n) { const c = l.map((x, i) => ({ x, i })).filter(o => o.x.w0 <= k && o.x.w1 >= k).sort((a, b) => (b.x.use - a.x.use) || (b.x.w1 - a.x.w1) || (b.i - a.i))[0];
+    if (!c) return { whole: false }; const per = (c.x.outMs - c.x.inMs) / (c.x.w1 - c.x.w0 + 1);
+    pieces.push({ x: c.x, i: c.i, w0: k, w1: c.x.w1, inMs: c.x.inMs + (k - c.x.w0) * per, outMs: c.x.outMs }); k = c.x.w1 + 1; }
+  return { whole: true, pieces, ms: pieces.reduce((a, q) => a + q.outMs - q.inMs, 0) }; }
+// Trajanje segmenta: snimljeni OFF traje koliko snimka, ostalo kako računa Skript.
+const durOf = s => { const r = recOf(s); return r && r.whole ? r.ms / 1000 : secOf(s); };
+const who = s => esc([s.name, s.role].filter(Boolean).join(", "));
+const numOf = s => S.segs.indexOf(s) + 1;
+function fullText(s) { if (s.kind !== "sot") return esc(clean(s.text)) || '<span class="pj">prazno</span>';
+  return (who(s) ? "<b>" + who(s) + "</b> &nbsp; " : "") + s.parts.map(p => esc(saidIn(p))).join(' <span class="pj">/</span> '); }
+const WRAP_S = 20;   // jedan red Wrap timelinea = 20 s, isto mjerilo za sve segmente
+function wrapOf(s) { const d = durOf(s); if (!d) return '<span class="pj">prazno</span>'; const lines = [];
+  for (let a = 0; a < d - .01; a += WRAP_S) { const b = Math.min(d, a + WRAP_S); lines.push(`<div class="wl" style="width:${(b - a) / WRAP_S * 100}%"><div class="wv">${picOf(s, a, b)}</div><div class="wa">${toneOf(s, a, b)}</div></div>`); }
+  return `<div class="wrapv">${lines.join("")}</div>`; }
+// Slika: izjava daje sličice svojih dijelova; OFF dijelove između M markera s izabranom pokrivalicom (V2).
+function picOf(s, a, b) { const span = b - a;
+  if (s.kind === "sot") { const n = Math.max(1, Math.round(span / 1.6)); let out = "";
+    for (let k = 0; k < n; k++) { let t = (a + (k + .5) * span / n) * 1000; for (const p of s.parts) { const L = p.to - p.from; if (t <= L) { out += `<img alt="" src="${frame(clipOf(p.clip), p.from + t)}">`; break; } t -= L; } }
+    return out; }
+  const plan = s.plan || {}, k = durOf(s) * 1000 / (secOf(s) * 1000 || 1); return stretches(s).map((x, i) => { const f = Math.max(a, x.from * k / 1000), e = Math.min(b, (x.from + x.dur) * k / 1000); if (e <= f) return "";
+    const term = (plan[i] || [])[0]; return `<span class="cov${term ? "" : " none"}" style="left:${(f - a) / span * 100}%;width:${(e - f) / span * 100}%">${term ? esc(term) : "bez pokrivalice"}</span>`; }).join(""); }
+// Ton: izjava po riječima prijepisa; OFF blijedo po riječima teksta (snimka dolazi iz Snimanja OFF-a).
+function toneOf(s, a, b) { const span = b - a, out = []; let base = 0, list = [];
+  if (s.kind === "sot") for (const p of s.parts) { clipOf(p.clip).words.filter(w => w.from >= p.from && w.to <= p.to).forEach(w => list.push([base + (w.from - p.from) / 1000, base + (w.to - p.from) / 1000])); base += (p.to - p.from) / 1000; }
+  else { const r = recOf(s);
+    if (r && r.whole) { let at = 0; for (const q of r.pieces) { const lv = q.x.lv || []; for (let ms = q.inMs; ms < q.outMs; ms += 50) { const v = lv[Math.floor(ms / 50)] || 0, t0 = at + (ms - q.inMs) / 1000;
+          if (t0 + .05 > a && t0 < b) out.push(`<i class="rec" style="left:${(Math.max(a, t0) - a) / span * 100}%;width:${.05 / span * 100}%;height:${Math.max(4, v * 100)}%"></i>`); }
+        at += (q.outMs - q.inMs) / 1000; }
+      return `<span>${out.join("")}</span>`; }
+    list = textSource(s).words.map(w => [w.from / 1000, w.to / 1000]); }
+  list.forEach(([f, e], k) => { if (e <= a || f >= b) return; f = Math.max(a, f); e = Math.min(b, e); const h = 40 + 50 * Math.abs(Math.sin(k * 1.7 + 1));
+    out.push(`<i style="left:${(f - a) / span * 100}%;width:${(e - f) / span * 100}%;height:${h}%"></i>`); });
+  return `<span class="${s.kind === "sot" ? "" : "off"}">${out.join("")}</span>`; }
+function row(n, label, sot, body, st, du, cls) { return `<div class="row${cls ? " " + cls : ""}"><span class="n tc">${n}</span><span class="k${sot ? " sot" : ""}"><i></i>${label}</span><span class="s">${body}</span><span class="st tc">${st}</span><span class="du tc">${du}</span></div>`; }
+function draw() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } try { REC = JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch (e) { REC = {}; }
+  const m = document.getElementById("main");
+  if (!S || !S.segs) { headCounts(S, durOf); m.innerHTML = '<div class="empty">Prilog još nije napisan. Otvorite formu Skript.</div>'; return; }
+  let at = 0, h = `<div class="cols cap"><span></span><span>Vrsta</span><span class="sw">Sadržaj<span class="seg2"><button class="${VIEW === "txt" ? "on" : ""}" onclick="setView('txt')" title="Cijeli tekst OFF-ova i izjava">TXT</button><button class="${VIEW === "video" ? "on" : ""}" onclick="setView('video')" title="Svaki segment kao Wrap timeline: slika i ton">VIDEO</button></span></span><span>Početak</span><span>Trajanje</span></div>`;
+  if (VIEW === "txt" && S.intro) h += row("", "NAJAVA", false, esc(S.intro), "", "studio", "studio");
+  for (const s of S.segs) { const k = kindOf(s), d = durOf(s), r = recOf(s), lab = k.clip ? "" : r && r.whole ? `<span class="rst ok">snimljeno${r.pieces.length > 1 ? " · " + r.pieces.length + " dijela" : ""}</span>` : r ? '<span class="rst">dio snimljen</span>' : '<span class="rst">nije snimljeno</span>';
+    h += row(numOf(s), k.label + lab, !!k.clip, VIEW === "video" ? wrapOf(s) : fullText(s), mmss(at), mmss(d)); at += d; }
+  if (VIEW === "txt" && S.outro) h += row("", "ODJAVA", false, esc(S.outro), "", "studio", "studio");
+  if (VIEW === "video") h += `<div class="scale"><div><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span><span>20 s</span></div></div>`;
+  m.innerHTML = h;
+  headCounts(S, durOf); }
+// Kad se prilog u Skriptu promijeni (druga kartica), pregled se osvježi sam.
+addEventListener("storage", e => { if (e.key === KEY || e.key === SPEED_KEY || e.key === REC_KEY) { WPM = (readSpeed() || { wpm: 140 }).wpm; draw(); } });
+draw();
+// Snimanje je u prekidaču formi aktivno tek kad je prilog odobren (Odobreno u Skriptu).
+function formsNav() { const a = document.querySelector('#forms [data-f="snimanje"]'); if (!a) return; let ok = false;
+  try { const p = JSON.parse(localStorage.getItem("qnc-wizard-script-1")); ok = !!(p && p.review && p.review.ok); } catch (e) {}
+  a.classList.toggle("off", !ok); a.title = ok ? "Snimanje OFF-a" : "Snimanje OFF-a: čeka da urednik odobri prilog"; }
+formsNav(); addEventListener("storage", e => { if (e.key === "qnc-wizard-script-1") formsNav(); });
+// Brojači zaglavlja kao u Skriptu; snimljeni OFF računa se trajanjem snimke.
+function headCounts(P, durOf) { const g = id => document.getElementById(id); g("title").textContent = P && P.title || "";
+  if (!P || !P.segs) { g("allowed").textContent = g("used").textContent = g("left").textContent = "—"; return; }
+  const used = P.segs.reduce((a, s) => a + durOf(s), 0), allowed = P.allowed || 0, over = used > allowed + .5;
+  g("allowed").textContent = mmss(allowed); g("used").textContent = mmss(used);
+  g("leftCap").textContent = over ? "Prekoračenje" : "Preostalo"; g("left").textContent = mmss(Math.abs(allowed - used)); g("leftBox").className = "count" + (over ? " over" : ""); }
+</script>
+</body>
+</html>

@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QNC Skript</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Raspored: zaglavlje s brojačima, traka priče, rundown (retci), otvoreni segment = radni stol iznad vremenske osi. */
+  :root {
+    color-scheme: dark;
+    --ground: #0e1012; --surface: #15181b; --raised: #1c2024; --well: #0a0b0d;
+    --rule: #262b30; --rule-strong: #39414a;
+    --ink: #e4e7ea; --ink-2: #9aa3ac; --ink-3: #626b74;
+    --accent: #8fb0cc; --accent-wash: rgba(143,176,204,.16);
+    --cut: #d1524c; --wave: #7c8792; --mark: #d9a441;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ground); color: var(--ink); font: 13px/1.45 var(--sans); display: flex; flex-direction: column; overflow: hidden;
+         -webkit-font-smoothing: antialiased; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--rule-strong); border-radius: 4px; } ::-webkit-scrollbar-track { background: transparent; }
+  .tc { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .cap { font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); }
+  button { font: inherit; font-weight: 500; color: var(--ink); background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 3px;
+           height: 28px; padding: 0 12px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s, color .12s; }
+  button:hover:not(:disabled) { background: #242a30; border-color: #4a545f; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+  button:disabled { color: var(--ink-3); background: transparent; border-color: var(--rule); cursor: default; }
+  button.primary:not(:disabled) { background: var(--ink); color: #0e1012; border-color: var(--ink); }
+  button.primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--ink-2); padding: 0 6px; height: 22px; }
+  button.ghost:hover:not(:disabled) { color: var(--ink); background: var(--raised); border-color: transparent; }
+  input, textarea { font: inherit; color: var(--ink); background: var(--well); border: 1px solid var(--rule); border-radius: 3px; padding: 5px 9px; outline: none; }
+  input:hover, textarea:hover { border-color: var(--rule-strong); }
+  input::placeholder, textarea::placeholder { color: var(--ink-3); }
+
+  /* zaglavlje */
+  .top { flex: none; display: flex; align-items: center; gap: 32px; padding: 12px 20px 10px; background: var(--surface); }
+  .top .slug { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+  .top .slug input { width: 100%; font-size: 17px; font-weight: 600; background: transparent; border-color: transparent; padding: 2px 0; }
+  .top .slug input:focus { border-color: var(--rule-strong); padding-left: 8px; background: var(--well); }
+  .top .slug div { color: var(--ink-3); font-size: 12px; margin-top: 1px; }
+  .count { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+  .count b, .count input { font: 500 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+  .count input { width: 78px; text-align: right; padding: 1px 6px; background: transparent; border-color: var(--rule); }
+  .count.over b { color: var(--cut); }
+  /* traka priče: svaki segment je blok širine svog trajanja */
+  /* najava: izvan priloga, cita je voditelj u studiju, ne ulazi u trajanje */
+  /* najava i odjava: izvan priloga, cita ih voditelj u studiju, ne ulaze u trajanje */
+  .studio { flex: none; display: grid; grid-template-columns: 92px minmax(0,1fr) 60px; column-gap: 16px; align-items: start; padding: 8px 20px; background: var(--surface); }
+  .studio.intro { border-bottom: 1px solid var(--rule); } .studio.outro { border-top: 1px solid var(--rule); margin: 0; } .studio.off { display: none; }
+  /* Najava je tiša od priloga: ne ističe se dok se pišu OFF-ovi i izjave. */
+  .studio.intro .stx { color: var(--ink-2); } .studio.intro .stx:focus { color: var(--ink); }
+  .studio .cap { padding-top: 5px; }
+  .studio .stx { min-height: 26px; max-height: 76px; overflow: auto; outline: none; white-space: pre-wrap; font-size: 15px; line-height: 1.6; color: var(--ink);
+                 padding: 2px 8px; margin-left: -8px; border: 1px solid transparent; border-radius: 3px; cursor: text; }
+  .studio .stx:hover { border-color: var(--rule); } .studio .stx:focus { border-color: var(--rule-strong); background: var(--well); }
+  .studio .stx:empty::before { content: attr(data-hint); color: var(--ink-3); }
+  .studio b { padding-top: 3px; text-align: right; font: 500 15px var(--mono); color: var(--ink-2); }
+
+  /* rundown */
+  .story { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px; }
+  /* dok je segment otvoren: jedna traka za sve skriveno ispred njega */
+  .hid { flex: none; height: 30px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--rule); cursor: pointer; overflow: hidden; white-space: nowrap; }
+  .hid:hover { background: var(--surface); } .hid .cap { margin-right: 6px; } .hid .sum { margin-left: auto; color: var(--ink-3); font-size: 11.5px; padding-left: 12px; }
+  .chip { height: 22px; padding: 0 8px; font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--ink-2); background: transparent; border-color: var(--rule-strong); }
+  .chip.on { color: #0e1012; background: var(--ink-2); border-color: var(--ink-2); } .chip.on span, .chip.on em { color: #2a2f34; }
+  .chip span { color: var(--ink-3); margin-right: 5px; } .chip em { font-style: normal; color: var(--ink-3); margin-left: 6px; font-family: var(--mono); letter-spacing: 0; }
+  /* pokrivalice OFF-a: pojmovi i dijelovi izmedu markera */
+  .cks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  .side label.ck { display: flex; flex-direction: row; align-items: center; gap: 7px; height: 26px; cursor: pointer; color: var(--ink-2); } .ck:hover { color: var(--ink); }
+  .side .ck input { accent-color: var(--accent); margin: 0; padding: 0; width: 14px; height: 14px; flex: none; } .ck span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ck em { font-style: normal; font-size: 10.5px; color: var(--ink-3); }
+  .ck:has(input:checked) { color: var(--ink); }
+  #axis { flex: none; } .seg > #axis { margin-top: auto; }   /* timeline OFF-a stoji dolje, prazan prostor je iznad njega */
+  .plan { display: flex; min-height: 92px; cursor: default; } .pl { min-width: 0; padding: 7px 9px 8px; border-left: 2px solid var(--mark); display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+  .pl:first-child { border-left: 0; } .plh { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .plh b { font: 500 11px var(--mono); color: var(--ink-3); } .plh .tc { font-size: 12px; } .plh .ex { color: var(--ink-3); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+  .plc { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tg { height: 22px; padding: 0 9px; font-size: 11.5px; font-weight: 400; border-radius: 11px; background: transparent; color: var(--ink-3); border-color: var(--rule-strong); }
+  .tg.on { background: var(--accent-wash); color: var(--ink); border-color: var(--accent); }
+  .faintn { color: var(--ink-3); font-size: 11.5px; } .tm { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--mark); } .tm::before { content: "M"; position: absolute; top: 2px; left: 2px; font: 600 9.5px var(--mono); color: #14110a; background: var(--mark); padding: 0 3px; }
+  /* pitanje potpisa preko forme */
+  .ask { position: fixed; inset: 0; z-index: 20; background: rgba(8,9,10,.62); display: flex; align-items: center; justify-content: center; } .ask[hidden] { display: none; }
+  .sheet { width: 420px; max-width: calc(100% - 32px); display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 18px; background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 8px; box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+  .sheet h2 { margin: 0; font-size: 16px; font-weight: 600; } .sheet p { margin: -8px 0 2px; color: var(--ink-3); font-family: var(--mono); font-size: 12px; }
+  .sheet label { display: flex; flex-direction: column; gap: 5px; } .sheet input { height: 34px; font-size: 14px; }
+  .sheet .err { min-height: 18px; color: var(--cut); font-size: 12px; } .sheet .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  /* plutajuci izbornik na dnu */
+  .dock { position: relative; flex: none; margin: 8px 20px 10px; display: flex; align-items: center; gap: 6px; padding: 7px 8px;
+          background: #20252a; border: 1px solid var(--rule-strong); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.55); white-space: nowrap; overflow-x: auto; z-index: 5; }
+  .dock .cap { margin: 0 6px; } .dock .grow { flex: 1; } .dock .sepv { width: 1px; height: 20px; background: var(--rule-strong); margin: 0 6px; flex: none; }
+  .cols, .row { display: grid; grid-template-columns: 30px 92px minmax(0,1fr) 84px 64px 64px; align-items: center; column-gap: 12px; }
+  .cols { flex: none; height: 28px; border-bottom: 1px solid var(--rule); }
+  .cols span:nth-child(n+5), .row .st, .row .du { text-align: right; }
+  .row { flex: none; height: 32px; border-bottom: 1px solid var(--rule); cursor: pointer; position: relative; }
+  .row:hover { background: var(--surface); }
+  .row.open { background: var(--raised); border-bottom-color: transparent; }
+  .row.open::before { content: ""; position: absolute; left: -20px; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+  .row .n { color: var(--ink-3); text-align: right; font-size: 11px; }
+  .row .k { font-size: 11px; font-weight: 600; letter-spacing: .07em; color: var(--ink-2); display: flex; align-items: center; gap: 7px; }
+  .row .k i { width: 7px; height: 7px; border: 1px solid var(--ink-3); } .row .k.sot i { background: var(--ink-2); border-color: var(--ink-2); }
+  .row.open .k { color: var(--ink); }
+  .row .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+  .row .s b { font-weight: 500; color: var(--ink); } .row.open .s { color: var(--ink); } .row .s.none { color: var(--ink-3); font-style: italic; }
+  .row .tools { display: flex; justify-content: flex-end; visibility: hidden; } .row:hover .tools, .row.open .tools { visibility: visible; }
+  .row .st { color: var(--ink-3); } .row .du { color: var(--ink); }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--raised); border-bottom: 1px solid var(--rule-strong); padding: 4px 14px 14px; }
+  .add { flex: none; height: 46px; display: flex; align-items: center; gap: 8px; }
+  .add .cap { margin-right: 6px; }
+  .foot { flex: none; height: 30px; padding: 0 20px; display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--rule);
+          background: var(--surface); color: var(--ink-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+  kbd { font: 500 10.5px var(--mono); color: var(--ink-2); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 1px 5px; margin-right: 5px; }
+  .foot .sp { flex: 1; }
+
+  /* otvoreni segment */
+  .seg { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .work { flex: 1; min-height: 0; display: grid; gap: 12px; }
+  .work.sot { grid-template-columns: var(--mw, 420px) minmax(0,1fr) 300px; }
+  .work.txt { grid-template-columns: minmax(0,1fr) 300px; }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
+  .pane > header { flex: none; height: 34px; display: flex; align-items: center; gap: 18px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+  .pane > header .r { margin-left: auto; color: var(--ink-3); font-size: 11.5px; }
+  .tab { height: 34px; display: flex; align-items: center; color: var(--ink-3); font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab:hover { color: var(--ink-2); } .tab.on { color: var(--ink); border-color: var(--accent); }
+  .scroll { flex: 1; min-height: 0; overflow: auto; }
+
+  .moncol { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .monrow { display: flex; gap: 8px; }
+  .monitor { flex: 1; aspect-ratio: 16/9; background: var(--well) center/cover no-repeat; border: 1px solid var(--rule); position: relative; cursor: pointer; overflow: hidden; }
+  .monitor .name { position: absolute; left: 10px; top: 8px; font-size: 11px; color: rgba(255,255,255,.72); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  .monitor .burn { position: absolute; right: 10px; top: 8px; font-size: 12px; background: rgba(0,0,0,.62); padding: 1px 7px; }
+  .monitor .state { position: absolute; right: 10px; bottom: 10px; font-size: 11px; color: rgba(255,255,255,.72); }
+  .monitor .cg { position: absolute; left: 6%; bottom: 9%; border-left: 3px solid var(--ink); padding: 3px 12px 4px 10px; background: rgba(10,11,13,.78); max-width: 70%; }
+  .monitor .cg b { display: block; font-size: 14px; font-weight: 600; } .monitor .cg span { font-size: 11.5px; color: var(--ink-2); }
+  .meters { width: 9px; display: flex; gap: 1px; } .meters div { flex: 1; background: var(--surface); position: relative; }
+  .meters i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--wave); transition: height .08s linear; }
+  .transport { display: flex; align-items: center; gap: 6px; }
+  .transport .msg { flex: 1; min-width: 0; padding: 0 8px; color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .transport .msg.bad { color: var(--cut); }
+
+  .pool { padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-content: start; }
+  .clip { background: var(--well); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; overflow: hidden; }
+  .clip:hover { border-color: var(--rule-strong); } .clip.on { border-color: var(--accent); }
+  .clip img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  .clip .t { padding: 7px 9px 8px; } .clip .t div:first-child { display: flex; justify-content: space-between; font-weight: 500; }
+  .clip .t p { margin: 3px 0 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .script { padding: 14px 18px 18px; }
+  .sent { display: grid; grid-template-columns: 78px minmax(0,1fr); column-gap: 12px; margin-bottom: 9px; }
+  .sent .at { color: var(--ink-3); font-size: 11px; padding-top: 5px; }
+  .sent p { margin: 0; font-size: 15px; line-height: 1.75; max-width: 64ch; }
+  .w { cursor: pointer; border-radius: 2px; padding: 2px 0; } .w:hover { background: var(--raised); }
+  .w.sel { background: var(--accent-wash); } .w.used { color: var(--ink-3); } .w.now { box-shadow: 0 2px 0 var(--ink); }
+  .w.in::before { content: "["; color: var(--cut); font-weight: 600; margin-right: 3px; } .w.out::after { content: "]"; color: var(--cut); font-weight: 600; margin-left: 3px; }
+
+  .side { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .side label { display: flex; flex-direction: column; gap: 4px; } .side input, .side textarea { width: 100%; }
+  .side hr { width: 100%; border: 0; border-top: 1px solid var(--rule); margin: 4px 0; }
+  .part { display: grid; grid-template-columns: 88px minmax(0,1fr) 20px; gap: 9px; align-items: center; padding: 5px; background: var(--well); border: 1px solid var(--rule); border-radius: 3px; cursor: pointer; }
+  .part:hover { border-color: var(--rule-strong); } .part.on { border-color: var(--accent); }
+  .part img { width: 88px; aspect-ratio: 16/9; object-fit: cover; display: block; }
+  .part b { display: block; font-weight: 500; } .part span { display: block; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+  .join { display: flex; align-items: center; gap: 8px; padding-left: 14px; }
+  .join::before { content: ""; width: 1px; height: 26px; background: var(--rule-strong); }
+  .segctl { display: flex; } .segctl button { height: 22px; padding: 0 9px; font-size: 11.5px; border-radius: 0; background: transparent; color: var(--ink-3); border-color: var(--rule-strong); }
+  .segctl button + button { border-left: 0; } .segctl button:first-child { border-radius: 3px 0 0 3px; } .segctl button:last-child { border-radius: 0 3px 3px 0; }
+  .segctl button.on { background: var(--ink-2); color: #0e1012; border-color: var(--ink-2); }
+  .empty { color: var(--ink-3); font-size: 12px; line-height: 1.5; padding: 6px 2px; }
+  .stat { display: flex; justify-content: space-between; align-items: baseline; } .stat b { font: 500 15px var(--mono); }
+
+  .pane > .txt { flex: 1; min-height: 0; overflow: auto; outline: none; white-space: pre-wrap; font-size: 17px; line-height: 1.7; padding: 16px 20px; cursor: text; }
+  .pane > .txt:empty::before { content: attr(data-hint); color: var(--ink-3); }
+  .mm { display: inline-block; font: 600 11px/16px var(--mono); color: #14110a; background: var(--mark); padding: 0 4px; margin: 0 1px; border-radius: 2px; vertical-align: 2px; user-select: none; cursor: default; }
+  button .mm { margin-right: 4px; vertical-align: 1px; } .mm.tk { background: var(--cut); color: #fff; } .tmsg { color: var(--ink-2); font-size: 12px; }
+
+  /* vremenska os */
+  .tl { flex: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; user-select: none; }
+  .tl > header { height: 40px; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 16px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--rule); font-size: 12px; }
+  .tl > header .hl, .tl > header .hc, .tl > header .hr { display: flex; align-items: center; gap: 20px; min-width: 0; white-space: nowrap; }
+  .tl > header .hc { gap: 12px; } .tl > header .hr { justify-content: flex-end; gap: 8px; }
+  .tl > header .msg { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; } .tl > header .msg.bad { color: var(--cut); }
+  .ptc { font-size: 13px; color: var(--ink); min-width: 96px; text-align: right; }
+  .seggrp { display: flex; } .tl > header .seggrp button { margin: 0; border-radius: 0; min-width: 44px; } .seggrp button + button { border-left: 0; }
+  .seggrp button:first-child { border-radius: 3px 0 0 3px; min-width: 64px; } .seggrp button:last-child { border-radius: 0 3px 3px 0; }  .tl > header b { font-weight: 500; } .tl > header .v { color: var(--ink-2); } .tl > header .v em { font-style: normal; color: var(--ink-3); margin-right: 6px; font-size: 10.5px; letter-spacing: .08em; }
+  .lanes { max-height: 38vh; overflow-y: auto; } .lanes-in { position: relative; }
+  .lane { display: flex; border-top: 1px solid var(--rule); } .lanes-in > .lane:first-child { border-top: 0; }
+  .head { flex: none; width: var(--head); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11.5px; color: var(--ink-2);
+          border-right: 1px solid var(--rule); cursor: pointer; }
+  .head:hover { color: var(--ink); background: var(--raised); } .head em { font-style: normal; color: var(--ink-3); }
+  .cont { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--well); cursor: text; }
+  .lane.fold .head { height: 9px; font-size: 0; } .lane.fold .head em { display: none; } .lane.fold .cont { height: 9px; background: var(--surface); }
+  .ruler .cont { height: 20px; background: var(--surface) repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 2%); background-size: 100% 5px; background-repeat: no-repeat; background-position: bottom; }
+  .ruler span { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule-strong); padding: 2px 0 0 5px; font-size: 10px; color: var(--ink-3); }
+  .strip { display: flex; height: 100%; } .strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid var(--well); opacity: .9; }
+  .tw { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule-strong); padding: 4px 0 0 4px; font-size: 10.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+  .lvl { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--ink-3); }
+  .note { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 10px; font-size: 11px; color: var(--ink-3); }
+  canvas.wavec { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ovl { position: absolute; top: 0; bottom: 0; right: 0; pointer-events: none; }
+  .shade { position: absolute; top: 0; bottom: 0; background: rgba(14,16,18,.68); }
+  .mk { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--cut); }
+  .mk i { position: absolute; top: 3px; font: 500 9.5px var(--mono); font-style: normal; background: var(--cut); color: #fff; padding: 0 4px; border-radius: 0 2px 2px 0; }
+  .mk.o i { right: 1px; border-radius: 2px 0 0 2px; }
+  .ph { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; } .ph::before { content: ""; position: absolute; top: 0; left: -4px; border: 4px solid transparent; border-top: 6px solid #fff; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  /* Glava trake: zatvorena je jedan red (klik je otvara); otvorena ima tri reda: gornji zatvara, srednji je naziv, donji (kod tona) otvara razinu. */
+  .tl .lane .head.open { display: grid; grid-template-rows: 24px minmax(0,1fr) 24px; padding: 0; align-items: stretch; justify-content: stretch; }
+  .hrow { display: flex; align-items: center; gap: 6px; padding: 0 10px; min-width: 0; } .lane.ed .hrow { padding-left: 8px; }
+  .hrow.top, .hrow.bot.can { cursor: pointer; } .hrow.top:hover, .hrow.bot.can:hover { background: var(--surface); }
+  .hrow .hint { font-size: 10px; color: var(--ink-3); letter-spacing: .04em; } .hrow.top .hint { opacity: 0; } .hrow.top:hover .hint, .hrow.bot.can:hover .hint { opacity: 1; color: var(--ink-2); }
+  .hrow.bot.can .hint { opacity: .7; }
+  .fold-h { margin-left: auto; width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; color: var(--ink-3); border-radius: 2px; }
+  .fold-h:hover { color: var(--ink); background: var(--raised); border-color: var(--rule-strong); }
+  .tl.narrow .head { padding: 0; justify-content: center; position: relative; } .tl.narrow .head > *:not(.fold-h):not(.ab) { display: none; }
+  .tl.narrow .fold-h { margin: 0; width: 100%; height: 100%; border-radius: 0; background: var(--accent); border-color: var(--accent); color: #0e1012; font-size: 15px; font-weight: 600; line-height: 1; }
+  .tl.narrow .fold-h:hover { background: var(--ink); border-color: var(--ink); }
+  .tl.narrow .lane.op .head::before { content: ""; position: absolute; left: 0; width: 2px; top: 0; bottom: 0; background: var(--accent); opacity: .8; border-radius: 1px; }
+  .lane .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .lane.shut .cont { background: var(--surface); }
+  .lvlrow .head { justify-content: space-between; padding: 0 6px 0 30px; color: var(--ink-3); font-size: 11px; background: var(--surface); } .lvlrow .nm::before { content: "↳ "; }
+  .lvlrow .cont { background: var(--ground); } .tl.narrow .lvlrow .head { background: var(--surface); }
+  .lb { height: 18px; min-width: 18px; padding: 0 4px; background: transparent; border-color: transparent; color: var(--ink-3); border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; }
+  .lb.tri { width: 20px; }
+  .lb:hover { color: var(--ink); background: var(--raised); border-color: var(--rule-strong); }
+  /* Sklopljeni stupac naziva: svaka traka ima kratku oznaku. */
+  .head > .ab { display: none; } .tl.narrow .head > .ab { display: block; position: relative; z-index: 1; font-family: var(--mono); font-size: 10.5px; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+  .tl.narrow .lane .head.open { display: flex; align-items: center; justify-content: center; } .tl.narrow .lvlrow .head > .ab { color: var(--ink-3); font-size: 9.5px; }
+  .tl.narrow .head > .ab.clef { font-family: "Segoe UI Symbol", "Noto Music", "Apple Symbols", serif; font-size: 15px; line-height: 1; }
+  .tl.narrow .lane.on .head > .ab, .tl.narrow .lane.op .head > .ab { color: var(--ink); }
+  /* Prozor OFF-a podijeljen vodoravno: gore tekst, dolje izbor kadrova za svaki dio između markera (isti prikaz kao traka V2). */
+  .work.txt.one { grid-template-columns: minmax(0,1fr); }
+  /* Tekst OFF-a visok koliko ga ima (najmanje dva retka); prozor ne zauzima prazan prostor. */
+  .work.txt.one { flex: 0 1 auto; min-height: 150px; } .work.txt.one > .pane { min-height: 0; } .work.txt.one .pane > .txt { flex: 0 1 auto; min-height: calc(1.7em + 32px); max-height: 38vh; }
+  .body { overflow: hidden; } .seg > #axis { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; } .seg > #axis > .tl { min-height: 0; display: flex; flex-direction: column; } .seg > #axis .lanes { min-height: 0; }
+  .work.txt.one .choose { max-height: 26vh; }
+  .choose { flex: none; max-height: 40%; min-height: 96px; display: flex; flex-direction: column; border-top: 1px solid var(--rule-strong); }
+  .choose > header { flex: none; height: 34px; display: flex; align-items: center; gap: 18px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+  .choose > header .r { color: var(--ink-3); font-size: 11.5px; } .choose .wish { margin-left: auto; width: 300px; height: 24px; font-size: 12px; }
+  .choose > .scroll { flex: 1; min-height: 0; overflow: auto; background: var(--well); }
+  .pick { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px; } .pick .tg { height: 22px; padding: 0 9px; } .tg em { font-style: normal; font-size: 10px; color: var(--ink-3); margin-left: 6px; } .tg.on em { color: var(--ink-2); }
+  /* Oznake pokrivalica su tihe: neizabrane bez okvira, izabrane tek malo svjetlije. Ne odvlače pažnju od teksta. */
+  .tg { height: 21px; padding: 0 8px; font-size: 11.5px; border-radius: 4px; background: transparent; border: 1px solid transparent; color: var(--ink-3); }
+  .tg:hover { color: var(--ink-2); border-color: var(--rule); }
+  .tg.on { background: rgba(143,176,204,.10); border-color: rgba(143,176,204,.28); color: var(--ink-2); }
+  .tg em { font-size: 9.5px; color: var(--ink-3); opacity: .7; margin-left: 5px; } .tg.on em { color: var(--ink-3); }
+  .pick { gap: 4px 6px; padding: 10px 12px; }
+  /* urednik i snimanje OFF-a */
+  .rvw { color: var(--ink-3); font-size: 11.5px; margin-right: 6px; } .rvw.ok { color: var(--ink-2); }
+  .cap-edit { cursor: text; border-bottom: 1px dashed transparent; } .cap-edit:hover { border-bottom-color: var(--ink-3); }
+  /* Prekidač formi, isti u svim formama: Skript, Edit, Pregled, Snimanje. Svaka se otvara u istoj kartici. */
+  .forms { flex: none; display: flex; border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; }
+  .forms .cap { padding: 3px 10px; text-decoration: none; color: var(--ink-3); font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+  .forms .cap + .cap { border-left: 1px solid var(--rule-strong); }
+  .forms a.cap:hover { color: var(--ink); background: var(--raised); } .forms .on { color: #0e1012; background: var(--ink-2); }
+  .forms .off { opacity: .45; pointer-events: none; }
+  .forms .cap i { font-style: normal; font-family: var(--mono); margin-right: 6px; opacity: .6; }
+  .peek { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px dashed var(--rule-strong); border-radius: 11px; color: var(--ink-2); text-decoration: none; font-size: 11.5px; }
+  .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><span class="cap on" aria-current="page"><i>1</i>Skript</span><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><a class="peek" href="qnc-wizard-pregled.html" title="Pregled cijelog priloga, kad god želite vidjeti kako izgleda: tekst ili slika i ton"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</a><input id="title" spellcheck="false" aria-label="Radni naziv priloga" onchange="S.title=this.value;save()"></div>
+  <div class="count"><span class="cap">Dozvoljeno</span><input id="allowed" aria-label="Dozvoljeno trajanje" onchange="setAllowed(this.value)"></div>
+  <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
+  <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
+</div>
+<div class="studio intro" id="intro" title="Čita voditelj u studiju; ne ulazi u trajanje priloga"><span class="cap">Najava</span>
+  <div class="stx" id="introTxt" contenteditable="true" spellcheck="false" data-hint="Napišite najavu koju voditelj čita u studiju." onpaste="pastePlain(event)" oninput="studioTyped('intro', this.innerText)" onblur="studioLeft('intro')"></div>
+  <b class="tc" id="introRt"></b></div>
+<div class="story" id="story"></div>
+<div class="dock" id="dock"></div>
+<div class="studio outro" id="outro" title="Čita voditelj u studiju; ne ulazi u trajanje priloga"><span class="cap">Odjava</span>
+  <div class="stx" id="outroTxt" contenteditable="true" spellcheck="false" data-hint="Napišite odjavu koju voditelj čita u studiju." onpaste="pastePlain(event)" oninput="studioTyped('outro', this.innerText)" onblur="studioLeft('outro')"></div>
+  <b class="tc" id="outroRt"></b></div>
+<div class="ask" id="ask" hidden onmousedown="if(event.target===this)closeAsk()"></div>
+
+<script>
+// ------------------------------------------------------------------ podaci (primjer, izmišljeno)
+// Brzina čitanja novinara (riječi u minuti) mjeri se u formi Snimanje OFF-a i vrijedi za procjenu trajanja OFF-a dok se piše.
+const SPEED_KEY = "qnc-wizard-citanje-1", readSpeed = () => { try { const v = JSON.parse(localStorage.getItem(SPEED_KEY)); return v && v.wpm >= 60 && v.wpm <= 260 ? v : null; } catch (e) { return null; } };
+let WPM = (readSpeed() || { wpm: 140 }).wpm; const FPS = 25;
+addEventListener("storage", e => { if (e.key === SPEED_KEY) { WPM = (readSpeed() || { wpm: 140 }).wpm; render(); } });
+const KINDS = [
+  { id:"off", label:"OFF", add:"OFF", hint:"Tekst koji novinar čita preko slike" },
+  { id:"sot", label:"IZJAVA", add:"Izjava", clip:true },
+  { id:"standup", label:"STAND-UP", add:"Stand-up", hint:"Tekst javljanja novinara s terena" }
+];
+const LANES = [["text","Tekst"],["v1","V1 slika"],["v2","V2 pokrivalice"],["a1","A1 govor"],["a1l","Razina A1"],
+               ["a2","A2 ton"],["a2l","Razina A2"],["music","Glazba"],["ml","Razina glazbe"],["gfx","Grafika"],["sub","Titl"]];
+function timed(text, startMs) {
+  let t = startMs; const words = text.split(" ").map(w => {
+    const len = w.replace(/[.,!?]/g, "").length || 2, dur = Math.min(680, Math.max(220, len * 62));
+    const end = /[.!?]$/.test(w), pause = end ? 420 : /,$/.test(w) ? 180 : 40;
+    const o = { w, from: t, to: t + dur, end }; t += dur + pause; return o; });
+  return { words, dur: t + 600 };
+}
+function clip(id, name, base, look, text) { const c = timed(text, 700); return { id, name, base, look, words: c.words, dur: c.dur, pic: true, wave: true }; }
+const CLIPS = [
+  clip("c1", "Klip 3798", 10*3600+21*60+30, { bg:"#3b4147", far:"#59626b", px:118, skin:"#85766d", hair:"#2a2726", cloth:"#20252b" },
+    "Naš zavod je za sada primio sedam tisuća četiristo četrdeset doza cjepiva protiv gripe, što predstavlja osamdeset posto naručenih količina. Sljedeću isporuku planiramo dobiti početkom prosinca. Cijepljenje počinje u ponedjeljak u svim ambulantama obiteljske medicine, a prednost imaju kronični bolesnici i stariji od šezdeset pet godina."),
+  clip("c2", "Klip 2676", 11*3600+2*60+5, { bg:"#46423b", far:"#6a6252", px:204, skin:"#8a7a6c", hair:"#4b4640", cloth:"#2b2f36" },
+    "Odaziv je svake godine sve bolji, ljudi su shvatili da je cijepljenje najbolja zaštita. Osobito to vrijedi za one s kroničnim bolestima. Lani smo imali nešto manje od devet tisuća cijepljenih, ove godine očekujemo više."),
+  clip("c3", "Klip 2679", 11*3600+14*60+40, { bg:"#36403d", far:"#566860", px:150, skin:"#8c7d73", hair:"#77706a", cloth:"#3a3136" },
+    "Ja se cijepim svake godine i nikad nisam imala problema. Dođem, to traje dvije minute i mirna sam cijelu zimu."),
+  clip("c4", "Klip 3801", 10*3600+40*60+12, { bg:"#3d3e47", far:"#5c5f70", px:108, skin:"#83756d", hair:"#1f1d1d", cloth:"#e0e3e6" },
+    "Cjepivo je za rizične skupine besplatno. Svi ostali mogu ga kupiti u ljekarni i donijeti svom liječniku, koji će ih cijepiti bez naručivanja.")
+];
+const KEYWORDS = [["hladnjak",6],["kutije cjepiva",9],["laboratorij",4],["liječnik",7],["cijepljenje",8],["ambulanta",6],
+                  ["čekaonica",5],["pacijenti",5],["ljekarna",4],["zgrada zavoda",3],["dostava",2],["ruke, detalj",7]];
+const clipOf = id => CLIPS.find(c => c.id === id) || CLIPS[0];
+// Slika klipa: mutan kadar sugovornika, nacrtan (pravih snimaka u skici nema).
+const frames = new Map();
+function frame(c, t) {
+  const key = c.id + ":" + Math.round(t / 900); if (frames.has(key)) return frames.get(key);
+  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 180; const x = cv.getContext("2d"), L = c.look, sway = Math.sin(t / 1100) * 3;
+  x.fillStyle = L.bg; x.fillRect(0, 0, 320, 180);
+  x.filter = "blur(18px)"; x.fillStyle = L.far; x.fillRect(L.px > 160 ? 30 : 200, 16, 96, 120); x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 140, 320, 60);
+  x.filter = "blur(5px)";
+  x.fillStyle = L.cloth; x.beginPath(); x.ellipse(L.px + sway, 200, 78, 72, 0, 0, 7); x.fill();
+  x.fillStyle = L.skin; x.beginPath(); x.ellipse(L.px + sway, 92 + Math.cos(t / 800) * 1.5, 26, 33, 0, 0, 7); x.fill();
+  x.fillStyle = L.hair; x.beginPath(); x.ellipse(L.px + sway, 72, 28, 22, 0, Math.PI, 2 * Math.PI); x.fill();
+  x.filter = "none"; x.fillStyle = "rgba(10,12,14,.22)"; x.fillRect(0, 0, 320, 180);
+  const url = cv.toDataURL("image/jpeg", .72); frames.set(key, url); return url;
+}
+
+function example() {
+  const c1 = CLIPS[0], c2 = CLIPS[1];
+  return { title: "Cjepivo protiv gripe stiglo u zavod", allowed: 75, open: 3, outro: "Toliko iz zavoda, više u večerašnjem dnevniku.", intro: "Prve doze ovogodišnjeg cjepiva protiv gripe stigle su u županijski zavod. Cijepljenje počinje u ponedjeljak.", lanes: false, op: { text: 1, v1: 1, a1: 1 }, lvl: {}, seq: 8,
+    fold: { v2:1, a1l:1, a2:1, a2l:1, music:1, gfx:1, sub:1 },
+    segs: [
+      { id:2, kind:"off", text:"U hladnjacima zavoda od jutros je više od sedam tisuća doza. Liječnici obiteljske medicine preuzimaju ih već sutra.", wish:"",
+        tags:["hladnjak","kutije cjepiva","liječnik","dostava"], plan:{ 0:["hladnjak","kutije cjepiva"], 1:["liječnik"] } },
+      sot(3, "Ana Primjer", "ravnateljica zavoda", [ { clip:"c1", from:c1.words[0].from, to:c1.words[19].to, join:"Rez" },
+                                                      { clip:"c1", from:c1.words[20].from, to:c1.words[25].to, join:"Smooth" } ]),
+      { id:4, kind:"off", text:"Lani se u županiji cijepilo nešto manje od devet tisuća ljudi. Epidemiolozi ove godine očekuju veći odaziv.", wish:"", tags:["čekaonica","ambulanta","pacijenti"], plan:{} },
+      sot(5, "Marko Uzorak", "epidemiolog", [ { clip:"c2", from:c2.words[0].from, to:c2.words[13].to, join:"Rez" } ]),
+      { id:6, kind:"off", text:"Cjepivo je za rizične skupine besplatno, a ostali ga mogu kupiti u ljekarnama.", wish:"" }
+    ] };
+}
+function sot(id, name, role, parts) {
+  return { id, kind:"sot", name: name||"", role: role||"", parts: parts||[], clip: parts && parts[0] ? parts[0].clip : "c1",
+           tab: parts && parts.length ? "words" : "pool", in:null, out:null, anchor:null, ph:0, focus:null, msg:"", bad:false };
+}
+// Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
+let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
+const UI = ["open", "lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
+function load() { try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : example(); } catch (e) { S = example(); }
+  try { const u = JSON.parse(localStorage.getItem(UI_KEY)); if (u) for (const k of UI) if (k in u) S[k] = u[k]; else if (k === "open") S.open = null; } catch (e) {}
+  if (!S.op) S.op = { text: 1, v1: 1, a1: 1 }; if (!S.lvl) S.lvl = {}; if (S.intro == null) S.intro = ""; if (S.outro == null) S.outro = ""; S.segs = S.segs.filter(x => KINDS.some(k => k.id === x.kind)); if (S.open != null && !seg(S.open)) S.open = null; }
+function save() { const data = {}, ui = {}; for (const k in S) (UI.includes(k) ? ui : data)[k] = S[k];
+  try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }
+// Kad druga forma promijeni prilog (druga kartica), ova ga pročita ponovo; ono što se upravo tipka ne prekida se.
+addEventListener("storage", e => { if (e.key !== KEY) return; const a = document.activeElement; if (a && (a.isContentEditable || a.tagName === "INPUT" || a.tagName === "TEXTAREA")) return; load(); render(); });
+function resetAll() { stop(); S = example(); save(); render(); }
+
+// ------------------------------------------------------------------ vrijeme i brojači
+const p2 = n => String(n).padStart(2, "0");
+const mmss = s => { s = Math.max(0, Math.round(s)); return p2(Math.floor(s/60)) + ":" + p2(s%60); };
+function tcOf(c, ms) { const f = Math.round(ms / 1000 * FPS) + c.base * FPS, s = Math.floor(f / FPS); return p2(Math.floor(s/3600)) + ":" + p2(Math.floor(s/60)%60) + ":" + p2(s%60) + ":" + p2(f % FPS); }
+const durF = ms => { const f = Math.round(ms/1000*FPS); return mmss(Math.floor(f/FPS)) + ":" + p2(f%FPS); };
+const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const kindOf = s => KINDS.find(k => k.id === s.kind);
+const MK = "";   // M marker u tekstu OFF-a: stoji bilo gdje, i usred riječi, i nije dio teksta
+const clean = t => t.split(MK).join("").replace(/\s+/g, " ").trim();
+const wordsIn = t => (clean(t).match(/\S+/g) || []).length;
+// OFF snimljen do kraja (forma Snimanje OFF-a) traje koliko složena snimka; inače koliko traje čitanje teksta.
+const secOf = s => s.kind === "sot" ? s.parts.reduce((a, p) => a + (p.to - p.from), 0) / 1000 : (recSec(s) ?? wordsIn(s.text) / WPM * 60);
+const REC_KEY = "qnc-wizard-snimanje-1"; let REC = (() => { try { return JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch (e) { return {}; } })();
+addEventListener("storage", e => { if (e.key === REC_KEY) { try { REC = JSON.parse(e.newValue) || {}; } catch (x) { REC = {}; } render(); } });
+// Složeni OFF kao u formi za snimanje: dio po dio, od IN-a do OUT-a; null dok nije snimljen cijeli.
+function recPieces(s) { const l = (REC[s.id] || []).filter(x => x && x.w0 !== undefined && x.w1 != null), n = wordsIn(s.text); if (!l.length || !n) return null;
+  const out = []; let k = 0;
+  while (k < n) { const c = l.map((x, i) => ({ x, i })).filter(o => o.x.w0 <= k && o.x.w1 >= k).sort((a, b) => (b.x.use - a.x.use) || (b.x.w1 - a.x.w1) || (b.i - a.i))[0];
+    if (!c) return null; const per = (c.x.outMs - c.x.inMs) / (c.x.w1 - c.x.w0 + 1); out.push({ x: c.x, inMs: c.x.inMs + (k - c.x.w0) * per, outMs: c.x.outMs }); k = c.x.w1 + 1; }
+  return out; }
+function recSec(s) { const p = recPieces(s); return p ? p.reduce((a, q) => a + q.outMs - q.inMs, 0) / 1000 : null; }
+// Razine snimljenog OFF-a svakih 50 ms, redom dijelova (val trake A1).
+function recLevels(s) { const p = recPieces(s); if (!p) return null; const out = [];
+  for (const q of p) for (let ms = q.inMs; ms < q.outMs; ms += 50) out.push((q.x.lv || [])[Math.floor(ms / 50)] ?? .5); return out; }
+const saidIn = p => clipOf(p.clip).words.filter(w => w.from >= p.from && w.to <= p.to).map(w => w.w).join(" ");
+function summary(s) {
+  if (s.kind !== "sot") return esc(clean(s.text));
+  const who = [s.name, s.role].filter(Boolean).join(", ");
+  return (who ? "<b>" + esc(who) + "</b>" : "") + (s.parts.length ? (who ? " &nbsp; " : "") + esc(saidIn(s.parts[0])) + (s.parts.length > 1 ? " …" : "") : "");
+}
+function setAllowed(v) { const m = v.trim().match(/^(\d+):(\d{1,2})$/); S.allowed = m ? +m[1]*60 + +m[2] : (parseInt(v, 10) || S.allowed); save(); times(); }
+// Sve što ovisi o trajanjima: brojači, traka priče, početak i trajanje svakog retka.
+function times() {
+  let at = 0; const counted = S.segs.filter(s => !kindOf(s).studio), used = counted.reduce((a, s) => a + secOf(s), 0), over = used > S.allowed + .5;
+  S.segs.forEach(s => { const st = document.getElementById("st" + s.id), du = document.getElementById("du" + s.id); if (!st) return;
+    if (kindOf(s).studio) { st.textContent = ""; du.textContent = "studio"; du.style.color = "var(--ink-3)"; } else { st.textContent = mmss(at); du.textContent = mmss(secOf(s)); at += secOf(s); } });
+  const g = id => document.getElementById(id);
+  g("title").value = S.title;
+  for (const k of ["intro", "outro"]) { const t = g(k + "Txt"); if (document.activeElement !== t && t.innerText !== S[k]) t.innerText = S[k]; g(k + "Rt").textContent = mmss(wordsIn(S[k]) / WPM * 60); }
+  g("allowed").value = mmss(S.allowed); g("used").textContent = mmss(used);
+  g("leftCap").textContent = over ? "Prekoračenje" : "Preostalo"; g("left").textContent = mmss(Math.abs(S.allowed - used)); g("leftBox").className = "count" + (over ? " over" : "");
+}
+
+// ------------------------------------------------------------------ segmenti
+const seg = id => S.segs.find(s => s.id === id), openSeg = () => seg(S.open);
+// Najava i odjava vide se tek kad postoje ili dok se pišu; gumbi Najava i Odjava u traci izbornika ih otvaraju.
+const studioEdit = { intro: false, outro: false };
+function showStudio() { for (const k of ["intro", "outro"]) { document.getElementById(k).classList.toggle("off", !S[k] && !studioEdit[k]);
+  const b = document.getElementById(k + "Btn"); if (b) b.disabled = !!S[k]; } }
+function startStudio(k) { studioEdit[k] = true; showStudio(); fit(); document.getElementById(k + "Txt").focus(); }
+function studioLeft(k) { if (!S[k]) { studioEdit[k] = false; showStudio(); fit(); } }
+function studioTyped(k, v) { S[k] = v.trimEnd(); save(); showStudio(); document.getElementById(k + "Rt").textContent = mmss(wordsIn(S[k]) / WPM * 60); }
+function toggle(id) { stop(); taken = null; S.open = S.open === id ? null : id; save(); render(); }
+function addSeg(kind) { stop(); const id = S.seq++, at = S.open == null ? S.segs.length : S.segs.findIndex(s => s.id === S.open) + 1;
+  S.segs.splice(at, 0, kind === "sot" ? sot(id) : { id, kind, text:"", wish:"" }); S.open = id; save(); render(); const t = document.getElementById("txt"); if (t) t.focus(); }
+function move(id, d, ev) { ev.stopPropagation(); const i = S.segs.findIndex(s => s.id === id), j = i + d; if (j < 0 || j >= S.segs.length) return;
+  const [x] = S.segs.splice(i, 1); S.segs.splice(j, 0, x); save(); render(); }
+function removeSeg(id, ev) { ev.stopPropagation(); stop(); S.segs = S.segs.filter(s => s.id !== id); if (S.open === id) S.open = null; save(); render(); }
+function typed(v) { const s = openSeg(); s.text = v; save(); times(); const r = document.getElementById("sum" + s.id); r.innerHTML = rowSum(s, true); r.className = "s";
+  document.getElementById("wc").textContent = wordsIn(v); document.getElementById("rt").textContent = mmss(secOf(s)); axis(); }
+// ------------------------------------------------------------------ pokrivalice OFF-a
+// M marker dijeli OFF na dijelove; duljina dijela je orijentacijska duljina pokrivalice. Dio traje koliko
+// njegov udio slova u tekstu (marker smije stajati usred riječi).
+function stretches(s) { const total = secOf(s) * 1000, len = t => t.replace(/\s/g, "").length, all = len(clean(s.text)) || 1; let at = 0;
+  return s.text.split(MK).filter(t => len(t)).map(t => { const ms = total * len(t) / all, o = { text: t.replace(/\s+/g, " ").trim(), from: at, dur: ms }; at += ms; return o; }); }
+const markHTML = `<span class="mm" contenteditable="false" title="M marker: ovdje počinje sljedeća pokrivalica">M</span>`;
+const textHTML = (t, taken) => esc(t).split(MK).map((x, i) => i ? `<span class="mm${taken === i - 1 ? " tk" : ""}" contenteditable="false" title="M marker: desni klik ga uzima">M</span>` + x : x).join("");
+// Uzeti M marker (Ctrl+M ili desni klik): strelice ga micu, Enter sprema, Esc vraca, Delete brise.
+let taken = null;   // { k: koji po redu, was: tekst prije }
+const places = t => { const out = []; for (let i = 0; i < t.length; i++) if (t[i] === MK) out.push(i); return out; };
+function showTaken() { const s = openSeg(), box = document.getElementById("txt"); box.innerHTML = textHTML(s.text, taken ? taken.k : null); box.contentEditable = taken ? "false" : "true";
+  typed(s.text); say2(taken ? "M marker je uzet: ← → ga miču, Enter sprema, Esc vraća, Delete briše." : ""); }
+function say2(t) { const e = document.getElementById("tmsg"); if (e) e.textContent = t; }
+function take(k) { const s = openSeg(); if (k == null || k < 0) return; taken = { k, was: s.text }; document.activeElement && document.activeElement.blur(); showTaken(); }
+function takeNearest() { const s = openSeg(), box = document.getElementById("txt"), sel = getSelection(), ps = places(s.text); if (!ps.length) return;
+  let at = 0; if (sel.rangeCount && box.contains(sel.anchorNode)) { const r = document.createRange(); r.selectNodeContents(box); r.setEnd(sel.anchorNode, sel.anchorOffset); const f = document.createElement("div"); f.appendChild(r.cloneContents()); at = readText(f).length; }
+  let best = 0; ps.forEach((x, i) => { if (Math.abs(x - at) < Math.abs(ps[best] - at)) best = i; }); take(best); }
+function takenKey(e) { if (!["ArrowLeft","ArrowRight","Enter","Escape","Delete","Backspace"].includes(e.key)) return; const s = openSeg(), ps = places(s.text), at = ps[taken.k]; e.preventDefault();
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const to = at + (e.key === "ArrowLeft" ? -1 : 1); if (to < 0 || to >= s.text.length || s.text[to] === MK) return;
+    const a = s.text.split(""); [a[at], a[to]] = [a[to], a[at]]; s.text = a.join(""); save(); return showTaken(); }
+  if (e.key === "Enter") { taken = null; return showTaken(); }
+  if (e.key === "Escape") { s.text = taken.was; taken = null; save(); return showTaken(); }
+  if (e.key === "Delete" || e.key === "Backspace") { s.text = s.text.slice(0, at) + s.text.slice(at + 1); taken = null; save(); return showTaken(); } }
+function textDown(ev) { const box = document.getElementById("txt");
+  if (taken) { ev.preventDefault(); taken = null; return showTaken(); }                       // klik sprema uzeto, kao Enter
+  if (ev.button === 0 && ev.shiftKey) { ev.preventDefault(); const r = document.caretRangeFromPoint(ev.clientX, ev.clientY); if (!r || !box.contains(r.startContainer)) return;
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); box.focus(); addMarker(); } }
+function textMenu(ev) { const m = ev.target.closest && ev.target.closest(".mm"); if (!m) return; ev.preventDefault(); take([...document.querySelectorAll("#txt .mm")].indexOf(m)); }
+function readText(node) { let t = ""; node.childNodes.forEach(n => { if (n.nodeType === 3) t += n.nodeValue; else if (n.classList && n.classList.contains("mm")) t += MK;
+    else if (n.nodeName === "BR") t += "\n"; else t += (t && /DIV|P/.test(n.nodeName) ? "\n" : "") + readText(n); }); return t; }
+function edited() { typed(readText(document.getElementById("txt"))); }
+function addMarker() { const box = document.getElementById("txt"), sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return box.focus();
+  const r = sel.getRangeAt(0); r.deleteContents(); const m = document.createElement("span"); m.className = "mm"; m.contentEditable = "false"; m.textContent = "M";
+  m.title = "M marker: ovdje počinje sljedeća pokrivalica"; r.insertNode(m); r.setStartAfter(m); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); edited(); }
+function pastePlain(ev) { ev.preventDefault(); document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text").replace(/\s+/g, " ")); }
+function tagToggle(term, on) { const s = openSeg(); s.tags = (s.tags || []).filter(t => t !== term); if (on) s.tags.push(term);
+  else Object.keys(s.plan || {}).forEach(k => s.plan[k] = s.plan[k].filter(t => t !== term)); save(); axis(); }
+// Svaki dio između markera ima jednu pokrivalicu: izbor sakrije ostale ponude, ponovni klik na izabranu ih vraća.
+function planToggle(i, term) { const s = openSeg(); s.plan = s.plan || {}; const l = s.plan[i] || []; s.plan[i] = l.includes(term) ? [] : [term]; save(); axis(); }
+function axis() { const a = document.getElementById("axis"), s = openSeg(); if (a && s) { a.innerHTML = timeline(s); drawWave(); }
+  const ch = document.getElementById("choice"); if (ch && s) { const top = ch.scrollTop; ch.innerHTML = pickHTML(s); ch.scrollTop = top; } }
+// Dijelovi OFF-a između M markera, samo na traci V2: svaki dio nudi pojmove izabrane u zajedničkom izborniku ispod teksta.
+function planHTML(s) { const st = stretches(s), total = st.reduce((a, x) => a + x.dur, 0) || 1, tags = s.tags || [], plan = s.plan || {};
+  if (!st.length) return `<div class="note">Napišite tekst OFF-a.</div>`;
+  return `<div class="plan">` + st.map((x, i) => `<div class="pl" style="width:${x.dur / total * 100}%"><div class="plh"><b>${i + 1}</b><span class="tc">${durF(x.dur)}</span><span class="ex">${esc(x.text)}</span></div>
+      <div class="plc">${tags.length ? ((plan[i] || []).filter(t => tags.includes(t)).length ? (plan[i] || []).filter(t => tags.includes(t)) : tags).map(t => `<button class="tg${(plan[i] || []).includes(t) ? " on" : ""}" onclick="event.stopPropagation();planToggle(${i},'${t}')">${esc(t)}</button>`).join("")
+                               : `<span class="faintn">Izaberite pojmove u Pokrivalicama ispod teksta.</span>`}</div></div>`).join("") + `</div>`; }
+// Zajednički izbornik pokrivalica ispod teksta: pojmovi iz analize kadrova, bez podjele markerima.
+function pickHTML(s) { const tags = s.tags || [];
+  return `<div class="pick">${KEYWORDS.map(([t, n]) => `<button class="tg${tags.includes(t) ? " on" : ""}" title="${n} kadrova" onclick="tagToggle('${t}',${!tags.includes(t)})">${esc(t)}<em>${n}</em></button>`).join("")}</div>`; }
+
+// ------------------------------------------------------------------ izjava
+function say(s, msg, bad) { s.msg = msg; s.bad = !!bad; }
+function pickClip(id) { stop(); const s = openSeg(); s.clip = id; s.in = s.out = s.anchor = null; s.ph = 0; s.focus = null; say(s, "Klik na sliku otvara prijepis."); save(); render(); }
+function tab(t) { openSeg().tab = t; save(); render(); }
+function monitorClick() { const s = openSeg(); if (s.tab === "pool") { s.tab = "words"; say(s, "Klik na prvu, pa na zadnju riječ izjave."); save(); render(); } else playPause(); }
+function wordClick(i) { stop(); const s = openSeg(), c = clipOf(s.clip), w = c.words[i];
+  if (s.anchor == null || s.out != null) { s.anchor = i; s.in = w.from; s.out = null; s.ph = w.from; say(s, "IN je postavljen. Klik na zadnju riječ."); }
+  else { const a = Math.min(s.anchor, i), b = Math.max(s.anchor, i); s.in = c.words[a].from; s.out = c.words[b].to; s.ph = s.in; say(s, "Označeno " + durF(s.out - s.in) + "."); }
+  save(); render(); }
+function mark(which) { const s = openSeg(); stop();
+  if (which === "in") { s.in = s.ph; if (s.out != null && s.out <= s.in) s.out = null; } else { if (s.in == null || s.ph <= s.in) return; s.out = s.ph; }
+  s.anchor = null; save(); render(); }
+function addPart() { const s = openSeg(); stop();
+  if (s.in == null || s.out == null) { say(s, "Najprije označite IN i OUT.", true); return render(); }
+  if (!s.parts.length || !s.name.trim()) return askCaption(s);
+  putPart(s); }
+// Potpis se pita prije nego izjava nastane; dio slozene izjave ga ne pita (potpis je izjavin).
+// Potpis se piše pri nastanku izjave; postojeći se uređuje klikom na ime u retku izjave (iznad monitora).
+let capEdit = false;
+function editCaption(ev) { ev.stopPropagation(); const s = openSeg(); if (!s || s.kind !== "sot") return; capEdit = true; askCaption(s); }
+function askCaption(s) { const m = document.getElementById("ask"); m.innerHTML = `<form class="sheet" onsubmit="event.preventDefault();confirmCaption()">
+    <h2>Potpis izjave</h2><p>${capEdit ? s.parts.length + (s.parts.length === 1 ? " dio" : " dijela") : clipOf(s.clip).name + " · " + durF(s.out - s.in)}</p>
+    <label><span class="cap">Ime i prezime</span><input id="askName" autocomplete="off" value="${esc(s.name)}"></label>
+    <label><span class="cap">Funkcija</span><input id="askRole" autocomplete="off" value="${esc(s.role)}"></label>
+    <div class="err" id="askErr"></div>
+    <div class="acts"><button type="button" onclick="closeAsk()">Odustani</button><button type="submit" class="primary">${capEdit ? "Spremi potpis" : "Spremi izjavu"}</button></div></form>`;
+  m.hidden = false; document.getElementById("askName").focus(); }
+// ------------------------------------------------------------------ urednik i snimanje OFF-a
+// Pošalji uredniku samo zove radnju "pošalji"; što ona radi (e-mail, sustav redakcije) odlučuje postavka i pozadinski radnik.
+// Odobreno postavlja novinar ili ga urednik pošalje elektronički (radnik ga upiše); tada se otvara snimanje OFF-ova.
+const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+function reviewNote() { const r = S.review || {}; return r.ok ? `<span class="rvw ok">odobreno ${r.ok}</span>` : r.sent ? `<span class="rvw">poslano uredniku ${r.sent} · čeka odobrenje</span>` : ""; }
+function sendToEditor() { S.review = { sent: hhmm(new Date()) }; save(); render(); }
+// Odobreno otvara zasebnu formu za snimanje OFF-ova (qnc-wizard-snimanje.html); ona čita tekst priloga iz ove forme.
+function approved() { const r = S.review || {}; S.review = Object.assign({}, r, { ok: r.ok || hhmm(new Date()) }); save(); render(); location.href = "qnc-wizard-snimanje.html"; }
+function closeAsk() { capEdit = false; const m = document.getElementById("ask"); m.hidden = true; m.innerHTML = ""; }
+function confirmCaption() { const s = openSeg(), name = document.getElementById("askName").value.trim();
+  if (!name) { document.getElementById("askErr").textContent = "Upišite ime onoga tko govori. Funkcija smije ostati prazna."; return document.getElementById("askName").focus(); }
+  s.name = name; s.role = document.getElementById("askRole").value.trim(); const edit = capEdit; closeAsk();
+  if (edit) { save(); render(); return; } putPart(s); }
+function putPart(s) {
+  s.parts.push({ clip: s.clip, from: s.in, to: s.out, join: "Rez" });
+  say(s, s.parts.length > 1 ? "Dio je dodan. Izjava je složena: izaberite spoj." : "Izjava je dodana."); s.in = s.out = s.anchor = null; save(); render(); }
+function changed(s) { const p = s.focus != null && s.parts[s.focus]; return !!p && s.in != null && s.out != null && (p.clip !== s.clip || p.from !== s.in || p.to !== s.out); }
+function updatePart() { const s = openSeg(); stop(); if (!changed(s)) return; const p = s.parts[s.focus]; p.clip = s.clip; p.from = s.in; p.to = s.out;
+  say(s, "Dio " + (s.focus + 1) + " je ažuriran: " + durF(p.to - p.from) + "."); save(); render(); }
+function removePart(i, ev) { ev.stopPropagation(); const s = openSeg(); s.parts.splice(i, 1); s.focus = null; save(); render(); }
+function setJoin(i, j) { openSeg().parts[i].join = j; save(); render(); }
+function showPart(i) { stop(); const s = openSeg(), p = s.parts[i]; s.clip = p.clip; s.focus = i; s.in = p.from; s.out = p.to; s.anchor = null; s.ph = p.from; s.tab = "words"; say(s, ""); save(); render(); }
+function fullClip() { const s = openSeg(); s.focus = null; s.in = s.out = s.anchor = null; save(); render(); }
+function caption(f, v) { const s = openSeg(); s[f] = v; save(); document.getElementById("sum" + s.id).innerHTML = rowSum(s, true) || "prazno";
+  const cg = document.getElementById("cg"); if (cg) { cg.style.display = s.name.trim() ? "" : "none"; cg.innerHTML = "<b>" + esc(s.name) + "</b><span>" + esc(s.role) + "</span>"; } }
+// Pogled osi: cijeli klip, ili dio izjave s rubom 1/13 prozora sa svake strane.
+function view(s) { const c = clipOf(s.clip); if (s.focus == null || !s.parts[s.focus]) return [0, c.dur];
+  const p = s.parts[s.focus], m = (p.to - p.from) / 11; return [Math.max(0, p.from - m), Math.min(c.dur, p.to + m)]; }
+const pct = (t, v) => (t - v[0]) / (v[1] - v[0]) * 100;
+
+// ------------------------------------------------------------------ reprodukcija
+let playing = null, last = 0;
+function playPause() { if (playing) return stop(); const s = openSeg(); if (!s || s.kind !== "sot") return;
+  const c = clipOf(s.clip), has = s.in != null && s.out != null;
+  if (has && (s.ph < s.in || s.ph >= s.out - 20)) s.ph = s.in; else if (s.ph >= c.dur - 20) s.ph = 0;
+  playing = { end: has && s.ph < s.out ? s.out : c.dur }; last = performance.now(); requestAnimationFrame(tick); live(); }
+function stop() { if (playing) { playing = null; save(); live(); } }
+function tick(now) { if (!playing) return; const s = openSeg(); if (!s) return stop();
+  s.ph += now - last; last = now; if (s.ph >= playing.end) { s.ph = playing.end; live(); return stop(); } live(); requestAnimationFrame(tick); }
+// Playhead skače na razmak između dviju riječi (sredina tišine među njima): Ctrl+Alt+strelice ili gumbi uz +1.
+function jumpGap(d) { const s = openSeg(); if (!s || s.kind !== "sot") return; const w = clipOf(s.clip).words; stop();
+  const gaps = w.slice(1).map((q, i) => (w[i].to + q.from) / 2), at = s.ph;
+  const to = d > 0 ? gaps.find(g => g > at + 1) : [...gaps].reverse().find(g => g < at - 1); if (to == null) return; s.ph = to; save(); live(); }
+function step(ms) { const s = openSeg(); stop(); s.ph = Math.max(0, Math.min(clipOf(s.clip).dur, s.ph + ms)); save(); live(); }
+function seek(ev) { const s = openSeg(); if (!s || s.kind !== "sot") return; const r = ev.currentTarget.getBoundingClientRect(), v = view(s); stop();
+  s.ph = Math.max(v[0], Math.min(v[1], v[0] + (ev.clientX - r.left) / r.width * (v[1] - v[0]))); save(); live(); }
+// Ono što se mijenja dok svira, bez ponovnog crtanja svega.
+function live() { const s = openSeg(), g = id => document.getElementById(id); if (!s || s.kind !== "sot" || !g("burn")) return; const c = clipOf(s.clip), v = view(s);
+  g("burn").textContent = tcOf(c, s.ph); g("bplay").textContent = playing ? "Stani" : "Pusti";
+  g("mon").style.backgroundImage = `url(${frame(c, s.ph)})`;
+  const i = c.words.findIndex(w => s.ph >= w.from && s.ph < w.to + 40), talk = playing && i >= 0;
+  g("m1").style.height = (talk ? 52 + Math.abs(Math.sin(s.ph * .021)) * 34 : playing ? 5 : 0) + "%"; g("m2").style.height = (playing ? 12 + Math.abs(Math.sin(s.ph * .004)) * 6 : 0) + "%";
+  document.querySelectorAll(".w.now").forEach(e => e.classList.remove("now")); const we = g("w" + i); if (we) we.classList.add("now");
+  const x = pct(s.ph, v), ph = g("ph"); if (ph) { ph.style.left = x + "%"; ph.style.display = x < 0 || x > 100 ? "none" : ""; } }
+
+// ------------------------------------------------------------------ vremenska os
+let TL = null;   // što je na osi: izvor i pogled, za crtanje vala
+function textSource(s) { const n = (clean(s.text).match(/\S+/g) || []), lv = recLevels(s), stepMs = lv && n.length ? lv.length * 50 / n.length : 60000 / WPM;
+  return { name: kindOf(s).label + " " + numOf(s), base: 0, dur: Math.max(1000, n.length * stepMs), pic: false, wave: !!lv, levels: lv, seg: s,
+           words: n.map((w, i) => ({ w, from: i * stepMs, to: i * stepMs + stepMs * .9 })) }; }
+function strip(c, v, n) { let h = '<div class="strip">'; for (let i = 0; i < n; i++) h += `<img alt="" src="${frame(c, v[0] + (v[1]-v[0]) * (i + .5) / n)}">`; return h + "</div>"; }
+function laneBody(id, c, v) {
+  if (id === "text") return c.words.filter(w => w.to > v[0] && w.from < v[1]).map(w => `<div class="tw" style="left:${pct(w.from, v)}%;width:${pct(w.to, v) - pct(w.from, v)}%">${esc(w.w)}</div>`).join("");
+  if (id === "v1") return c.pic ? strip(c, v, 16) : `<div class="note">bez slike: pokriva se pokrivalicama</div>`;
+  if (id === "a1") return c.wave ? `<canvas class="wavec"></canvas>` : `<div class="note">OFF još nije snimljen</div>`;
+  if (id === "v2" && c.seg) return planHTML(c.seg);
+  if (id === "a1l" || id === "a2l") return `<div class="lvl"></div>`;
+  return "";
+}
+// Razina tona je podizbornik svoje trake tona. Trake (kad su crte otvorene): zatvorena je jedan red, klik je otvara na tri reda.
+const LEVEL = { a1: "a1l", a2: "a2l", music: "ml" }, IS_LVL = id => Object.values(LEVEL).includes(id), BTN = 24;
+const laneName = id => (LANES.find(l => l[0] === id) || [id, id])[1], TRI_UP = `<svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 0.5 8.5 6.5H0.5Z" fill="currentColor"/></svg>`;
+function headClick(id) { if (S.narrow) { if (S.op[id]) return closeLane(id); } else if (S.op[id]) return; S.op[id] = 1; save(); render(); }
+function closeLane(id, ev) { if (ev) ev.stopPropagation(); delete S.op[id]; save(); render(); }
+function levelLane(id, on, ev) { ev.stopPropagation(); S.lvl[id] = on; save(); render(); }
+function foldHeads() { S.narrow = !S.narrow; save(); render(); }
+function laneRow(id, c, v, own) {
+  const open = own || !!S.op[id], tone = !!LEVEL[id], lvOn = open && tone && !!S.lvl[id], name = laneName(id);
+  const head = !open ? `<div class="head" onclick="headClick('${id}')" title="${name}: klik otvara traku">${AB(id)}<span class="nm">${name}</span></div>`
+    : own ? `<div class="head" style="cursor:default" title="${name}">${AB(id)}<span class="nm">${name}</span></div>`
+    : `<div class="head open" onclick="headClick('${id}')" title="${name}">${AB(id)}<div class="hrow top" onclick="closeLane('${id}',event)" title="Zatvori traku"><span class="hint">▴ zatvori</span></div>
+      <div class="hrow mid" onclick="event.stopPropagation()"><span class="nm" style="flex:1">${name}</span>${tone && !lvOn ? `<button class="lb tri" title="Otvori traku za kontrolu razine tona" onclick="levelLane('${id}',true,event)"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 6.5 8.5 0.5H0.5Z" fill="currentColor"/></svg></button>` : ""}</div>
+      <div class="hrow bot" onclick="event.stopPropagation()"></div></div>`;
+  const lv = lvOn ? `<div class="lane lvlrow"><div class="head" style="cursor:default" title="${laneName(LEVEL[id])}">${AB(LEVEL[id])}<span class="nm">${laneName(LEVEL[id])}</span><button class="lb" title="Zatvori traku razine" onclick="levelLane('${id}',false,event)">${TRI_UP}</button></div>
+    <div class="cont" style="height:${3 * BTN}px" onclick="seek(event)"><div class="lvl"></div></div></div>` : "";
+  return `<div class="lane${open ? " op" : " shut"}">${head}<div class="cont" style="${own ? "min-height:92px" : "height:" + (open ? 3 * BTN : BTN) + "px"}" onclick="seek(event)">${open ? laneBody(id, c, v) : ""}</div></div>` + lv;
+}
+// Kratke oznake traka za sklopljeni stupac naziva (violinski ključ za glazbu).
+const SHORT = { text: "Tx", v1: "V1", v2: "V2", a1: "A1", a2: "A2", music: "𝄞", gfx: "CG", sub: "Ti", a1l: "dB", a2l: "dB", ml: "dB" };
+const AB = id => `<span class="ab${id === "music" ? " clef" : ""}">${SHORT[id] || ""}</span>`;
+const HEIGHT = { text: 24, v1: 52, a1: 44, a1l: 22, a2l: 22 };
+function timeline(s) {
+  const isSot = s.kind === "sot", c = isSot ? clipOf(s.clip) : textSource(s), v = isSot ? view(s) : [0, c.dur], sel = isSot && s.in != null && s.out != null;
+  TL = { c, v, s }; const head = S.lanes ? (S.narrow ? 32 : 136) : 0;
+  let h = `<div class="tl${S.lanes && S.narrow ? " narrow" : ""}" style="--head:${head}px"><header><div class="hl"><b>${esc(c.name)}</b>`
+    + (isSot ? `<span class="v tc"><em>IN</em>${s.in != null ? tcOf(c, s.in) : "—"}</span><span class="v tc"><em>OUT</em>${s.out != null ? tcOf(c, s.out) : "—"}</span><span class="v tc"><em>TRAJANJE</em>${sel ? durF(s.out - s.in) : "—"}</span>`
+             : `<span class="v tc"><em>ČITANJE</em>${mmss(secOf(s))}</span><span class="v tc"><em>POKRIVALICE</em>${stretches(s).length}</span>`)
+    + (isSot && s.msg ? `<span class="msg${s.bad ? " bad" : ""}">${esc(s.msg)}</span>` : "") + `</div>`
+    + `<div class="hc">${isSot ? `<span class="tc ptc" id="burn" title="Playhead"></span><div class="seggrp"><button id="bplay" onclick="playPause()">Pusti</button><button onclick="step(-40)" title="Slika natrag">−1</button><button onclick="step(40)" title="Slika naprijed">+1</button><button onclick="jumpGap(-1)" title="Prethodni razmak između riječi (Ctrl+Alt+←)"><svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1v8M10.5 1 4 5l6.5 4Z" fill="currentColor" stroke="currentColor" stroke-width="1"/></svg></button><button onclick="jumpGap(1)" title="Sljedeći razmak između riječi (Ctrl+Alt+→)"><svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true"><path d="M11 1v8M1.5 1 8 5 1.5 9Z" fill="currentColor" stroke="currentColor" stroke-width="1"/></svg></button><button onclick="mark('in')" title="IN na playhead (I)">IN</button><button onclick="mark('out')" title="OUT na playhead (O)">OUT</button></div>` : ""}</div>`
+    + `<div class="hr">${isSot ? `<button class="primary" ${sel ? "" : "disabled"} title="Označeni IN-OUT postaje izjava, ili novi dio izjave (Enter)" onclick="addPart()">Dodaj izjavu</button>
+         <button ${changed(s) ? "" : "disabled"} title="Prikazani dio dobiva novi IN i OUT" onclick="updatePart()">Ažuriraj</button>` : ""}
+       ${isSot && s.focus != null ? `<button class="ghost" onclick="fullClip()">Cijeli klip</button>` : ""}
+       <button class="ghost" onclick="S.lanes=!S.lanes;save();render()">${S.lanes ? "Sažmi crte" : "Otvori crte"}</button></div></header><div class="lanes"><div class="lanes-in">`;
+  let ruler = ""; for (let i = 0; i < 10; i++) ruler += `<span class="tc" style="left:${i*10}%">${tcOf(c, v[0] + (v[1]-v[0]) * i / 10).slice(3)}</span>`;
+  h += `<div class="lane ruler">${S.lanes ? `<div class="head" style="cursor:default"><button class="fold-h" onclick="foldHeads()" title="${S.narrow ? "Otvori nazive traka" : "Sklopi nazive traka u tanku traku (više mjesta za timeline)"}">${S.narrow ? "›" : "‹"}</button></div>` : ""}<div class="cont" onclick="seek(event)">${ruler}</div></div>`;
+  if (S.lanes) LANES.filter(l => !IS_LVL(l[0])).forEach(([id]) => { h += laneRow(id, c, v, !isSot && id === "v2"); });
+  else for (const [id] of LANES.filter(l => isSot ? l[0] === "v1" || l[0] === "a1" : l[0] === "v2")) { const own = !isSot && id === "v2";
+    h += `<div class="lane"><div class="cont" style="${own ? "min-height:92px" : "height:" + (HEIGHT[id] || 22) + "px"}" onclick="seek(event)">${laneBody(id, c, v)}</div></div>`; }
+  if (isSot) { h += `<div class="ovl" style="left:${head}px">`;
+    if (sel) h += `<div class="shade" style="left:0;width:${Math.max(0, pct(s.in, v))}%"></div><div class="shade" style="right:0;width:${Math.max(0, 100 - pct(s.out, v))}%"></div>`;
+    if (s.in != null) h += `<div class="mk" style="left:${pct(s.in, v)}%"><i>IN</i></div>`;
+    if (s.out != null) h += `<div class="mk o" style="left:${pct(s.out, v)}%"><i>OUT</i></div>`;
+    h += `<div class="ph" id="ph"></div></div>`; }
+  else { h += `<div class="ovl" style="left:${head}px">` + stretches(s).slice(1).map(x => `<div class="tm" style="left:${pct(x.from, v)}%"></div>`).join("") + `</div>`; }
+  return h + `</div></div></div>`;
+}
+// Val kao popunjeno polje; na početku svake riječi prazna crta, da se vidi gdje riječ počinje.
+function drawWave() { const cv = document.querySelector("canvas.wavec"); if (!cv || !TL) return; const { c, v } = TL, d = devicePixelRatio || 1;
+  const w = cv.clientWidth, hh = cv.clientHeight; if (!w || !hh) return; cv.width = w * d; cv.height = hh * d; const x = cv.getContext("2d"); x.scale(d, d);
+  const amp = t => { if (c.levels) return Math.max(.02, c.levels[Math.min(c.levels.length - 1, Math.max(0, Math.floor(t / 50)))] || 0);   // snimljeni OFF: razine snimke
+    const k = c.words.find(q => t >= q.from && t <= q.to), n = .5 + .5 * Math.abs(Math.sin(t * .019) * Math.sin(t * .0053 + 1.1));
+    return k ? (.28 + .62 * n) * Math.pow(Math.sin(Math.PI * (t - k.from) / (k.to - k.from)), .35) : .025 + .02 * n; };
+  x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--wave"); x.beginPath(); x.moveTo(0, hh);
+  for (let px = 0; px <= w; px++) x.lineTo(px, hh - amp(v[0] + (v[1]-v[0]) * px / w) * (hh - 2)); x.lineTo(w, hh); x.closePath(); x.fill();
+  c.words.forEach(q => { if (q.from < v[0] || q.from > v[1]) return; const px = Math.round((q.from - v[0]) / (v[1]-v[0]) * w); x.clearRect(px, 0, 1, hh); }); }
+
+// ------------------------------------------------------------------ crtanje
+function statement(s) {
+  const c = clipOf(s.clip), sel = s.in != null && s.out != null, used = s.parts.filter(p => p.clip === c.id);
+  let center;
+  if (s.tab === "pool") center = `<div class="scroll"><div class="pool">${CLIPS.map(k => `<div class="clip${k.id === s.clip ? " on" : ""}" onclick="pickClip('${k.id}')"><img alt="" src="${frame(k, 1200)}">
+      <div class="t"><div><span>${k.name}</span><span class="tc">${mmss(k.dur/1000)}</span></div><p>${esc(k.words.slice(0, 14).map(w => w.w).join(" "))}…</p></div></div>`).join("")}</div></div>`;
+  else { let rows = "", cur = [], from = null;
+    c.words.forEach((w, i) => { if (from == null) from = w.from;
+      const inSel = sel && w.from >= s.in && w.to <= s.out, u = !inSel && used.some(p => w.from >= p.from && w.to <= p.to);
+      cur.push(`<span id="w${i}" class="w${inSel ? " sel" : ""}${u ? " used" : ""}${s.in != null && w.from === s.in ? " in" : ""}${sel && w.to === s.out ? " out" : ""}" onclick="wordClick(${i})">${esc(w.w)}</span>`);
+      if (w.end || i === c.words.length - 1) { rows += `<div class="sent"><span class="at tc">${tcOf(c, from).slice(3)}</span><p>${cur.join(" ")}</p></div>`; cur = []; from = null; } });
+    center = `<div class="scroll"><div class="script">${rows}</div></div>`; }
+  let parts = "";
+  s.parts.forEach((p, i) => { const pc = clipOf(p.clip);
+    if (i > 0) parts += `<div class="join"><span class="cap">Spoj</span><div class="segctl">${["Rez","Smooth","Blic"].map(j => `<button class="${p.join === j ? "on" : ""}" onclick="setJoin(${i},'${j}')">${j}</button>`).join("")}</div></div>`;
+    parts += `<div class="part${s.focus === i ? " on" : ""}" onclick="showPart(${i})" title="Pokaži dio na osi"><img alt="" src="${frame(pc, p.from)}">
+      <div><b>${i+1}. ${pc.name}</b><span class="tc">${tcOf(pc, p.from).slice(3)} – ${tcOf(pc, p.to).slice(3)}</span><span class="tc">${durF(p.to - p.from)}</span></div>
+      <button class="ghost" title="Ukloni dio" onclick="removePart(${i},event)">×</button></div>`; });
+  return `<div class="seg"><div class="work sot">
+    <div class="moncol"><div class="monrow"><div class="monitor" id="mon" onclick="monitorClick()" title="${s.tab === "pool" ? "Otvori prijepis" : "Pusti ili stani"}">
+</div>
+        <div class="meters" title="A1, A2"><div><i id="m1"></i></div><div><i id="m2"></i></div></div></div>
+</div>
+    <div class="pane"><header><span class="tab${s.tab === "pool" ? " on" : ""}" onclick="tab('pool')">Sve</span><span class="tab${s.tab === "words" ? " on" : ""}" onclick="tab('words')">Prijepis</span>
+      <span class="r">${s.tab === "pool" ? CLIPS.length + " klipa" : c.name + " · " + mmss(c.dur/1000)}</span></header>${center}</div>
+    <div class="pane"><header><span class="cap">${s.parts.length > 1 ? "Složena izjava" : "Izjava"}</span><span class="r tc">${mmss(secOf(s))}</span></header>
+      <div class="scroll"><div class="side">
+        <span class="cap">Dijelovi</span>${parts || `<div class="empty">Izjava još nema dijelova. Izaberite klip, označite prvu i zadnju riječ, pa „Dodaj izjavu".</div>`}
+      </div></div></div></div>${timeline(s)}</div>`;
+}
+function textSeg(s, k) {
+  const choose = k.studio ? "" : `<div class="choose"><header><span class="cap">Pokrivalice</span><span class="r">pojmovi iz analize kadrova · izabrani se nude na traci V2, za svaki dio između markera</span>
+      <input id="wish" class="wish" placeholder="Drugo što želim (kadar kojeg nema na popisu)" value="${esc(s.wish || "")}" oninput="openSeg().wish=this.value;save()"></header>
+      <div class="scroll" id="choice">${pickHTML(s)}</div></div>`;
+  return `<div class="seg"><div class="work txt one">
+    <div class="pane"><header><span class="cap">Tekst za čitanje</span>${k.studio ? "" : `<button class="ghost" title="Dodaje M marker na mjesto kursora, i usred riječi. Mišem: Shift + klik u tekst. Ctrl+M ili desni klik uzima marker." onmousedown="event.preventDefault()" onclick="addMarker()"><span class="mm">M</span> marker</button><span class="tmsg" id="tmsg"></span>`}
+        <span class="r tc"><span id="wc">${wordsIn(s.text)}</span> riječi · <span title="${readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a"}">${WPM} r/min</span> · čitanje <span id="rt">${mmss(secOf(s))}</span></span></header>
+      <div class="txt" id="txt" contenteditable="true" spellcheck="false" data-hint="${k.hint}" oninput="edited()" onpaste="pastePlain(event)" onmousedown="textDown(event)" oncontextmenu="textMenu(event)">${textHTML(s.text)}</div>${choose}</div></div>
+    ${k.studio ? "" : `<div id="axis">${timeline(s)}</div>`}</div>`;
+}
+const numOf = s => kindOf(s).studio ? "" : S.segs.filter(x => !kindOf(x).studio).indexOf(s) + 1;
+// Gornji red pokazuje uvijek sve segmente priloga; otvoreni je istaknut. Donja traka pokazuje one koji slijede.
+function chip(s, on) { const st = kindOf(s).studio; return `<button class="chip${on ? " on" : ""}" title="${on ? "Otvoreni segment: klik ga zatvara" : "Otvori segment"}" onclick="event.stopPropagation();toggle(${s.id})">${st ? "" : `<span>${numOf(s)}</span>`}${kindOf(s).label}<em>${st ? "studio" : mmss(secOf(s))}</em></button>`; }
+const who = s => esc([s.name, s.role].filter(Boolean).join(", "));
+// Otvoreni segment u retku ne ponavlja svoj tekst: izjava pokazuje samo potpis, OFF ništa.
+const rowSum = (s, open) => open ? (s.kind === "sot" && who(s) ? `<b class="cap-edit" title="Uredi potpis" onclick="editCaption(event)">${who(s)}</b>` : "") : summary(s);
+function rowOf(s, i, open) { const k = kindOf(s), sum = rowSum(s, open);
+  return `<div class="row${open ? " open" : ""}" onclick="toggle(${s.id})"><span class="n tc">${numOf(s)}</span><span class="k${k.clip ? " sot" : ""}"><i></i>${k.label}</span>
+    <span class="s${sum ? "" : " none"}" id="sum${s.id}">${sum || (open ? "" : "prazno")}</span>
+    <span class="tools"><button class="ghost" title="Pomakni gore" onclick="move(${s.id},-1,event)">↑</button><button class="ghost" title="Pomakni dolje" onclick="move(${s.id},1,event)">↓</button><button class="ghost" title="Ukloni segment" onclick="removeSeg(${s.id},event)">×</button></span>
+    <span class="st tc" id="st${s.id}"></span><span class="du tc" id="du${s.id}"></span></div>`; }
+function render() {
+  const at = S.segs.findIndex(s => s.id === S.open), cur = S.segs[at]; let h = "", after = "";
+  if (!cur) { h = `<div class="cols cap"><span></span><span>Vrsta</span><span>Sadržaj</span><span></span><span>Početak</span><span>Trajanje</span></div>`
+      + `<div class="scroll">` + S.segs.map((s, i) => rowOf(s, i, false)).join("") + `</div>`; }
+  else { const before = S.segs.slice(0, at), k = kindOf(cur);
+    h = `<div class="hid" title="Zatvori segment i pokaži cijeli prilog" onclick="toggle(${cur.id})"><span class="cap">Prilog</span>`
+      + S.segs.map(s => chip(s, s === cur)).join("")
+      + `<span class="sum">${before.some(s => !kindOf(s).studio) ? "prilog do ovdje " + mmss(before.filter(s => !kindOf(s).studio).reduce((a, s) => a + secOf(s), 0)) : ""}</span></div>`
+      + rowOf(cur, at, true) + `<div class="body">${k.clip ? statement(cur) : textSeg(cur, k)}</div>`;
+    const rest = S.segs.slice(at + 1);
+    after = `<span class="cap">Iza</span>` + (rest.length ? rest.map(s => chip(s)).join("") : `<span class="empty">kraj priloga</span>`); }
+  document.getElementById("story").innerHTML = h;
+  document.getElementById("dock").innerHTML = after + `<span class="grow"></span><span class="cap">${cur ? "Dodaj iza" : "Dodaj"}</span>` + KINDS.map(k => `<button onclick="addSeg('${k.id}')">${k.add}</button>`).join("")
+    + `<span class="sepv"></span><button id="introBtn" title="Najava: čita voditelj u studiju prije priloga" ${S.intro ? "disabled" : ""} onclick="startStudio('intro')">Najava</button><button id="outroBtn" title="Odjava: čita voditelj u studiju nakon priloga" ${S.outro ? "disabled" : ""} onclick="startStudio('outro')">Odjava</button>`
+    + `<span class="sepv"></span>${reviewNote()}<button id="sendBtn" title="Šalje tekst priloga uredniku na pregled; kako se šalje (e-mail ili drugo) kaže postavka, šalje pozadinski radnik" onclick="sendToEditor()">${S.review && S.review.sent ? "Pošalji ponovo" : "Pošalji uredniku"}</button>`
+    + `<button class="primary" id="okBtn" ${S.review && (S.review.sent || S.review.ok) ? "" : "disabled"} title="Urednik je odobrio prilog: otvara snimanje OFF-ova" onclick="approved()">Odobreno</button>`;
+  showStudio(); times(); fit(); live();
+}
+// Monitor je visok koliko ostane iznad osi; širina ide po 16:9.
+function fit() { const w = document.querySelector(".work.sot"); if (w) { const seg = w.parentElement, tl = seg.querySelector(".tl");
+    const free = seg.clientHeight - tl.offsetHeight - 12; w.style.setProperty("--mw", Math.round(Math.max(260, Math.min(free * 16 / 9 + 22, seg.clientWidth * .5) * .81))   /* monitor 81 % prijašnjeg, omjer 16:9 ostaje */ + "px");
+    // radni stol visok koliko monitor, pa timeline stoji odmah ispod monitora
+    const col = w.querySelector(".moncol"); w.style.flex = "none"; w.style.height = ""; if (col) { const kids = [...col.children], gap = 10;
+      w.style.height = Math.round(kids.reduce((a, c) => a + c.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1)) + "px"; } }
+  drawWave(); }
+addEventListener("resize", fit);
+addEventListener("keydown", e => {
+  const el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  if (taken) return takenKey(e);
+  if (el && el.id === "txt" && e.ctrlKey && !e.shiftKey && (e.key === "m" || e.key === "M")) { e.preventDefault(); return takeNearest(); }
+  if (!document.getElementById("ask").hidden) { if (e.key === "Escape") closeAsk(); return; }
+  if (e.key === "Escape") { if (typing) return el.blur(); const s = openSeg(); if (s && s.kind === "sot" && s.focus != null) return fullClip(); if (s) toggle(s.id); return; }
+  if (typing) return; const s = openSeg(); if (!s || s.kind !== "sot") return;
+  if (e.code === "Space") { e.preventDefault(); playPause(); }
+  else if (e.ctrlKey && e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); jumpGap(e.key === "ArrowLeft" ? -1 : 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -1000 : -40); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 1000 : 40); }
+  else if (e.key === "i" || e.key === "I") mark("in");
+  else if (e.key === "o" || e.key === "O") mark("out");
+  else if (e.key === "Enter") { e.preventDefault(); addPart(); }
+});
+load(); render(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+// Snimanje je u prekidaču formi aktivno tek kad je prilog odobren (Odobreno u Skriptu).
+function formsNav() { const a = document.querySelector('#forms [data-f="snimanje"]'); if (!a) return; let ok = false;
+  try { const p = JSON.parse(localStorage.getItem("qnc-wizard-script-1")); ok = !!(p && p.review && p.review.ok); } catch (e) {}
+  a.classList.toggle("off", !ok); a.title = ok ? "Snimanje OFF-a" : "Snimanje OFF-a: čeka da urednik odobri prilog"; }
+formsNav(); addEventListener("storage", e => { if (e.key === "qnc-wizard-script-1") formsNav(); });
+</script>
+</body>
+</html>

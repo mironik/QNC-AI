@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QNC Snimanje OFF-a</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Samostalna forma: snimanje OFF-ova odobrenog priloga. Tekst čita iz forme Skript (isti preglednik, isti spremljeni prilog). */
+  :root {
+    color-scheme: dark;
+    --ground: #0e1012; --surface: #15181b; --raised: #1c2024; --well: #0a0b0d;
+    --rule: #262b30; --rule-strong: #39414a;
+    --ink: #e4e7ea; --ink-2: #9aa3ac; --ink-3: #626b74;
+    --accent: #8fb0cc; --cut: #d1524c; --mark: #d9a441;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ground); color: var(--ink); font: 13px/1.45 var(--sans); display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; font-size: 12.5px; height: 30px; padding: 0 14px; color: var(--ink); background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 4px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink-3); } button:disabled { color: var(--ink-3); cursor: default; opacity: .6; }
+  button.primary { background: var(--ink); color: #0e1012; border-color: var(--ink); font-weight: 500; }
+  .cap { font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .tc { font-family: var(--mono); }
+  .ok { color: var(--ink-2); font-size: 12px; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 44px 300px; }   /* lijevo tekst i snimke, desno popis OFF-ova, brzina i razina */
+  .col { min-height: 0; display: flex; flex-direction: column; order: 3; border-left: 1px solid var(--rule); background: var(--surface); }
+  .col > .grow { flex: 1; }
+  /* Gornji red: uvijek svi OFF-ovi priloga, otvoreni istaknut (kao u Skriptu). */
+  .tabs { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 20px; background: var(--ground); border-bottom: 1px solid var(--rule); overflow-x: auto; white-space: nowrap; }
+  .tabs .cap { margin-right: 8px; } .tabs .okr { order: 9; margin-left: auto; color: var(--ink-3); font-size: 11.5px; }
+  .chip { height: 24px; padding: 0 9px; font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--ink-2); background: transparent; border-color: var(--rule-strong); }
+  .chip em { font-style: normal; color: var(--ink-3); margin-left: 7px; font-family: var(--mono); letter-spacing: 0; } .chip em.bad { color: var(--cut); }
+  .chip.on { color: #0e1012; background: var(--ink-2); border-color: var(--ink-2); } .chip.on em { color: #2a2f34; }
+  /* Razina tona ispod popisa OFF-ova: dB mjerilo (-54 do 0 dBFS), iznad -18 prigušeno žuto, iznad -9 prigušeno crveno. */
+  .meter { flex: none; border-top: 1px solid var(--rule); padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .meter .mh { display: flex; justify-content: space-between; align-items: baseline; } .meter .mh b { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .meter .bar { position: relative; height: 10px; background: var(--well); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+  .meter .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #6f9a72 0 66.6%, #b59a4e 66.6% 83.3%, #b25a52 83.3%); background-size: var(--full, 200px) 100%; }
+  .meter .bar s { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: var(--ink-2); display: none; }
+  .meter .sc { position: relative; height: 12px; font-size: 9.5px; color: var(--ink-3); } .meter .sc span { position: absolute; top: 0; }
+  .meter .sc span:nth-child(2), .meter .sc span:nth-child(3) { transform: translateX(-50%); }
+  .meter .gain { display: grid; grid-template-columns: auto minmax(0,1fr) 44px; align-items: center; gap: 8px; margin-top: 4px; }
+  .meter .gain input { width: 100%; accent-color: var(--ink-2); } .meter .gain b { font-size: 11px; font-weight: 500; color: var(--ink-2); text-align: right; }
+  .meter .src { font-size: 11px; color: var(--ink-3); }
+  .stage { min-height: 0; display: flex; flex-direction: column; order: 1; }
+  /* Mjerač razine okomito, na granici lijevog i desnog panela; zelena do -18, žuta do -9, crvena do 0 dBFS. */
+  .vmeter { order: 2; min-height: 0; background: var(--surface); border-left: 1px solid var(--rule); padding: 10px 5px; display: flex; }
+  .vbar { position: relative; flex: 1; background: var(--well); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+  .vbar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(0deg, #6f9a72 0 66.6%, #b59a4e 66.6% 83.3%, #b25a52 83.3%); background-size: 100% var(--full, 400px); background-position: bottom; }
+  .vbar s { position: absolute; left: 0; right: 0; height: 2px; bottom: 0; background: var(--ink-2); display: none; }
+  .vbar u { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,.14); } .vbar u.key { background: rgba(255,255,255,.28); }
+  .vmeter { gap: 3px; padding: 10px 5px 10px 2px; } .vbar { flex: none; width: 12px; }
+  .vscale { position: relative; flex: 1; font-size: 9px; color: var(--ink-3); } .vscale span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; }
+  .vscale span.key { color: var(--ink-2); }
+  .stage > header { flex: none; display: flex; align-items: baseline; gap: 16px; padding: 14px 48px 0; }
+  .stage > header b { font-size: 14px; font-weight: 600; } .stage > header .r { margin-left: auto; color: var(--ink-3); }
+  .prompt { flex: 1; min-height: 0; overflow: auto; padding: 28px 48px; font-size: 32px; line-height: 1.6; color: var(--ink-3); }
+  .prompt .rd { color: var(--ink); } .prompt .now { color: #0e1012; background: var(--ink); border-radius: 3px; padding: 0 3px; }
+  .empty { margin: auto; color: var(--ink-3); font-size: 14px; text-align: center; max-width: 420px; line-height: 1.6; }
+  footer { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--rule); background: var(--surface); }
+  footer .grow { flex: 1; }
+  .stt { color: var(--ink-3); font-size: 12px; } .stt.live { color: var(--cut); }
+  /* Snimke: svako snimanje je traka koja se može preslušati; više snimanja istog OFF-a = više traka. */
+  .takes { flex: none; max-height: 42%; overflow: auto; border-top: 1px solid var(--rule); background: var(--surface); padding: 8px 20px 10px; }
+  .takes > .cap { display: block; padding: 4px 0 8px; }
+  .take { display: grid; grid-template-columns: 34px 300px minmax(0,1fr) 28px; align-items: center; gap: 12px; height: 54px; border-top: 1px solid var(--rule); }
+  .take:first-of-type { border-top: 0; }
+  .take .pb { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .take .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .take .meta b { font-weight: 500; font-size: 12.5px; }
+  .take .meta span { color: var(--ink-3); font: 11px var(--mono); }
+  .take .meta .use { align-self: flex-start; height: 20px; padding: 0 8px; font-size: 11px; color: var(--ink-3); background: transparent; border-color: var(--rule-strong); }
+  .take.chosen .meta .use { color: #0e1012; background: var(--ink-2); border-color: var(--ink-2); }
+  .take .lane { position: relative; height: 40px; background: var(--well); border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .take.chosen .lane { border-color: var(--ink-3); }
+  .take canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .take .ph { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); left: 0; display: none; } .take.playing .ph { display: block; }
+  .take .x { justify-self: end; }
+  .take .del { width: 26px; height: 26px; padding: 0; font-size: 16px; line-height: 1; background: transparent; border-color: transparent; color: var(--ink-3); }
+  .take .del:hover:not(:disabled) { color: var(--cut); border-color: rgba(209,82,76,.5); background: rgba(209,82,76,.08); }
+  .prompt .w { cursor: pointer; border-radius: 3px; } .prompt .w:hover { background: rgba(255,255,255,.05); }
+  .prompt .miss { text-decoration: underline wavy rgba(209,82,76,.7); text-underline-offset: 7px; text-decoration-thickness: 1.5px; }
+  .prompt .from { box-shadow: inset 3px 0 0 var(--cut); padding-left: 6px; }
+  .mix { display: grid; grid-template-columns: 34px 300px minmax(0,1fr) 28px; align-items: center; gap: 12px; height: 58px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 4px; }
+  .mix .pb { width: 30px; height: 30px; padding: 0; } .mix .meta { display: flex; flex-direction: column; gap: 3px; } .mix .meta b { font-weight: 600; font-size: 12.5px; }
+  .mix .stt1 { font: 10.5px var(--sans); color: var(--ink-2); } .mix .stt1.bad { color: var(--cut); }
+  .mlane { position: relative; display: flex; gap: 2px; height: 32px; }
+  .mlane .pc { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mlane .pc b { font: 600 10.5px var(--mono); color: var(--ink); } .mlane .pc.gap { background: transparent; border: 1px dashed rgba(209,82,76,.6); color: var(--cut); }
+  .mix .ph { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--ink); display: none; } .mix.playing .ph { display: block; } .take { height: 66px; } .take .stt1 { font: 10.5px var(--sans); color: var(--ink-2); } .take .stt1.bad { color: var(--cut); }
+  /* Prethodni, Snimi, Sljedeći na dnu desnog stupca: manji gumbi, Snimi u sredini najširi */
+  .ctl { flex: none; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 6px; padding: 12px; border-top: 1px solid var(--rule); }
+  .ctl button { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+  .rbtn { min-width: 0; }
+  /* brzina čitanja */
+  .speed { flex: none; border-top: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .speed .mh { display: flex; justify-content: space-between; align-items: baseline; } .speed .mh b { font: 500 15px var(--mono); color: var(--ink); }
+  .speed .mh b em { font: 400 10.5px var(--sans); color: var(--ink-3); font-style: normal; margin-left: 4px; }
+  .speed span.note { font-size: 11px; color: var(--ink-3); line-height: 1.4; } .speed button { height: 26px; font-size: 12px; }
+  /* prozori preko forme: potvrda brisanja, mjerenje brzine */
+  .ask { position: fixed; inset: 0; z-index: 20; background: rgba(8,9,10,.62); display: flex; align-items: center; justify-content: center; } .ask[hidden] { display: none; }
+  .sheet { width: 440px; max-width: calc(100% - 32px); display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 18px; background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 8px; box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+  .sheet.wide { width: 760px; } .sheet h2 { margin: 0; font-size: 16px; font-weight: 600; } .sheet p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+  .sheet .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; } .sheet .danger { background: var(--cut); border-color: var(--cut); color: #fff; }
+  .sheet .test { font-size: 21px; line-height: 1.6; color: var(--ink); padding: 14px 16px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px; }
+  .sheet .clock { font: 500 22px var(--mono); color: var(--ink); } .sheet .res { font-size: 14px; color: var(--ink); } .sheet .res b { font: 600 22px var(--mono); } .rbtn.stop { background: var(--cut); border-color: var(--cut); color: #fff; }
+  /* Prekidač formi, isti u svim formama: Skript, Edit, Pregled, Snimanje. Svaka se otvara u istoj kartici. */
+  .forms { flex: none; display: flex; border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; }
+  .forms .cap { padding: 3px 10px; text-decoration: none; color: var(--ink-3); font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+  .forms .cap + .cap { border-left: 1px solid var(--rule-strong); }
+  .forms a.cap:hover { color: var(--ink); background: var(--raised); } .forms .on { color: #0e1012; background: var(--ink-2); }
+  .forms .off { opacity: .45; pointer-events: none; }
+  /* Zaglavlje je isto u svim formama (Skript, Edit, Pregled, Snimanje). */
+  .top { flex: none; display: flex; align-items: center; gap: 32px; padding: 12px 20px 10px; background: var(--surface); }
+  .top .slug { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+  .top .slug .ttl { min-width: 0; font-size: 17px; font-weight: 600; padding: 2px 0; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+  .count b { font: 500 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; } .count.over b { color: var(--cut); }
+  .count .ro { width: 78px; text-align: right; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 4px; }
+  .forms .cap i { font-style: normal; font-family: var(--mono); margin-right: 6px; opacity: .6; }
+  .peek { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px dashed var(--rule-strong); border-radius: 11px; color: var(--ink-2); text-decoration: none; font-size: 11.5px; }
+  .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><span class="cap on" aria-current="page"><i>2</i>Snimanje</span><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><a class="peek" href="qnc-wizard-pregled.html" title="Pregled cijelog priloga, kad god želite vidjeti kako izgleda: tekst ili slika i ton"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</a><div class="ttl" id="title"></div></div>
+  <div class="count"><span class="cap">Dozvoljeno</span><b class="ro" id="allowed"></b></div>
+  <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
+  <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
+</div>
+<div class="tabs" id="tabs"></div>
+<main><aside class="col"><div class="grow"></div>
+  <div class="speed" id="speed"></div>
+  <div class="meter" title="Razina tona: mikrofon dok se snima, snimka dok se preslušava">
+    <div class="mh"><span class="cap">Razina tona</span><b class="tc" id="db">—</b></div>
+    <label class="gain"><span class="cap">Pojačanje</span><input type="range" id="gain" min="-12" max="12" step="1" disabled oninput="setGain(this.value)"><b class="tc" id="gainOut">0 dB</b></label>
+    <div class="src" id="src">uključujem mikrofon…</div></div>
+    <div class="ctl" id="ctl"></div></aside><section class="stage" id="stage"></section>
+  <div class="vmeter" title="Razina tona: mikrofon dok se namješta i snima, snimka dok se preslušava (-54 do 0 dBFS)">
+    <div class="vscale tc" id="vscale"></div><div class="vbar"><i id="lvl"></i><s id="peak"></s><span id="vticks"></span></div></div></main>
+<footer id="foot"></footer>
+<div class="ask" id="ask" hidden onmousedown="if(event.target===this)closeAsk()"></div>
+<script>
+// Prilog čita iz forme Skript; što je snimljeno pamti u svom zapisu, da forme jedna drugoj ne prepisuju stanje.
+const SKRIPT = "qnc-wizard-script-1", OWN = "qnc-wizard-snimanje-1", MK = "";
+// Brzina čitanja novinara (riječi u minuti) mjeri se u formi Snimanje OFF-a i vrijedi za procjenu trajanja OFF-a dok se piše.
+const SPEED_KEY = "qnc-wizard-citanje-1", readSpeed = () => { try { const v = JSON.parse(localStorage.getItem(SPEED_KEY)); return v && v.wpm >= 60 && v.wpm <= 260 ? v : null; } catch (e) { return null; } };
+let WPM = (readSpeed() || { wpm: 140 }).wpm;
+const LABEL = { off: "OFF", standup: "STAND-UP" };
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clean = t => String(t || "").split(MK).join("").replace(/\s+/g, " ").trim();
+const words = t => clean(t).match(/\S+/g) || [];
+const p2 = n => String(n).padStart(2, "0"), mmss = s => { s = Math.max(0, Math.round(s)); return p2(Math.floor(s / 60)) + ":" + p2(s % 60); };
+const hhmm = d => p2(d.getHours()) + ":" + p2(d.getMinutes());
+const LEAD = 600;   // skica: novinar počne čitati 0,6 s nakon Snimi
+let P = null, R = {}, cur = 0, on = false, at = -1, t0 = 0, timer = null;
+// R[id] = popis snimki OFF-a: { at: vrijeme snimanja, ms: trajanje, lv: razine glasa svakih 50 ms, use: izabrana }.
+// Zvuk snimke (ako preglednik da mikrofon) živi samo dok je forma otvorena; aplikacija ga sprema u projekt.
+const AUDIO = {}; let mic = null, rec = null, chunks = [], an = null, lv = [], lvTimer = null, play = null;
+const takesOf = id => Array.isArray(R[id]) ? R[id] : (R[id] = []);
+// Stari zapis (samo vrijeme) postaje jedna snimka bez razina.
+function fixOld() { for (const k of Object.keys(R)) if (!Array.isArray(R[k])) R[k] = [{ at: R[k], ms: 8000, lv: [], use: true }]; }
+function load() { try { P = JSON.parse(localStorage.getItem(SKRIPT)); } catch (e) { P = null; } try { R = JSON.parse(localStorage.getItem(OWN)) || {}; } catch (e) { R = {}; } fixOld(); }
+function keep() { try { localStorage.setItem(OWN, JSON.stringify(R)); } catch (e) {} }
+const reads = () => P && P.segs ? P.segs.filter(s => LABEL[s.kind] && clean(s.text)) : [];
+const nameOf = s => { const all = P.segs.filter(x => x.kind !== "intro" && x.kind !== "outro"); return LABEL[s.kind] + " " + (all.indexOf(s) + 1); };
+// Mikrofon se uključuje čim se forma otvori, da korisnik namjesti jačinu prije snimanja. Pojačanje ide i u mjerač i u snimku.
+// Preglednik smije zadržati zvuk do prvog klika; prvi klik ili tipka ga pokrene.
+let ACX = null; for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { if (ACX && ACX.state !== "running") ACX.resume(); });
+let micState = "uključujem mikrofon…", gainNode = null, recStream = null, GAIN = +(localStorage.getItem("qnc-wizard-snimanje-gain") || 0);
+async function micOn() { if (mic) return true; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ac = ACX = new AudioContext(), src = ac.createMediaStreamSource(mic), dest = ac.createMediaStreamDestination(); gainNode = ac.createGain(); setGain(GAIN);
+    an = ac.createAnalyser(); an.fftSize = 512; src.connect(gainNode); gainNode.connect(an); gainNode.connect(dest); recStream = dest.stream; micState = "mikrofon"; ac.resume(); return true; }
+  catch (e) { mic = null; micState = e && e.name === "NotAllowedError" ? "mikrofon nije dopušten u pregledniku" : "mikrofon nije dostupan"; return false; } }
+function setGain(db) { GAIN = +db; try { localStorage.setItem("qnc-wizard-snimanje-gain", GAIN); } catch (e) {} if (gainNode) gainNode.gain.value = Math.pow(10, GAIN / 20);
+  const o = document.getElementById("gainOut"); if (o) o.textContent = (GAIN > 0 ? "+" : "") + GAIN + " dB"; }
+function level() { if (!an) { if (on && (at < 0 || at >= words(reads()[cur].text).length)) return .02 + .02 * Math.random(); const k = at < 0 ? 0 : at, n = .5 + .5 * Math.abs(Math.sin(performance.now() * .009) * Math.sin(k * 1.7 + 1)); return Math.random() < .12 ? .03 : .25 + .6 * n; }
+  const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 90); }
+// Snimka ima dobar dio: riječi w0..w1 koje je STT čuo kako pišu, s IN-om na prvoj i OUT-om na zadnjoj od njih.
+// Snimanje počinje od izabrane riječi (klik na riječ); nakon nedovršene snimke nastavlja se od prve riječi koja nedostaje.
+let from = 0, STEP = 60000 / WPM, ts = STEP;   // ts: koliko u ovoj snimci traje riječ (skica: novinar svaki put čita malo drukčije)
+function norm(x, n) { if (x.w0 !== undefined) return x; if (x.ok) return Object.assign(x, { w0: 0, w1: n - 1 });
+  const c = x.inMs == null ? 0 : Math.max(0, Math.floor((x.ms - LEAD) / STEP)); return Object.assign(x, c ? { w0: 0, w1: Math.min(n - 1, c - 1), outMs: Math.round(LEAD + c * STEP) } : { w0: 0, w1: null }); }
+function stop() { if (timer) clearInterval(timer); timer = null; if (lvTimer) clearInterval(lvTimer); lvTimer = null;
+  if (on) { const s = reads()[cur], ms = Math.round(performance.now() - t0), n = words(s.text).length, c = Math.max(0, Math.min(n - from, Math.floor((ms - LEAD) / ts)));
+    const take = { at: hhmm(new Date()), ms, lv: lv.slice(), w0: from, w1: c ? from + c - 1 : null, inMs: c ? LEAD : null, outMs: c ? Math.round(LEAD + c * ts) : null, use: false }, list = takesOf(s.id);
+    take.ok = take.w0 === 0 && take.w1 === n - 1; if (take.ok) { list.forEach(x => x.use = false); take.use = true; }
+    list.push(take); const key = s.id + ":" + (list.length - 1);
+    if (rec && rec.state !== "inactive") { rec.onstop = () => { AUDIO[key] = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })); }; rec.stop(); }
+    keep(); learn(take); const m = compose(s).missing[0]; from = m ? m[0] : 0; }
+  on = false; }
+// Složeni OFF: od prve riječi dalje uzima snimku koja pokriva tu riječ (najprije onu s Koristi, pa onu koja ide najdalje, pa najnoviju).
+function compose(s) { const n = words(s.text).length, l = takesOf(s.id).map(x => norm(x, n)), pieces = [], missing = []; let k = 0;
+  while (k < n) { const c = l.map((x, i) => ({ x, i })).filter(o => o.x.w1 != null && o.x.w0 <= k && o.x.w1 >= k)
+      .sort((a, b) => (b.x.use - a.x.use) || (b.x.w1 - a.x.w1) || (b.i - a.i))[0];
+    if (!c) { let e = k; while (e + 1 < n && !l.some(x => x.w1 != null && x.w0 <= e + 1 && x.w1 >= e + 1)) e++; missing.push([k, e]); k = e + 1; continue; }
+    pieces.push({ i: c.i, w0: k, w1: c.x.w1, inMs: Math.round(c.x.inMs + (k - c.x.w0) * (c.x.outMs - c.x.inMs) / (c.x.w1 - c.x.w0 + 1)), outMs: c.x.outMs }); k = c.x.w1 + 1; }
+  return { pieces, missing, n }; }
+const range = (a, b) => a === b ? "riječ " + (a + 1) : "riječi " + (a + 1) + "–" + (b + 1);
+function useTake(i) { const l = takesOf(reads()[cur].id); const was = l[i].use; l.forEach(x => x.use = false); l[i].use = !was; keep(); draw(); }
+// Mjerenje brzine čitanja: novinar naglas pročita probni tekst; brzina = riječi / vrijeme od Počni do Gotovo.
+// (U aplikaciji to mjeri i STT iz svake dobro pročitane snimke, od IN-a do OUT-a.)
+const TEST = "Vlada je danas na sjednici prihvatila prijedlog izmjena zakona o zdravstvenoj zaštiti. Ministar je rekao da će bolnice od sljedeće godine dobiti više novca za opremu, a pacijenti kraće liste čekanja. Oporba tvrdi da prijedlog ne rješava manjak liječnika u manjim sredinama. O zakonu će Sabor raspravljati idući tjedan.";
+let MEAS = null;
+// STT dopunjava brzinu iz svake snimke s barem 6 dobro pročitanih riječi (od IN-a do OUT-a): pamti zadnjih 10 takvih,
+// a brzina je njihov prosjek, uz izmjerenu probnim tekstom (ako postoji) s dvostrukom težinom.
+// Stariji zapis (samo izmjerena brzina) postaje izmjerena brzina.
+const rs = () => { const v = readSpeed(); if (v && v.measured == null && !(v.takes || []).length) v.measured = v.wpm; return v; };
+const stamp = () => { const d = new Date(); return p2(d.getDate()) + "." + p2(d.getMonth() + 1) + ". " + hhmm(d); };
+function speedOf(v) { const all = (v.takes || []).slice(); if (v.measured) all.push(v.measured, v.measured); return all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 140; }
+function saveSpeed(v) { v.wpm = Math.max(60, Math.min(260, speedOf(v))); try { localStorage.setItem(SPEED_KEY, JSON.stringify(v)); } catch (e) {} WPM = v.wpm; STEP = 60000 / WPM; }
+function learn(x) { if (x.w1 == null || x.w1 - x.w0 + 1 < 6) return; const w = Math.round((x.w1 - x.w0 + 1) / ((x.outMs - x.inMs) / 60000));
+  if (w < 60 || w > 260) return; const v = rs() || {}; v.takes = (v.takes || []).concat(w).slice(-10); v.from = stamp(); saveSpeed(v); }
+function speedBox() { const v = rs(); document.getElementById("speed").innerHTML = `<div class="mh"><span class="cap">Brzina čitanja</span><b>${WPM}<em>r/min</em></b></div>
+    <span class="note">${!v ? "zadana brzina · izmjerite je ili snimite OFF, STT je dopunjava sam" : [v.measured ? "izmjereno " + v.at : "", v.takes && v.takes.length ? "STT dopunio iz " + v.takes.length + " snimki, zadnja " + v.from : ""].filter(Boolean).join(" · ") + " · Skript po njoj računa trajanje OFF-a"}</span>
+    <button onclick="measure()" ${on ? "disabled" : ""}>${v ? "Izmjeri ponovo" : "Izmjeri brzinu"}</button>`; }
+function measure() { if (on) return; stopPlay(); MEAS = { phase: "ready" }; drawMeasure(); }
+function drawMeasure() { const m = document.getElementById("ask"), n = words(TEST).length, x = MEAS; if (!x) return;
+  const sec = x.t0 ? ((x.t1 || performance.now()) - x.t0) / 1000 : 0, wpm = x.t1 && sec > 0 ? Math.round(n / sec * 60) : 0;
+  m.innerHTML = `<div class="sheet wide"><h2>Brzina čitanja</h2>
+    <p>Kliknite Počni i pročitajte tekst naglas, kao da snimate OFF. Kad završite zadnju riječ, kliknite Gotovo.</p>
+    <div class="test">${esc(TEST)}</div>
+    ${x.phase === "done" ? `<div class="res">${n} riječi za ${sec.toFixed(1).replace(".", ",")} s · <b>${wpm}</b> r/min${wpm < 60 || wpm > 260 ? " · <span style=\"color:var(--cut)\">to ne izgleda kao čitanje, ponovite</span>" : ""}</div>` : `<div class="clock" id="clock">${sec.toFixed(1).replace(".", ",")} s</div>`}
+    <div class="acts"><button onclick="closeAsk()">Odustani</button>
+      ${x.phase === "ready" ? `<button class="primary" id="mGo" onclick="mStart()">Počni</button>` : x.phase === "run" ? `<button class="primary" id="mGo" onclick="mStop()">Gotovo</button>`
+        : `<button onclick="measure()">Ponovi</button><button class="primary" id="mGo" ${wpm < 60 || wpm > 260 ? "disabled" : ""} onclick="mSave(${wpm})">Spremi ${wpm} r/min</button>`}</div></div>`;
+  m.hidden = false; const b = document.getElementById("mGo"); if (b) b.focus(); }
+function mStart() { MEAS = { phase: "run", t0: performance.now() }; drawMeasure(); MEAS.timer = setInterval(() => { const c = document.getElementById("clock"); if (c && MEAS) c.textContent = ((performance.now() - MEAS.t0) / 1000).toFixed(1).replace(".", ",") + " s"; }, 100); }
+function mStop() { clearInterval(MEAS.timer); MEAS.t1 = performance.now(); MEAS.phase = "done"; MEAS.timer = null; drawMeasure(); }
+function mSave(wpm) { const v = rs() || {}; v.measured = wpm; v.at = stamp(); saveSpeed(v); closeAsk(); draw(); }
+function closeAsk() { if (MEAS && MEAS.timer) clearInterval(MEAS.timer); MEAS = null; const m = document.getElementById("ask"); m.hidden = true; m.innerHTML = ""; }
+// Brisanje snimke pita za potvrdu: obrisana snimka se ne može vratiti.
+function askDrop(i) { if (on) return; const s = reads()[cur], x = takesOf(s.id)[i], n = words(s.text).length; norm(x, n);
+  const m = document.getElementById("ask"); m.innerHTML = `<div class="sheet"><h2>Obrisati snimku ${i + 1}?</h2>
+    <p>${nameOf(s)} · ${x.at} · ${mmss(x.ms / 1000)} · ${x.w1 == null ? "nema dobro pročitanih riječi" : (x.ok ? "cijeli OFF" : range(x.w0, x.w1))}</p><p>Obrisana snimka se ne može vratiti.</p>
+    <div class="acts"><button onclick="closeAsk()">Odustani</button><button class="danger" id="askYes" onclick="closeAsk();dropTake(${i})">Obriši</button></div></div>`;
+  m.hidden = false; document.getElementById("askYes").focus(); }
+function dropTake(i) { stopPlay(); const s = reads()[cur], l = takesOf(s.id); l.splice(i, 1);
+  Object.keys(AUDIO).filter(k => k.startsWith(s.id + ":")).forEach(k => delete AUDIO[k]); keep(); const m = compose(s).missing[0]; from = m ? m[0] : 0; draw(); }
+function pickFrom(k) { if (on) return; from = k; draw(); }
+function stopPlay() { if (!play) return; if (play.audio) play.audio.pause(); cancelAnimationFrame(play.raf); play = null; draw(); }
+// Preslušavanje snimke: zvuk ako ga ova forma ima, inače samo prolaz playheada (skica).
+function playTake(i) { const s = reads()[cur], key = s.id + ":" + i; if (play && play.key === key) return stopPlay(); stopPlay(); if (on) return;
+  const take = takesOf(s.id)[i], audio = AUDIO[key] ? new Audio(AUDIO[key]) : null; if (audio) audio.play();
+  play = { key, i, audio, t0: performance.now(), raf: 0 }; draw();
+  const tick = () => { if (!play) return; const ms = audio ? audio.currentTime * 1000 : performance.now() - play.t0, row = document.querySelector(`.take[data-i="${i}"]`);
+    if (row) row.querySelector(".ph").style.left = Math.min(100, ms / take.ms * 100) + "%";
+    if (ms >= take.ms || (audio && audio.ended)) return stopPlay(); play.raf = requestAnimationFrame(tick); }; tick(); }
+// Preslušavanje složenog OFF-a: dijelovi redom, svaki od svog IN-a do OUT-a.
+function playMix() { const s = reads()[cur]; if (play && play.key === "mix") return stopPlay(); stopPlay(); if (on) return;
+  const { pieces } = compose(s); if (!pieces.length) return; const total = pieces.reduce((a, p) => a + p.outMs - p.inMs, 0);
+  play = { key: "mix", i: -1, audio: null, t0: performance.now(), raf: 0, part: -1 }; draw();
+  const tick = () => { if (!play) return; const ms = performance.now() - play.t0; let acc = 0, part = pieces.length - 1;
+    for (let k = 0; k < pieces.length; k++) { const d = pieces[k].outMs - pieces[k].inMs; if (ms < acc + d) { part = k; break; } acc += d; }
+    if (part !== play.part) { if (play.audio) play.audio.pause(); play.part = part; const pc = pieces[part], url = AUDIO[s.id + ":" + pc.i];
+      play.audio = url ? new Audio(url) : null; if (play.audio) { play.audio.currentTime = pc.inMs / 1000; play.audio.play(); } play.i = pc.i; }
+    const ph = document.querySelector(".mix .ph"); if (ph) ph.style.left = Math.min(100, ms / total * 100) + "%";
+    if (ms >= total) return stopPlay(); play.raf = requestAnimationFrame(tick); }; tick(); }
+const s1 = ms => (ms / 1000).toFixed(1).replace(".", ",") + " s";
+const sttOf = (x, n) => x.w1 == null ? "STT nije čuo dobro pročitanu riječ" : (x.ok ? "cijeli OFF" : range(x.w0, x.w1)) + ` dobro · IN ${s1(x.inMs)} · OUT ${s1(x.outMs)}`;
+function drawTakes() { const s = reads()[cur], l = takesOf(s.id), most = Math.max(1, ...l.map(x => x.ms)), css = getComputedStyle(document.documentElement);
+  document.querySelectorAll(".take canvas").forEach(cv => { const x = l[+cv.dataset.i], d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = w * d; cv.height = h * d; const g = cv.getContext("2d"); g.scale(d, d); const ww = w * x.ms / most;
+    g.fillStyle = css.getPropertyValue("--ink-3"); const n = x.lv.length || 1;
+    for (let k = 0; k < n; k++) { const a = Math.max(.02, x.lv[k] || 0) * (h - 6), px = k / n * ww; g.fillRect(px, (h - a) / 2, Math.max(1, ww / n - .5), a); }
+    const X = v => v / x.ms * ww; g.fillStyle = "rgba(10,11,13,.62)";
+    if (x.inMs == null) g.fillRect(0, 0, ww, h); else { g.fillRect(0, 0, X(x.inMs), h); g.fillRect(X(x.outMs), 0, ww - X(x.outMs), h); }
+    g.font = "600 9px " + css.getPropertyValue("--mono");
+    for (const [v, name, right] of [[x.inMs, "IN", false], [x.outMs, "OUT", true]]) { if (v == null) continue; const px = Math.round(X(v)) + .5;
+      g.fillStyle = css.getPropertyValue("--cut"); g.fillRect(px - .5, 0, 1.5, h); const tw = g.measureText(name).width + 6; g.fillRect(right ? px - tw : px, 0, tw, 12);
+      g.fillStyle = "#fff"; g.fillText(name, (right ? px - tw : px) + 3, 9); } }); }
+async function toggle() { const s = reads()[cur]; if (!s) return; if (on) { stop(); draw(); return; } stopPlay();
+  const real = await micOn(); chunks = []; rec = null;
+  if (real) { rec = new MediaRecorder(recStream || mic); rec.ondataavailable = e => chunks.push(e.data); rec.start(); }
+  const n = words(s.text).length; if (from >= n) from = 0; ts = STEP / (.9 + Math.random() * .2); on = true; at = -1; t0 = performance.now(); lv = [];
+  lvTimer = setInterval(() => lv.push(+level().toFixed(2)), 50);
+  timer = setInterval(() => { const e = performance.now() - t0 - LEAD; at = e < 0 ? -1 : from + Math.floor(e / ts); if (at >= n + 2) { at = n; stop(); } draw(); }, 120); draw(); }
+function go(i) { const n = reads().length; if (i < 0 || i >= n) return; stop(); stopPlay(); cur = i; at = -1; const m = compose(reads()[cur]).missing[0]; from = m ? m[0] : 0; draw(); }
+function segDur(s) { if (s.kind === "sot") return (s.parts || []).reduce((a, p) => a + (p.to - p.from), 0) / 1000; if (!LABEL[s.kind]) return 0;
+  const n = words(s.text).length; if (!n) return 0; const m = compose(s); return m.missing.length ? n / WPM * 60 : m.pieces.reduce((a, q) => a + q.outMs - q.inMs, 0) / 1000; }
+function draw() { const list = reads(); speedBox();
+  headCounts(P, segDur);
+  if (!list.length) { document.getElementById("tabs").innerHTML = "";
+    document.getElementById("stage").innerHTML = `<div class="empty">Nema OFF-a za snimanje. Napišite OFF u formi Skript; kad urednik odobri prilog, ovdje se snima.</div>`;
+    document.getElementById("foot").innerHTML = ""; document.getElementById("ctl").innerHTML = ""; return; }
+  cur = Math.min(cur, list.length - 1); const s = list[cur], w = words(s.text), tk = takesOf(s.id), mix = compose(s), done = tk.length;
+  const miss = new Set(); mix.missing.forEach(([a, b]) => { for (let k = a; k <= b; k++) miss.add(k); });
+  const stateOf = x => { const m = compose(x); return !takesOf(x.id).length ? mmss(words(x.text).length / WPM * 60) : m.missing.length ? "nedostaje" : m.pieces.length > 1 ? "složen" : "snimljen"; };
+  document.getElementById("tabs").innerHTML = `<span class="cap">Prilog</span>` + (P.review && P.review.ok ? `<span class="okr">odobreno ${P.review.ok}</span>` : "") + list.map((x, k) => `<button class="chip${k === cur ? " on" : ""}" title="${k === cur ? "Otvoreni OFF" : "Otvori OFF"}" onclick="go(${k})">${nameOf(x)}<em${stateOf(x) === "nedostaje" ? ' class="bad"' : ""}>${stateOf(x)}</em></button>`).join("");
+  const total = mix.pieces.reduce((a, p) => a + p.outMs - p.inMs, 0);
+  const mixRow = tk.length ? `<div class="mix${play && play.key === "mix" ? " playing" : ""}"><button class="pb" title="Preslušaj složeni OFF" ${mix.pieces.length ? "" : "disabled"} onclick="playMix()">${play && play.key === "mix" ? "■" : "▶"}</button>
+      <div class="meta"><b>Za prilog</b><span class="stt1${mix.missing.length ? " bad" : ""}">${mix.missing.length ? "nedostaju " + mix.missing.map(([a, b]) => range(a, b)).join(", ") : mix.pieces.length > 1 ? "složen iz " + mix.pieces.length + " dijela · " + mmss(total / 1000) : "jedna snimka · " + mmss(total / 1000)}</span></div>
+      <div class="mlane">${mix.pieces.map(p => `<span class="pc" style="flex:${p.outMs - p.inMs}" title="Snimka ${p.i + 1}: ${range(p.w0, p.w1)}"><b>S${p.i + 1}</b> ${range(p.w0, p.w1)}</span>`).join("")}
+        ${mix.missing.map(([a, b]) => `<span class="pc gap" style="flex:${(b - a + 1) * STEP}">${range(a, b)}</span>`).join("")}<i class="ph"></i></div><span></span></div>` : "";
+  document.getElementById("stage").innerHTML = `<header><b>${nameOf(s)}</b><span class="cap">${cur + 1} od ${list.length}</span><span class="r tc">čitanje ${mmss(w.length / WPM * 60)}</span></header>
+    <div class="prompt">${w.map((x, k) => `<span class="w${on ? (k < at && k >= from ? " rd" : k === at ? " now" : "") : (tk.length && miss.has(k) ? " miss" : "")}${!on && k === from ? " from" : ""}" title="${on ? "" : "Snimaj od ove riječi"}" onclick="pickFrom(${k})">${esc(x)}</span>`).join(" ")}</div>
+    ${tk.length ? `<div class="takes"><span class="cap">Snimke · klik na riječ bira odakle se snima · ▶ presluša · Koristi daje snimci prednost</span>${mixRow}${tk.map((x, i) => `<div class="take${x.use ? " chosen" : ""}${play && play.key !== "mix" && play.i === i ? " playing" : ""}" data-i="${i}">
+        <button class="pb" title="Preslušaj" onclick="playTake(${i})">${play && play.key !== "mix" && play.i === i ? "■" : "▶"}</button>
+        <div class="meta"><b>Snimka ${i + 1} <span>· ${x.at} · ${mmss(x.ms / 1000)}</span></b><span class="stt1${x.w1 == null ? " bad" : ""}">${sttOf(norm(x, w.length))}</span><button class="use" onclick="useTake(${i})">${x.use ? "prednost" : "Koristi"}</button></div>
+        <div class="lane"><canvas data-i="${i}"></canvas><i class="ph"></i></div>
+        <button class="del" title="Obriši snimku ${i + 1}" ${on ? "disabled" : ""} onclick="askDrop(${i})">×</button></div>`).join("")}</div>` : ""}`;
+  document.getElementById("foot").innerHTML = `<span class="stt${on ? " live" : ""}">${on ? "● snima od riječi " + (from + 1) + " · STT prati čitanje" : done ? (mix.missing.length ? "STT: nedostaje " + mix.missing.map(([a, b]) => range(a, b)).join(", ") + " · snimite od riječi " + (from + 1) : "STT: OFF je cijeli, dobro pročitan") : "STT provjerava je li pročitano kako piše"}</span>
+`;
+  document.getElementById("ctl").innerHTML = `<button onclick="go(cur - 1)" ${cur ? "" : "disabled"} title="Prethodni OFF (←)">Prethodni</button>
+    <button class="primary rbtn${on ? " stop" : ""}" onclick="toggle()" title="Snimi ili stani (Space)">${on ? "■ Stani" : from > 0 ? "● Od riječi " + (from + 1) : done ? "● Ponovo" : "● Snimi"}</button>
+    <button onclick="go(cur + 1)" ${cur < list.length - 1 ? "" : "disabled"} title="Sljedeći OFF (→)">Sljedeći</button>`;
+  drawTakes(); }
+// Mjerač: svaka slika pokazuje razinu mikrofona (dok je uključen) ili snimke koja se presluša; vršak se drži 1,5 s.
+const DB_MIN = -54; let pk = { v: 0, t: 0 };
+function meterTick() { const bar = document.getElementById("lvl"); if (!bar) return requestAnimationFrame(meterTick);
+  let v = null, src = mic ? (on ? "mikrofon · snima" : ACX && ACX.state !== "running" ? "mikrofon · kliknite bilo gdje za mjerač" : "mikrofon · namjestite jačinu") : micState;
+  if (play) { const s = reads()[cur], x = s && takesOf(s.id)[play.i]; if (x && x.lv.length) { const ms = play.audio ? play.audio.currentTime * 1000 : performance.now() - play.t0; v = x.lv[Math.min(x.lv.length - 1, Math.floor(ms / 50))]; src = "snimka " + (play.i + 1) + " · preslušavanje"; } }
+  else if (an || on) v = level();
+  const db = v == null || v <= .001 ? null : Math.max(DB_MIN, 20 * Math.log10(v)), f = db == null ? 0 : (db - DB_MIN) / -DB_MIN;
+  const full = bar.parentElement.clientHeight; bar.style.setProperty("--full", full + "px"); bar.style.height = (f * 100) + "%";
+  const now = performance.now(); if (f >= pk.v || now - pk.t > 1500) pk = { v: f, t: now };
+  const ps = document.getElementById("peak"); ps.style.display = pk.v > .01 ? "block" : "none"; ps.style.bottom = "calc(" + (pk.v * 100) + "% - 2px)";
+  document.getElementById("db").textContent = db == null ? "—" : Math.round(db) + " dB"; document.getElementById("src").textContent = src;
+  requestAnimationFrame(meterTick); }
+requestAnimationFrame(meterTick);
+// Oznake razine uz okomiti mjerač: položaj na dB mjerilu od -54 do 0; -18 i -9 su granice boja.
+{ const marks = [0, -3, -6, -9, -12, -18, -24, -30, -40, -54], pos = db => (db - DB_MIN) / -DB_MIN * 100, key = db => db === -18 || db === -9 || db === 0;
+  document.getElementById("vscale").innerHTML = marks.map(d => `<span class="${key(d) ? "key" : ""}" style="bottom:${pos(d)}%">${d}</span>`).join("");
+  document.getElementById("vticks").innerHTML = marks.filter(d => d > DB_MIN && d < 0).map(d => `<u class="${key(d) ? "key" : ""}" style="bottom:${pos(d)}%"></u>`).join(""); }
+micOn().then(() => { const g = document.getElementById("gain"); if (g) g.disabled = !mic; });
+addEventListener("resize", () => draw());
+addEventListener("keydown", e => { if (!document.getElementById("ask").hidden) { if (e.key === "Escape") closeAsk(); return; } if (e.code === "Space") { e.preventDefault(); toggle(); } else if (e.key === "ArrowRight") go(cur + 1); else if (e.key === "ArrowLeft") go(cur - 1); });
+// Kad se tekst u Skriptu promijeni (druga kartica), forma ga pročita ponovo dok ne snima.
+addEventListener("storage", e => { if (e.key === SKRIPT && !on) { load(); draw(); } });
+load(); { const s0 = reads()[0], m = s0 && compose(s0).missing[0]; from = s0 && takesOf(s0.id).length && m ? m[0] : 0; } draw(); document.getElementById("gain").value = GAIN; setGain(GAIN);
+// Snimanje je u prekidaču formi aktivno tek kad je prilog odobren (Odobreno u Skriptu).
+function formsNav() { const a = document.querySelector('#forms [data-f="snimanje"]'); if (!a) return; let ok = false;
+  try { const p = JSON.parse(localStorage.getItem("qnc-wizard-script-1")); ok = !!(p && p.review && p.review.ok); } catch (e) {}
+  a.classList.toggle("off", !ok); a.title = ok ? "Snimanje OFF-a" : "Snimanje OFF-a: čeka da urednik odobri prilog"; }
+formsNav(); addEventListener("storage", e => { if (e.key === "qnc-wizard-script-1") formsNav(); });
+// Brojači zaglavlja kao u Skriptu; snimljeni OFF računa se trajanjem snimke.
+function headCounts(P, durOf) { const g = id => document.getElementById(id); g("title").textContent = P && P.title || "";
+  if (!P || !P.segs) { g("allowed").textContent = g("used").textContent = g("left").textContent = "—"; return; }
+  const used = P.segs.reduce((a, s) => a + durOf(s), 0), allowed = P.allowed || 0, over = used > allowed + .5;
+  g("allowed").textContent = mmss(allowed); g("used").textContent = mmss(used);
+  g("leftCap").textContent = over ? "Prekoračenje" : "Preostalo"; g("left").textContent = mmss(Math.abs(allowed - used)); g("leftBox").className = "count" + (over ? " over" : ""); }
+</script>
+</body>
+</html>
