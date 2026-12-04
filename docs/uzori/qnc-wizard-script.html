@@ -270,12 +270,12 @@
   /* povijest promjena */
   .sheet.hist { width: min(1100px, calc(100% - 48px)); height: min(720px, calc(100% - 48px)); padding: 16px 18px; }
   .hhead { display: flex; align-items: center; gap: 18px; } .hhead h2 { margin: 0; } .sheet label.honly { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
-  .hleg { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); } .hleg i, .hrow i, .hmeta i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .hleg { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); } .hleg i, .hstep i, .hmeta i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .hbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0,1fr); gap: 14px; }
   .hlist { overflow: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--well); }
-  .hrow { display: grid; grid-template-columns: 14px 74px 64px minmax(0,1fr); align-items: center; gap: 4px; width: 100%; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 12px; color: var(--ink-2); }
-  .hrow b { font-weight: 500; color: var(--ink); } .hrow .tc { color: var(--ink-3); font-size: 11px; } .hrow em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hrow:hover { background: var(--surface); } .hrow.on { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+  .hstep { display: grid; grid-template-columns: 14px 74px 64px minmax(0,1fr); align-items: center; gap: 4px; width: 100%; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 12px; color: var(--ink-2); }
+  .hstep b { font-weight: 500; color: var(--ink); } .hstep .tc { color: var(--ink-3); font-size: 11px; } .hstep em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hstep:hover { background: var(--surface); } .hstep.on { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
   .hdet { overflow: auto; padding: 4px 2px; } .hmeta { font-size: 12.5px; color: var(--ink-2); margin-bottom: 12px; } .hmeta b { color: var(--ink); font-weight: 500; }
   .hch { margin-bottom: 14px; } .hwhat { font: 500 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
   .hdiff { font-size: 15px; line-height: 1.7; color: var(--ink-2); padding: 10px 12px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px; }
@@ -444,7 +444,7 @@ function openHistory() { H_SEL = null; drawHistory(); }
 function drawHistory() { const m = document.getElementById("ask"), l = hRead().slice().reverse(), cur = typeof openSeg === "function" && openSeg();
   const shown = H_ONLY && cur ? l.filter(e => e.ch.some(c => c.seg === cur.id)) : l; if (H_SEL == null && shown.length) H_SEL = shown[0].id;
   const sel = shown.find(e => e.id === H_SEL), who = r => H_PEOPLE[r] || { name: r, color: "#9aa3ac" };
-  const list = shown.map(e => { const w = who(e.who); return '<button class="hrow' + (e.id === H_SEL ? " on" : "") + '" onclick="H_SEL=\'' + e.id + '\';drawHistory()"><i style="background:' + w.color + '"></i><b>' + w.name + '</b><span class="tc">' + hTime(e.at) + '</span><em>'
+  const list = shown.map(e => { const w = who(e.who); return '<button class="hstep' + (e.id === H_SEL ? " on" : "") + '" onclick="H_SEL=\'' + e.id + '\';drawHistory()"><i style="background:' + w.color + '"></i><b>' + w.name + '</b><span class="tc">' + hTime(e.at) + '</span><em>'
     + hEsc(e.ch.map(c => (c.label ? c.label + ": " : "") + c.what).join(" · ")) + "</em></button>"; }).join("") || '<div class="hempty">Još nema promjena.</div>';
   const detail = !sel ? "" : sel.ch.map(c => '<div class="hch"><div class="hwhat">' + hEsc((c.label ? c.label + " · " : "") + c.what) + "</div>"
     + (c.text ? '<div class="hdiff">' + hDiff(c.before, c.after, who(sel.who).color) + "</div>" : "") + "</div>").join("");
@@ -712,7 +712,8 @@ function timeline(s) {
        <button class="ghost" onclick="S.lanes=!S.lanes;save();render()">${S.lanes ? "Sažmi crte" : "Otvori crte"}</button></div></header><div class="lanes"><div class="lanes-in">`;
   let ruler = ""; for (let i = 0; i < 10; i++) ruler += `<span class="tc" style="left:${i*10}%">${tcOf(c, v[0] + (v[1]-v[0]) * i / 10).slice(3)}</span>`;
   h += `<div class="lane ruler">${S.lanes ? `<div class="head" style="cursor:default"><button class="fold-h" onclick="foldHeads()" title="${S.narrow ? "Otvori nazive traka" : "Sklopi nazive traka u tanku traku (više mjesta za timeline)"}">${S.narrow ? "›" : "‹"}</button></div>` : ""}<div class="cont" onclick="seek(event)">${ruler}</div></div>`;
-  if (S.lanes) LANES.filter(l => !IS_LVL(l[0])).forEach(([id]) => { h += laneRow(id, c, v, !isSot && id === "v2"); });
+  // kao u programima za montažu: video trake iznad V1 (Titl, Grafika, V2 pokrivalice), V1, pa ton i tekst ispod
+  if (S.lanes) ["sub", "gfx", "v2", "v1", "a1", "text", "a2", "music"].forEach(id => { h += laneRow(id, c, v, !isSot && id === "v2"); });
   else for (const [id] of LANES.filter(l => isSot ? l[0] === "v1" || l[0] === "a1" : l[0] === "v2")) { const own = !isSot && id === "v2";
     h += `<div class="lane"><div class="cont" style="${own ? "min-height:92px" : "height:" + (HEIGHT[id] || 22) + "px"}" onclick="seek(event)">${laneBody(id, c, v)}</div></div>`; }
   if (isSot) { h += `<div class="ovl" style="left:${head}px">`;

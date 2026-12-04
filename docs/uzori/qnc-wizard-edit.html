@@ -276,18 +276,19 @@
   /* povijest promjena */
   .sheet.hist { width: min(1100px, calc(100% - 48px)); height: min(720px, calc(100% - 48px)); padding: 16px 18px; }
   .hhead { display: flex; align-items: center; gap: 18px; } .hhead h2 { margin: 0; } .sheet label.honly { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
-  .hleg { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); } .hleg i, .hrow i, .hmeta i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .hleg { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); } .hleg i, .hstep i, .hmeta i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .hbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0,1fr); gap: 14px; }
   .hlist { overflow: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--well); }
-  .hrow { display: grid; grid-template-columns: 14px 74px 64px minmax(0,1fr); align-items: center; gap: 4px; width: 100%; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 12px; color: var(--ink-2); }
-  .hrow b { font-weight: 500; color: var(--ink); } .hrow .tc { color: var(--ink-3); font-size: 11px; } .hrow em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hrow:hover { background: var(--surface); } .hrow.on { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+  .hstep { display: grid; grid-template-columns: 14px 74px 64px minmax(0,1fr); align-items: center; gap: 4px; width: 100%; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 12px; color: var(--ink-2); }
+  .hstep b { font-weight: 500; color: var(--ink); } .hstep .tc { color: var(--ink-3); font-size: 11px; } .hstep em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hstep:hover { background: var(--surface); } .hstep.on { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
   .hdet { overflow: auto; padding: 4px 2px; } .hmeta { font-size: 12.5px; color: var(--ink-2); margin-bottom: 12px; } .hmeta b { color: var(--ink); font-weight: 500; }
   .hch { margin-bottom: 14px; } .hwhat { font: 500 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
   .hdiff { font-size: 15px; line-height: 1.7; color: var(--ink-2); padding: 10px 12px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px; }
   .hdiff ins { text-decoration: none; border-radius: 2px; padding: 0 2px; } .hdiff del { color: var(--cut); opacity: .7; }
   .hempty { padding: 20px; color: var(--ink-3); }
   .hbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; } .hbtn:hover { color: var(--ink); }
+  .more.vtop { max-height: 18vh; border-bottom: 1px solid var(--rule); }
 </style>
 </head>
 <body>
@@ -444,7 +445,7 @@ function openHistory() { H_SEL = null; drawHistory(); }
 function drawHistory() { const m = document.getElementById("ask"), l = hRead().slice().reverse(), cur = typeof openSeg === "function" && openSeg();
   const shown = H_ONLY && cur ? l.filter(e => e.ch.some(c => c.seg === cur.id)) : l; if (H_SEL == null && shown.length) H_SEL = shown[0].id;
   const sel = shown.find(e => e.id === H_SEL), who = r => H_PEOPLE[r] || { name: r, color: "#9aa3ac" };
-  const list = shown.map(e => { const w = who(e.who); return '<button class="hrow' + (e.id === H_SEL ? " on" : "") + '" onclick="H_SEL=\'' + e.id + '\';drawHistory()"><i style="background:' + w.color + '"></i><b>' + w.name + '</b><span class="tc">' + hTime(e.at) + '</span><em>'
+  const list = shown.map(e => { const w = who(e.who); return '<button class="hstep' + (e.id === H_SEL ? " on" : "") + '" onclick="H_SEL=\'' + e.id + '\';drawHistory()"><i style="background:' + w.color + '"></i><b>' + w.name + '</b><span class="tc">' + hTime(e.at) + '</span><em>'
     + hEsc(e.ch.map(c => (c.label ? c.label + ": " : "") + c.what).join(" · ")) + "</em></button>"; }).join("") || '<div class="hempty">Još nema promjena.</div>';
   const detail = !sel ? "" : sel.ch.map(c => '<div class="hch"><div class="hwhat">' + hEsc((c.label ? c.label + " · " : "") + c.what) + "</div>"
     + (c.text ? '<div class="hdiff">' + hDiff(c.before, c.after, who(sel.who).color) + "</div>" : "") + "</div>").join("");
@@ -678,7 +679,8 @@ const levelOf = id => (S.sel === id || S.lock[id]) ? 3 : 1;   // otvorena traka 
 function lockLane(id, ev) { ev.stopPropagation(); S.lock[id] = !S.lock[id]; save(); axisRedraw(); }
 function moveLane(id, d, ev) { ev.stopPropagation(); const i = S.ord.indexOf(id), j = i + d; if (j < 0 || j >= S.ord.length) return; [S.ord[i], S.ord[j]] = [S.ord[j], S.ord[i]]; save(); axisRedraw(); }
 // Uzmi i spusti: traka se uhvati za hvataljku, crta pokazuje gdje će pasti, pusti je tamo.
-function dragLane(ev, id) { ev.preventDefault(); ev.stopPropagation(); const more = document.querySelector(".tl .more"), row = more.querySelector(`[data-lane="${id}"]`);
+const VIDEO_LANES = ["v2", "gfx", "sub"], isVideoLane = id => VIDEO_LANES.includes(id);
+function dragLane(ev, id) { ev.preventDefault(); ev.stopPropagation(); const row = document.querySelector(`.tl [data-lane="${id}"]`), more = row.closest(".more");
   const line = document.createElement("div"); line.className = "dropline"; more.appendChild(line); row.classList.add("dragging"); document.body.classList.add("dragging-lane");
   let to = S.ord.indexOf(id);
   const where = y => { const rows = [...more.querySelectorAll(".lane.ed")]; let i = rows.length;
@@ -687,10 +689,13 @@ function dragLane(ev, id) { ev.preventDefault(); ev.stopPropagation(); const mor
   const edge = y => { const r = more.getBoundingClientRect(); if (y < r.top + 18) more.scrollTop -= 8; else if (y > r.bottom - 18) more.scrollTop += 8; };
   const move = e => { edge(e.clientY); to = where(e.clientY); };
   const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove("dragging-lane");
-    const from = S.ord.indexOf(id); if (to > from) to--; if (to !== from) { S.ord.splice(from, 1); S.ord.splice(to, 0, id); save(); } axisRedraw(); };
+    // novi redoslijed skupine kakav se vidi; video skupina se u zapisu čuva odozdo prema gore (V2 prva iznad V1)
+    const list = [...more.querySelectorAll(".lane.ed")].map(r => r.dataset.lane), from = list.indexOf(id); if (to > from) to--;
+    if (to !== from) { list.splice(from, 1); list.splice(to, 0, id); const video = more.dataset.group === "video";
+      S.ord = video ? S.ord.filter(x => !isVideoLane(x)).concat(list.slice().reverse()) : list.concat(S.ord.filter(isVideoLane)); save(); } axisRedraw(); };
   addEventListener("pointermove", move); addEventListener("pointerup", up); move(ev); }
-function axisRedraw() { const t = document.querySelector(".tl"), s = openSeg(); if (!t || !s) return; const top = (t.querySelector(".more") || {}).scrollTop || 0;
-  t.outerHTML = timeline(s); const m = document.querySelector(".tl .more"); if (m) m.scrollTop = top; fit(); live(); }
+function axisRedraw() { const t = document.querySelector(".tl"), s = openSeg(); if (!t || !s) return; const top = (t.querySelector('.more[data-group="audio"]') || {}).scrollTop || 0;
+  t.outerHTML = timeline(s); const m = document.querySelector('.tl .more[data-group="audio"]'); if (m) m.scrollTop = top; fit(); live(); }
 // Kratke oznake traka za sklopljeni stupac naziva (violinski ključ za glazbu).
 const SHORT = { text: "Tx", v1: "V1", v2: "V2", a1: "A1", a2: "A2", music: "𝄞", gfx: "CG", sub: "Ti", a1l: "dB", a2l: "dB", ml: "dB" };
 const AB = id => `<span class="ab${id === "music" ? " clef" : ""}">${SHORT[id] || ""}</span>`;
@@ -732,8 +737,11 @@ function timeline(s) {
        ${isSot && s.focus != null ? `<button class="ghost" onclick="fullClip()">Cijeli klip</button>` : ""}</div></header><div class="lanes-in">`;
   let ruler = ""; for (let i = 0; i < 10; i++) ruler += `<span class="tc" style="left:${i*10}%">${tcOf(c, v[0] + (v[1]-v[0]) * i / 10).slice(3)}</span>`;
   h += `<div class="lane ruler fix"><div class="head" style="cursor:default"><button class="fold-h" onclick="foldHeads()" title="${S.narrow ? "Otvori nazive traka" : "Sklopi nazive traka u tanku traku (više mjesta za timeline)"}">${S.narrow ? "›" : "‹"}</button></div><div class="cont" onclick="seek(event)">${ruler}</div></div>`;
+  // video trake iznad V1 (gore viša traka), ton ispod V1; svaka skupina premješta se unutar sebe
+  const vids = S.ord.filter(isVideoLane).slice().reverse(), auds = S.ord.filter(id => !isVideoLane(id));
+  h += `<div class="more vtop" data-group="video">` + vids.map(id => laneRow(id, c, v, isSot)).join("") + `</div>`;
   h += v1Row(c, v);
-  h += `<div class="more">` + S.ord.map(id => laneRow(id, c, v, isSot)).join("") + `</div>`;
+  h += `<div class="more" data-group="audio">` + auds.map(id => laneRow(id, c, v, isSot)).join("") + `</div>`;
   if (isSot) { h += `<div class="ovl" style="left:${head}px">`;
     if (sel) h += `<div class="shade" style="left:0;width:${Math.max(0, pct(s.in, v))}%"></div><div class="shade" style="right:0;width:${Math.max(0, 100 - pct(s.out, v))}%"></div>`;
     if (s.in != null) h += `<div class="mk" style="left:${pct(s.in, v)}%"><i>IN</i></div>`;
