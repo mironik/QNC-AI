@@ -280,7 +280,10 @@ async function toggle() { const s = reads()[cur]; if (!s) return; if (on) { stop
   const n = words(s.text).length; if (from >= n) from = 0; ts = STEP / (.9 + Math.random() * .2); on = true; at = -1; t0 = performance.now(); lv = [];
   lvTimer = setInterval(() => lv.push(+level().toFixed(2)), 50);
   timer = setInterval(() => { const e = performance.now() - t0 - LEAD; at = e < 0 ? -1 : from + Math.floor(e / ts); if (at >= n + 2) { at = n; stop(); } draw(); }, 120); draw(); }
-function go(i) { const n = reads().length; if (i < 0 || i >= n) return; stop(); stopPlay(); cur = i; at = -1; const m = compose(reads()[cur]).missing[0]; from = m ? m[0] : 0; draw(); }
+// Izabrani OFF postaje otvoreni segment priloga, pa ga Skript i Edit otvore kad se prijeđe u njih.
+function keepOpen() { const s = reads()[cur]; if (!s) return; try { const d = JSON.parse(localStorage.getItem(SKRIPT)); if (d && d.open !== s.id) { d.open = s.id; localStorage.setItem(SKRIPT, JSON.stringify(d)); } } catch (e) {} }
+function openOf() { const list = reads(), i = P ? list.findIndex(s => s.id === P.open) : -1; return i; }
+function go(i) { const n = reads().length; if (i < 0 || i >= n) return; stop(); stopPlay(); cur = i; keepOpen(); at = -1; const m = compose(reads()[cur]).missing[0]; from = m ? m[0] : 0; draw(); }
 function segDur(s) { if (s.kind === "sot") return (s.parts || []).reduce((a, p) => a + (p.to - p.from), 0) / 1000; if (!LABEL[s.kind]) return 0;
   const n = words(s.text).length; if (!n) return 0; const m = compose(s); return m.missing.length ? n / WPM * 60 : m.pieces.reduce((a, q) => a + q.outMs - q.inMs, 0) / 1000; }
 function draw() { const list = reads(); speedBox();
@@ -332,7 +335,7 @@ addEventListener("resize", () => draw());
 addEventListener("keydown", e => { if (!document.getElementById("ask").hidden) { if (e.key === "Escape") closeAsk(); return; } if (e.code === "Space") { e.preventDefault(); toggle(); } else if (e.key === "ArrowRight") go(cur + 1); else if (e.key === "ArrowLeft") go(cur - 1); });
 // Kad se tekst u Skriptu promijeni (druga kartica), forma ga pročita ponovo dok ne snima.
 addEventListener("storage", e => { if (e.key === SKRIPT && !on) { load(); draw(); } });
-load(); { const s0 = reads()[0], m = s0 && compose(s0).missing[0]; from = s0 && takesOf(s0.id).length && m ? m[0] : 0; } draw(); document.getElementById("gain").value = GAIN; setGain(GAIN);
+load(); { const i = openOf(); if (i >= 0) cur = i; const s0 = reads()[cur], m = s0 && compose(s0).missing[0]; from = s0 && takesOf(s0.id).length && m ? m[0] : 0; } draw(); document.getElementById("gain").value = GAIN; setGain(GAIN);
 // Snimanje je u prekidaču formi aktivno tek kad je prilog odobren (Odobreno u Skriptu).
 function formsNav() { const a = document.querySelector('#forms [data-f="snimanje"]'); if (!a) return; let ok = false;
   try { const p = JSON.parse(localStorage.getItem("qnc-wizard-script-1")); ok = !!(p && p.review && p.review.ok); } catch (e) {}

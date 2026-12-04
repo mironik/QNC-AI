@@ -348,9 +348,10 @@ function sot(id, name, role, parts) {
 }
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
-const UI = ["open", "lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
+// Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
 function load() { try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : example(); } catch (e) { S = example(); }
-  try { const u = JSON.parse(localStorage.getItem(UI_KEY)); if (u) for (const k of UI) if (k in u) S[k] = u[k]; else if (k === "open") S.open = null; } catch (e) {}
+  try { const u = JSON.parse(localStorage.getItem(UI_KEY)); if (u) for (const k of UI) if (k in u) S[k] = u[k]; } catch (e) {}
   if (!S.op) S.op = { text: 1, v1: 1, a1: 1 }; if (!S.lvl) S.lvl = {}; if (S.intro == null) S.intro = ""; if (S.outro == null) S.outro = ""; S.segs = S.segs.filter(x => KINDS.some(k => k.id === x.kind)); if (S.open != null && !seg(S.open)) S.open = null; }
 function save() { const data = {}, ui = {}; for (const k in S) (UI.includes(k) ? ui : data)[k] = S[k];
   try { localStorage.setItem(KEY, JSON.stringify(data)); localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }

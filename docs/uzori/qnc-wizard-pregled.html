@@ -43,6 +43,7 @@
   .wv .cov { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); background: #1d232a; border-left: 2px solid var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wv .cov:first-child { border-left: 0; } .wv .cov.none { color: var(--ink-3); background: transparent; font-style: italic; }
   .wa { position: relative; height: 18px; border-top: 1px solid var(--rule); } .wa span { position: absolute; inset: 0; } .wa i { position: absolute; bottom: 0; background: var(--wave); opacity: .8; } .wa span.off i { opacity: .25; }
+  .row.cur { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
   .rst { display: block; font: 400 10.5px var(--sans); letter-spacing: 0; color: var(--ink-3); margin-top: 2px; } .rst.ok { color: var(--ink-2); }
   .wa i.rec { opacity: .85; }
   .scale { display: grid; grid-template-columns: 30px 92px minmax(0,1fr) 64px 64px; column-gap: 12px; padding-top: 6px; } .scale > div { grid-column: 3; display: flex; justify-content: space-between; color: var(--ink-3); font: 10px var(--mono); }
@@ -190,7 +191,7 @@ function draw() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {
   let at = 0, h = `<div class="cols cap"><span></span><span>Vrsta</span><span class="sw">Sadržaj<span class="seg2"><button class="${VIEW === "txt" ? "on" : ""}" onclick="setView('txt')" title="Cijeli tekst OFF-ova i izjava">TXT</button><button class="${VIEW === "video" ? "on" : ""}" onclick="setView('video')" title="Svaki segment kao Wrap timeline: slika i ton">VIDEO</button></span></span><span>Početak</span><span>Trajanje</span></div>`;
   if (VIEW === "txt" && S.intro) h += row("", "NAJAVA", false, esc(S.intro), "", "studio", "studio");
   for (const s of S.segs) { const k = kindOf(s), d = durOf(s), r = recOf(s), lab = k.clip ? "" : r && r.whole ? `<span class="rst ok">snimljeno${r.pieces.length > 1 ? " · " + r.pieces.length + " dijela" : ""}</span>` : r ? '<span class="rst">dio snimljen</span>' : '<span class="rst">nije snimljeno</span>';
-    h += row(numOf(s), k.label + lab, !!k.clip, VIEW === "video" ? wrapOf(s) : fullText(s), mmss(at), mmss(d)); at += d; }
+    h += row(numOf(s), k.label + lab, !!k.clip, VIEW === "video" ? wrapOf(s) : fullText(s), mmss(at), mmss(d), s.id === S.open ? "cur" : ""); at += d; }
   if (VIEW === "txt" && S.outro) h += row("", "ODJAVA", false, esc(S.outro), "", "studio", "studio");
   if (VIEW === "video") h += `<div class="scale"><div><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span><span>20 s</span></div></div>`;
   m.innerHTML = h;
