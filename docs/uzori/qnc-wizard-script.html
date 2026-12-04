@@ -286,6 +286,7 @@
   /* trake lanca: gornji i donji red otvorene trake su klik za otvaranje sljedeće ili zatvaranje; natpis se vidi pod mišem */
   .lane.chain .hrow.can { cursor: pointer; } .lane.chain .hrow .hint { opacity: 0; } .lane.chain .hrow.can:hover .hint { opacity: 1; color: var(--ink-2); }
   .lane.chain .hrow.can:hover { background: var(--surface); }
+  .lane.chain .hrow.mid.can .hint { margin-left: auto; } .lvlrow.chainlv .head { cursor: pointer; } .lvlrow.chainlv .head .hint { margin-left: auto; font-size: 10px; color: var(--ink-3); opacity: 0; } .lvlrow.chainlv .head:hover .hint { opacity: 1; }
 </style>
 </head>
 <body>
@@ -717,8 +718,9 @@ function stackRow(id, c, v) { const k = chainOf(id), i = CHAINS[k].indexOf(id), 
   const lvBtn = tone && !lvOn ? '<button class="lb tri" title="Otvori traku za kontrolu razine tona" onclick="levelLane(\'' + id + '\',true,event)"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 6.5 8.5 0.5H0.5Z" fill="currentColor"/></svg></button>' : "";
   const head = !open ? '<div class="head" onclick="chainClick(\'' + id + '\',\'mid\',event)" title="' + name + ': klik otvara traku">' + AB(id) + '<span class="nm">' + name + "</span></div>"
     : '<div class="head open" onclick="if(S.narrow)chainClick(\'' + id + "','" + shrink + '\',event)" title="' + name + '">' + AB(id) + row("top")
-      + '<div class="hrow mid" onclick="event.stopPropagation()"><span class="nm" style="flex:1">' + name + "</span>" + lvBtn + "</div>" + row("bot") + "</div>";
-  const lv = lvOn ? '<div class="lane lvlrow"><div class="head" style="cursor:default" title="' + laneName(LEVEL[id]) + '">' + AB(LEVEL[id]) + '<span class="nm">' + laneName(LEVEL[id]) + '</span><button class="lb tri" title="Zatvori traku razine" onclick="levelLane(\'' + id + '\',false,event)"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 0.5 8.5 6.5H0.5Z" fill="currentColor"/></svg></button></div><div class="cont" style="height:' + 3 * BTN + 'px" onclick="seek(event)"><div class="lvl"></div></div></div>' : "";
+      + (tone ? '<div class="hrow mid can" onclick="levelLane(\'' + id + "'," + !lvOn + ',event)" title="' + (lvOn ? "Zatvori" : "Otvori") + ' traku razine tona"><span class="nm" style="flex:1">' + name + '</span><span class="hint">' + (lvOn ? "▴ razina" : "▾ razina") + "</span></div>"
+        : '<div class="hrow mid" onclick="event.stopPropagation()"><span class="nm" style="flex:1">' + name + "</span></div>") + row("bot") + "</div>";
+  const lv = lvOn ? '<div class="lane lvlrow chainlv"><div class="head" onclick="levelLane(\'' + id + '\',false,event)" title="Zatvori traku razine (klik)">' + AB(LEVEL[id]) + '<span class="nm">' + laneName(LEVEL[id]) + '</span><span class="hint">zatvori</span></div><div class="cont" style="height:' + 3 * BTN + 'px" onclick="seek(event)"><div class="lvl"></div></div></div>' : "";
   const h = open ? (id === "v2" && c.seg ? "min-height:96px" : "height:" + 3 * BTN + "px") : "height:" + BTN + "px";
   return '<div class="lane chain' + (open ? " op on" : " shut") + '" data-lane="' + id + '">' + head + '<div class="cont" style="' + h + '" onclick="seek(event)">' + (open ? stackBody(id, c, v) : "") + "</div></div>" + lv; }
 function laneRow(id, c, v, own) {
