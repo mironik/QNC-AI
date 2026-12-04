@@ -428,8 +428,9 @@ function hChanges(a, b) { const out = [], A = new Map((a.segs || []).map(s => [s
 function hLog(before, after, who) { if (!before) return; const ch = hChanges(before, after); if (!ch.length) return;
   const l = hRead(), last = l[l.length - 1], now = Date.now();
   const typing = ch.length === 1 && ch[0].text && last && last.who === who && last.ch.length === 1 && last.ch[0].seg === ch[0].seg && last.ch[0].what === ch[0].what && now - last.at < 60000;
-  if (typing) { last.ch[0].after = ch[0].after; last.at = now; last.state = after; }
-  else l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who, ch, state: after });
+  const rec = (() => { try { return JSON.parse(localStorage.getItem("qnc-wizard-snimanje-1")) || {}; } catch (e) { return {}; } })();   // snimke OFF-a u tom trenutku
+  if (typing) { last.ch[0].after = ch[0].after; last.at = now; last.state = after; last.rec = rec; }
+  else l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who, ch, state: after, rec });
   hWrite(l); }
 // Razlika po riječima (najdulji zajednički podniz): ono što je dodao autor u njegovoj boji, obrisano precrtano.
 function hDiff(a, b, color) { const x = hClean(a).split(" ").filter(Boolean), y = hClean(b).split(" ").filter(Boolean), n = x.length, m = y.length;
@@ -457,11 +458,16 @@ function drawHistory() { const m = document.getElementById("ask"), l = hRead().s
   m.innerHTML = '<div class="sheet hist"><div class="hhead"><h2>Povijest promjena</h2><label class="honly"><input type="checkbox" ' + (H_ONLY ? "checked" : "") + ' onchange="H_ONLY=this.checked;H_SEL=null;drawHistory()"> samo otvoreni segment</label>'
     + '<span class="hleg">' + Object.values(H_PEOPLE).map(p => '<span><i style="background:' + p.color + '"></i>' + p.name + "</span>").join("") + '</span></div>'
     + '<div class="hbody"><div class="hlist">' + list + '</div><div class="hdet">' + (sel ? '<div class="hmeta"><i style="background:' + who(sel.who).color + '"></i><b>' + who(sel.who).name + "</b> · " + hTime(sel.at) + "</div>" + detail : "") + "</div></div>"
-    + '<div class="acts"><button onclick="closeAsk()">Zatvori</button><button class="primary" ' + (sel && sel !== shown[0] ? "" : "disabled") + ' onclick="restoreTo(\'' + (sel ? sel.id : "") + '\')" title="Prilog se vraća na stanje nakon ovog koraka; vraćanje je novi korak u povijesti, ništa se ne briše">Vrati prilog na ovaj trenutak</button></div></div>';
+    + '<div class="acts"><button onclick="closeAsk()">Zatvori</button><button class="primary" ' + (sel && sel !== shown[0] ? "" : "disabled") + ' onclick="restoreTo(\'' + (sel ? sel.id : "") + '\')" title="Prilog i snimke OFF-a vraćaju se na stanje nakon ovog koraka; vraćanje je novi korak u povijesti, ništa se ne briše">Vrati prilog na ovaj trenutak</button></div></div>';
   m.hidden = false; }
 function restoreTo(id) { const e = hRead().find(x => x.id === id); if (!e) return; const keep = { open: S.open }; for (const k of UI) if (k in S) keep[k] = S[k];
   S = Object.assign(JSON.parse(JSON.stringify(e.state)), keep); if (S.open != null && !S.segs.some(s => s.id === S.open)) S.open = null;
-  save(); closeAsk(); render(); }
+  // snimke OFF-a vraćaju se na stanje iz tog trenutka (korak bez snimki, iz starije povijesti, ostavlja ih kakve jesu)
+  if (e.rec) { try { localStorage.setItem("qnc-wizard-snimanje-1", JSON.stringify(e.rec)); } catch (x) {} REC = JSON.parse(JSON.stringify(e.rec)); }
+  LAST = null; save();   // vraćanje je samo svoj korak povijesti (ne razlika teksta)
+  const d = {}; for (const k in S) if (k !== "open" && !UI.includes(k)) d[k] = S[k]; LAST = JSON.parse(JSON.stringify(d));
+  const l = hRead(), now = Date.now(); l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who: ROLE, ch: [{ seg: null, what: "vraćeno na trenutak " + hTime(e.at) + " (prilog i snimke)" }], state: JSON.parse(JSON.stringify(d)), rec: e.rec || null }); hWrite(l);
+  closeAsk(); render(); }
 let LAST = null;   // prilog kakav je bio pri zadnjem čitanju ili upisu: s njim se uspoređuje sljedeći upis
 function load() { try { const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : example(); } catch (e) { S = example(); }
   try { const u = JSON.parse(localStorage.getItem(UI_KEY)); if (u) for (const k of UI) if (k in u) S[k] = u[k]; } catch (e) {}
@@ -863,10 +869,15 @@ function render() {
 }
 // Monitor je visok koliko ostane iznad osi; širina ide po 16:9.
 function fit() { const w = document.querySelector(".work.sot"); if (w) { const seg = w.parentElement, tl = seg.querySelector(".tl");
-    const free = seg.clientHeight - tl.offsetHeight - 12; w.style.setProperty("--mw", Math.round(Math.max(260, Math.min(free * 16 / 9 + 22, seg.clientWidth * .5) * .81))   /* monitor 81 % prijašnjeg, omjer 16:9 ostaje */ + "px");
+    const list = tl && (tl.querySelector('.more[data-group="audio"]') || tl.querySelector(".lanes")); if (list) list.style.maxHeight = "";
+    const free = seg.clientHeight - tl.offsetHeight - 12;   // visina koju timeline ostavlja radnom stolu
+    // monitor: koliko stane u slobodnu visinu (16:9), najviše 81 % pola širine (dvaput smanjen za 10 %)
+    w.style.setProperty("--mw", Math.round(Math.max(260, Math.min(free * 16 / 9 + 22, seg.clientWidth * .5 * .81))) + "px");
     // radni stol visok koliko monitor, pa timeline stoji odmah ispod monitora
     const col = w.querySelector(".moncol"); w.style.flex = "none"; w.style.height = ""; if (col) { const kids = [...col.children], gap = 10;
-      w.style.height = Math.round(kids.reduce((a, c) => a + c.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1)) + "px"; } }
+      w.style.height = Math.min(free, Math.round(kids.reduce((a, c) => a + c.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1))) + "px"; }
+    // ostatak ispod timelinea dobiju trake timelinea
+    const rest = seg.clientHeight - w.offsetHeight - 12 - tl.offsetHeight; if (list && rest > 4) list.style.maxHeight = (list.clientHeight + rest) + "px"; }
   drawWave(); }
 addEventListener("resize", fit);
 addEventListener("keydown", e => {
