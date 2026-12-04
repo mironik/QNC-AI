@@ -394,6 +394,19 @@ izvedeno; dok nije, forme rade kako su opisane.
 - Sve ostaje u Rustu. Forme su samo prikaz i daljinski upravljac; sav kod je u radnicima i procesnim
   skriptama (pravilo od 2026-12-01).
 
+### Demo projekt (korisnik 2026-12-04, smjer; nista jos nije izvedeno)
+
+- Uz aplikaciju se isporucuje demo projekt: prilog koji objasnjava kako se radi s aplikacijom
+  (scenarij `docs/demo-prilog.md`). Korisnik ga otvara na pocetku, da se upozna s radom.
+- U formama nema pomagala za ucenje ni vracanja primjera (korisnik 2026-12-04: "Vrati primjer i Tipke...
+  to je nepotrebno u aplikaciji"). Tipke su u pomoci (F1) i u opisu svakog gumba.
+- Demo je zaseban projekt: rad u njemu ne dira nijedan drugi projekt. Otvara se kao nova kopija
+  isporucenog; isporuceni demo se ne mijenja, pa je uvijek dostupan svjez.
+- Demo prolazi cijeli tijek rada: Skript (izjave, OFF-ovi s markerima i pokrivalicama, najava, odjava,
+  slanje uredniku, odobrenje), Snimanje OFF-a, Edit; Pregled kao pomoc "da vidim kako izgleda".
+- Demo je podatak, ne kod: nova mogucnost aplikacije dobiva u njemu segment ili zadatak, bez izmjene
+  programa.
+
 ## 4. Kocke QNC-a preuzete u QNC-AI
 
 Sve: 2026-11-12 kopiran je cijeli QNC (oznaka v-2026-11-11), 2026-11-24 i 254 kocke iz QNC-shared
@@ -1632,3 +1645,4 @@ Popravak 2026-12-02 (korisnik: "otvaranje media assista dugo je trajalo"; log: t
 Smjer 2026-12-02 (korisnik: "bit reorganizacije je sve svesti na jednu formu koja mijenja izgled... graditi cijelu app na principu segment filozofije koju imamo u Story"; "svaki off jedan segment, svaka izjava jedan segment"; "kad se odabere neki segment... expand, sve ispred njega i iza njega se pretvara samo u liniju visine jednog reda teksta; klikom na te linije otvorena se zatvara, a kliknuta expandira"; "linije uvijek vidljive, jedan zapis segmenta"; "svakom segmentu mogli bi pridruziti vise vremenskih crta kao sto ima Pro Tools"; "sve ostaje u rustu"; "forme su samo UI... kompletan kod mora biti u radnicima i procesnim skriptama"): upisano u 3a kao "Jedna forma, segmenti". Mjerenje prije toga (gruba pretraga izvora): 105 od 410 kocki crta (oko 28 000 od 198 000 redaka), programi formi imaju po 27 redaka, a od kocki koje crtaju samo 5 uz to cita datoteke ili pokrece niti i procese (`qnc-desktop`, `qnc-form-look`, `qnc-program-output`, `qnc-tray-settings-view`, `qnc-user-settings-view`); rad forme se ipak izvrsava u procesu njezina prozora. Skica prozora pokazana je korisniku u razgovoru. Otvoreno: koje vremenske crte ima OFF, a koje izjava; je li u otvorenom segmentu sve odjednom na ekranu ili se prikaz bira; sto biva s verzijama S-Storyja; kako postojeci projekti (blokovi scenarija i segmenti price) prelaze u jedan zapis; odakle se krece. Nista nije izvedeno.
 Dopuna smjera 2026-12-02 (korisnik: "dodaj glazbu i titl, ostale crte su dobre, dodao bi posebne crte za nivoe tona, i neke druge... i mogucnost dodavanja buducih kocki... template koji imamo u postavkama i dalje bi trebao biti okosnica, s tim da bi u njega inkorporirali i postavke koje cemo dodati"): u 3a "Jedna forma, segmenti" upisane crte segmenta (Tekst, V1, V2, A1, A2, Glazba, Grafika, Titl, razina tona kao vlastita crta), crta kao kocka i predlozak projekta kao okosnica. Poruka korisnika je prekinuta ("tako da korisnik"), nastavak nije upisan. Koje su "neke druge" crte nije receno. Nista nije izvedeno.
 Dopuna smjera 2026-12-02 (korisnik, nastavak prekinute poruke: "tako da korisnik moze postaviti sebi potrebne opcije trajno u template"): upisano u 3a "Jedna forma, segmenti". Nista nije izvedeno.
+Smjer 2026-12-04 (korisnik: "uz aplikaciju se moze isporuciti demo projekt, pa ga korisnik da se upozna moze pokrenuti na pocetku... taj projekt moze biti prilog koji objasnjava kako se sa aplikacijom radi"; "da, upisi pravilo i napisi scenarij demo priloga"): upisano u 3a "Demo projekt"; scenarij demo priloga je `docs/demo-prilog.md` (osam segmenata uz najavu i odjavu, svaki uci jedan korak i ima zadatak; popis izvornog materijala koji treba snimiti). U HTML skicama formi (`docs/uzori/`, nisu u gitu) uklonjeni su "Tipke" i "Vrati primjer". Nista u aplikaciji nije izvedeno; materijal za demo nije snimljen.
