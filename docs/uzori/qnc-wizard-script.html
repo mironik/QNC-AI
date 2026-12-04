@@ -265,11 +265,13 @@
   .busy { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 7px 12px; border-radius: 4px; font-size: 12px; color: var(--ink); background: rgba(169,147,214,.10); border: 1px solid rgba(169,147,214,.35); }
   .busy.n { background: rgba(111,179,168,.10); border-color: rgba(111,179,168,.35); }
   .body.held .txt[contenteditable] { opacity: .75; }
+  .me { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; }
+  .me i { width: 8px; height: 8px; border-radius: 50%; } .me:hover { color: var(--ink); }
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><span class="cap on" aria-current="page"><i>1</i>Skript</span><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><a class="peek" href="qnc-wizard-pregled.html" title="Pregled cijelog priloga, kad god želite vidjeti kako izgleda: tekst ili slika i ton"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</a><input id="title" spellcheck="false" aria-label="Radni naziv priloga" onchange="S.title=this.value;save()"></div>
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><span class="cap on" aria-current="page"><i>1</i>Skript</span><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><a class="peek" href="qnc-wizard-pregled.html" title="Pregled cijelog priloga, kad god želite vidjeti kako izgleda: tekst ili slika i ton"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</a><span id="meBox"></span><input id="title" spellcheck="false" aria-label="Radni naziv priloga" onchange="S.title=this.value;save()"></div>
   <div class="count"><span class="cap">Dozvoljeno</span><input id="allowed" aria-label="Dozvoljeno trajanje" onchange="setAllowed(this.value)"></div>
   <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
   <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
@@ -285,6 +287,14 @@
 <div class="ask" id="ask" hidden onmousedown="if(event.target===this)closeAsk()"></div>
 
 <script>
+// Korisnik ovog računala (u skici: ove kartice preglednika). Forma nije vezana uz ulogu: i montažer smije snimati OFF.
+const ROLE = (() => { try { return sessionStorage.getItem("qnc-wizard-role") === "montazer" ? "montazer" : "novinar"; } catch (e) { return "novinar"; } })();
+const ME_PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
+function meChip() { const b = document.getElementById("meBox"); if (!b) return; const m = ME_PEOPLE[ROLE];
+  b.innerHTML = `<button class="me" onclick="switchRole()" title="Korisnik ovog računala. U skici: klik mijenja korisnika ove kartice (druga kartica može biti drugi korisnik)."><i style="background:${m.color}"></i>${m.name}</button>`; }
+function switchRole() { try { const p = JSON.parse(localStorage.getItem("qnc-wizard-presence-1")) || {}; if (p[ROLE]) { p[ROLE].live = false; localStorage.setItem("qnc-wizard-presence-1", JSON.stringify(p)); }
+  sessionStorage.setItem("qnc-wizard-role", ROLE === "novinar" ? "montazer" : "novinar"); } catch (e) {} location.reload(); }
+
 // ------------------------------------------------------------------ podaci (primjer, izmišljeno)
 // Brzina čitanja novinara (riječi u minuti) mjeri se u formi Snimanje OFF-a i vrijedi za procjenu trajanja OFF-a dok se piše.
 const SPEED_KEY = "qnc-wizard-citanje-1", readSpeed = () => { try { const v = JSON.parse(localStorage.getItem(SPEED_KEY)); return v && v.wpm >= 60 && v.wpm <= 260 ? v : null; } catch (e) { return null; } };
@@ -355,7 +365,6 @@ function sot(id, name, role, parts) {
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
 const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
-const ROLE = "novinar";
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -738,6 +747,7 @@ function formsNav() { const a = document.querySelector('#forms [data-f="snimanje
   try { const p = JSON.parse(localStorage.getItem("qnc-wizard-script-1")); ok = !!(p && p.review && p.review.ok); } catch (e) {}
   a.classList.toggle("off", !ok); a.title = ok ? "Snimanje OFF-a" : "Snimanje OFF-a: čeka da urednik odobri prilog"; }
 formsNav(); addEventListener("storage", e => { if (e.key === "qnc-wizard-script-1") formsNav(); });
+meChip();
 </script>
 </body>
 </html>

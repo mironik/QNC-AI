@@ -65,17 +65,27 @@
   .forms .cap i { font-style: normal; font-family: var(--mono); margin-right: 6px; opacity: .6; }
   .peek { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px dashed var(--rule-strong); border-radius: 11px; color: var(--ink-2); text-decoration: none; font-size: 11.5px; }
   .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
+  .me { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; }
+  .me i { width: 8px; height: 8px; border-radius: 50%; } .me:hover { color: var(--ink); }
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><span class="peek on" aria-current="page"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</span><div class="ttl" id="title"></div></div>
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><span class="peek on" aria-current="page"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</span><span id="meBox"></span><div class="ttl" id="title"></div></div>
   <div class="count"><span class="cap">Dozvoljeno</span><b class="ro" id="allowed"></b></div>
   <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
   <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
 </div>
 <main id="main"></main>
 <script>
+// Korisnik ovog računala (u skici: ove kartice preglednika). Forma nije vezana uz ulogu: i montažer smije snimati OFF.
+const ROLE = (() => { try { return sessionStorage.getItem("qnc-wizard-role") === "montazer" ? "montazer" : "novinar"; } catch (e) { return "novinar"; } })();
+const ME_PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
+function meChip() { const b = document.getElementById("meBox"); if (!b) return; const m = ME_PEOPLE[ROLE];
+  b.innerHTML = `<button class="me" onclick="switchRole()" title="Korisnik ovog računala. U skici: klik mijenja korisnika ove kartice (druga kartica može biti drugi korisnik)."><i style="background:${m.color}"></i>${m.name}</button>`; }
+function switchRole() { try { const p = JSON.parse(localStorage.getItem("qnc-wizard-presence-1")) || {}; if (p[ROLE]) { p[ROLE].live = false; localStorage.setItem("qnc-wizard-presence-1", JSON.stringify(p)); }
+  sessionStorage.setItem("qnc-wizard-role", ROLE === "novinar" ? "montazer" : "novinar"); } catch (e) {} location.reload(); }
+
 // ------------------------------------------------------------------ podaci (primjer, izmišljeno)
 // Brzina čitanja novinara (riječi u minuti) mjeri se u formi Snimanje OFF-a i vrijedi za procjenu trajanja OFF-a dok se piše.
 const SPEED_KEY = "qnc-wizard-citanje-1", readSpeed = () => { try { const v = JSON.parse(localStorage.getItem(SPEED_KEY)); return v && v.wpm >= 60 && v.wpm <= 260 ? v : null; } catch (e) { return null; } };
@@ -214,6 +224,7 @@ function headCounts(P, durOf) { const g = id => document.getElementById(id); g("
   const used = P.segs.reduce((a, s) => a + durOf(s), 0), allowed = P.allowed || 0, over = used > allowed + .5;
   g("allowed").textContent = mmss(allowed); g("used").textContent = mmss(used);
   g("leftCap").textContent = over ? "Prekoračenje" : "Preostalo"; g("left").textContent = mmss(Math.abs(allowed - used)); g("leftBox").className = "count" + (over ? " over" : ""); }
+meChip();
 </script>
 </body>
 </html>
