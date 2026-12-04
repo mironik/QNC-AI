@@ -282,6 +282,7 @@
   .hdiff ins { text-decoration: none; border-radius: 2px; padding: 0 2px; } .hdiff del { color: var(--cut); opacity: .7; }
   .hempty { padding: 20px; color: var(--ink-3); }
   .hbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; } .hbtn:hover { color: var(--ink); }
+  .lb.vx { color: var(--ink-2); } .vtop .grip { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -320,7 +321,7 @@ const KINDS = [
   { id:"sot", label:"IZJAVA", add:"Izjava", clip:true },
   { id:"standup", label:"STAND-UP", add:"Stand-up", hint:"Tekst javljanja novinara s terena" }
 ];
-const LANES = [["text","Tekst"],["v1","V1 slika"],["v2","V2 pokrivalice"],["a1","A1 govor"],["a1l","Razina A1"],
+const LANES = [["text","Tekst"],["v1","Video"],["v2","B-roll"],["a1","A1 govor"],["a1l","Razina A1"],
                ["a2","A2 ton"],["a2l","Razina A2"],["music","Glazba"],["ml","Razina glazbe"],["gfx","Grafika"],["sub","Titl"]];
 function timed(text, startMs) {
   let t = startMs; const words = text.split(" ").map(w => {
@@ -379,7 +380,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vstack"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -683,19 +684,29 @@ function headClick(id) { if (S.narrow) { if (S.op[id]) return closeLane(id); } e
 function closeLane(id, ev) { if (ev) ev.stopPropagation(); delete S.op[id]; save(); render(); }
 function levelLane(id, on, ev) { ev.stopPropagation(); S.lvl[id] = on; save(); render(); }
 function foldHeads() { S.narrow = !S.narrow; save(); render(); }
+// ------------------------------------------------------------------ video trake jedna iznad druge
+const VSTACK = ["v1", "v2", "gfx", "sub"];   // Video, B-roll, Grafika, Titl (odozdo prema gore)
+// Ima li traka sadržaj u ovom segmentu: B-roll OFF-a su njegove pokrivalice; grafike i titlova u skici još nema.
+const vHas = (id, s) => id === "v1" || (id === "v2" && !!s && s.kind !== "sot");
+const vShown = (id, s) => { const i = VSTACK.indexOf(id); return i <= 0 || i <= (S.vstack || 0) || vHas(id, s); };
+function vExpand(id, ev) { ev.stopPropagation(); const i = VSTACK.indexOf(id); S.vstack = (S.vstack || 0) > i ? i : i + 1; save(); if (typeof axisRedraw === "function" && document.querySelector(".tl .more")) axisRedraw(); else render(); }
+// Strelica gore: pokaži traku iznad; strelica dolje: sakrij trake iznad (one sa sadržajem ostaju).
+function vBtn(id) { const i = VSTACK.indexOf(id); if (i < 0 || i >= VSTACK.length - 1) return ""; const next = laneName(VSTACK[i + 1]), open = (S.vstack || 0) > i;
+  return '<button class="lb tri vx" title="' + (open ? "Sakrij trake iznad" : "Pokaži traku iznad: " + next) + '" onclick="vExpand(\'' + id + '\',event)">'
+    + (open ? '<svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 6.5 8.5 0.5H0.5Z" fill="currentColor"/></svg>' : '<svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 0.5 8.5 6.5H0.5Z" fill="currentColor"/></svg>') + "</button>"; }
 function laneRow(id, c, v, own) {
   const open = own || !!S.op[id], tone = !!LEVEL[id], lvOn = open && tone && !!S.lvl[id], name = laneName(id);
-  const head = !open ? `<div class="head" onclick="headClick('${id}')" title="${name}: klik otvara traku">${AB(id)}<span class="nm">${name}</span></div>`
-    : own ? `<div class="head" style="cursor:default" title="${name}">${AB(id)}<span class="nm">${name}</span></div>`
+  const head = !open ? `<div class="head" onclick="headClick('${id}')" title="${name}: klik otvara traku">${AB(id)}<span class="nm" style="flex:1">${name}</span>${vBtn(id)}</div>`
+    : own ? `<div class="head" style="cursor:default" title="${name}">${AB(id)}<span class="nm" style="flex:1">${name}</span>${vBtn(id)}</div>`
     : `<div class="head open" onclick="headClick('${id}')" title="${name}">${AB(id)}<div class="hrow top" onclick="closeLane('${id}',event)" title="Zatvori traku"><span class="hint">▴ zatvori</span></div>
-      <div class="hrow mid" onclick="event.stopPropagation()"><span class="nm" style="flex:1">${name}</span>${tone && !lvOn ? `<button class="lb tri" title="Otvori traku za kontrolu razine tona" onclick="levelLane('${id}',true,event)"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 6.5 8.5 0.5H0.5Z" fill="currentColor"/></svg></button>` : ""}</div>
+      <div class="hrow mid" onclick="event.stopPropagation()"><span class="nm" style="flex:1">${name}</span>${vBtn(id)}${tone && !lvOn ? `<button class="lb tri" title="Otvori traku za kontrolu razine tona" onclick="levelLane('${id}',true,event)"><svg width="9" height="7" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 6.5 8.5 0.5H0.5Z" fill="currentColor"/></svg></button>` : ""}</div>
       <div class="hrow bot" onclick="event.stopPropagation()"></div></div>`;
   const lv = lvOn ? `<div class="lane lvlrow"><div class="head" style="cursor:default" title="${laneName(LEVEL[id])}">${AB(LEVEL[id])}<span class="nm">${laneName(LEVEL[id])}</span><button class="lb" title="Zatvori traku razine" onclick="levelLane('${id}',false,event)">${TRI_UP}</button></div>
     <div class="cont" style="height:${3 * BTN}px" onclick="seek(event)"><div class="lvl"></div></div></div>` : "";
   return `<div class="lane${open ? " op" : " shut"}">${head}<div class="cont" style="${own ? "min-height:92px" : "height:" + (open ? 3 * BTN : BTN) + "px"}" onclick="seek(event)">${open ? laneBody(id, c, v) : ""}</div></div>` + lv;
 }
 // Kratke oznake traka za sklopljeni stupac naziva (violinski ključ za glazbu).
-const SHORT = { text: "Tx", v1: "V1", v2: "V2", a1: "A1", a2: "A2", music: "𝄞", gfx: "CG", sub: "Ti", a1l: "dB", a2l: "dB", ml: "dB" };
+const SHORT = { text: "Tx", v1: "V", v2: "B", a1: "A1", a2: "A2", music: "𝄞", gfx: "CG", sub: "Ti", a1l: "dB", a2l: "dB", ml: "dB" };
 const AB = id => `<span class="ab${id === "music" ? " clef" : ""}">${SHORT[id] || ""}</span>`;
 const HEIGHT = { text: 24, v1: 52, a1: 44, a1l: 22, a2l: 22 };
 function timeline(s) {
@@ -713,7 +724,7 @@ function timeline(s) {
   let ruler = ""; for (let i = 0; i < 10; i++) ruler += `<span class="tc" style="left:${i*10}%">${tcOf(c, v[0] + (v[1]-v[0]) * i / 10).slice(3)}</span>`;
   h += `<div class="lane ruler">${S.lanes ? `<div class="head" style="cursor:default"><button class="fold-h" onclick="foldHeads()" title="${S.narrow ? "Otvori nazive traka" : "Sklopi nazive traka u tanku traku (više mjesta za timeline)"}">${S.narrow ? "›" : "‹"}</button></div>` : ""}<div class="cont" onclick="seek(event)">${ruler}</div></div>`;
   // kao u programima za montažu: video trake iznad V1 (Titl, Grafika, V2 pokrivalice), V1, pa ton i tekst ispod
-  if (S.lanes) ["sub", "gfx", "v2", "v1", "a1", "text", "a2", "music"].forEach(id => { h += laneRow(id, c, v, !isSot && id === "v2"); });
+  if (S.lanes) ["sub", "gfx", "v2", "v1", "a1", "text", "a2", "music"].filter(id => !VSTACK.includes(id) || vShown(id, s)).forEach(id => { h += laneRow(id, c, v, !isSot && id === "v2"); });
   else for (const [id] of LANES.filter(l => isSot ? l[0] === "v1" || l[0] === "a1" : l[0] === "v2")) { const own = !isSot && id === "v2";
     h += `<div class="lane"><div class="cont" style="${own ? "min-height:92px" : "height:" + (HEIGHT[id] || 22) + "px"}" onclick="seek(event)">${laneBody(id, c, v)}</div></div>`; }
   if (isSot) { h += `<div class="ovl" style="left:${head}px">`;
