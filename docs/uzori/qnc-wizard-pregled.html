@@ -77,16 +77,36 @@
   .ptl .lane:first-child { border-top: 0; } .ptl .cont { cursor: default; }
   .ptl .cov { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); background: #1d232a; border-left: 2px solid var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ptl .cov.none { color: var(--ink-3); background: transparent; font-style: italic; } .ptl .cov:first-child { border-left: 0; }
+  .ask { position: fixed; inset: 0; z-index: 20; background: rgba(8,9,10,.62); display: flex; align-items: center; justify-content: center; } .ask[hidden] { display: none; }
+  .sheet { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 18px; background: var(--raised); border: 1px solid var(--rule-strong); border-radius: 8px; box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+  .sheet h2 { margin: 0; font-size: 16px; font-weight: 600; } .sheet .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .sheet button { height: 30px; padding: 0 14px; } .sheet button.primary { background: var(--ink); color: #0e1012; border-color: var(--ink); } .sheet button:disabled { opacity: .5; cursor: default; }
+  /* povijest promjena */
+  .sheet.hist { width: min(1100px, calc(100% - 48px)); height: min(720px, calc(100% - 48px)); padding: 16px 18px; }
+  .hhead { display: flex; align-items: center; gap: 18px; } .hhead h2 { margin: 0; } .sheet label.honly { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .hleg { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink-2); } .hleg i, .hstep i, .hmeta i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .hbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 420px minmax(0,1fr); gap: 14px; }
+  .hlist { overflow: auto; border: 1px solid var(--rule); border-radius: 4px; background: var(--well); }
+  .hstep { display: grid; grid-template-columns: 14px 74px 64px minmax(0,1fr); align-items: center; gap: 4px; width: 100%; height: auto; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-size: 12px; color: var(--ink-2); }
+  .hstep b { font-weight: 500; color: var(--ink); } .hstep .tc { color: var(--ink-3); font-size: 11px; } .hstep em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hstep:hover { background: var(--surface); } .hstep.on { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+  .hdet { overflow: auto; padding: 4px 2px; } .hmeta { font-size: 12.5px; color: var(--ink-2); margin-bottom: 12px; } .hmeta b { color: var(--ink); font-weight: 500; }
+  .hch { margin-bottom: 14px; } .hwhat { font: 500 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 6px; }
+  .hdiff { font-size: 15px; line-height: 1.7; color: var(--ink-2); padding: 10px 12px; background: var(--well); border: 1px solid var(--rule); border-radius: 4px; }
+  .hdiff ins { text-decoration: none; border-radius: 2px; padding: 0 2px; } .hdiff del { color: var(--cut); opacity: .7; }
+  .hempty { padding: 20px; color: var(--ink-3); }
+  .hbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; } .hbtn:hover { color: var(--ink); }
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><span class="peek on" aria-current="page"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</span><span id="meBox"></span><div class="ttl" id="title"></div></div>
+  <div class="slug"><nav class="forms" id="forms" aria-label="Koraci rada"><a class="cap" data-f="script" href="qnc-wizard-script.html" title="Izjave i OFF-ovi; ispravci nakon urednika"><i>1</i>Skript</a><a class="cap" data-f="snimanje" href="qnc-wizard-snimanje.html" title="Snimanje OFF-ova; otvara se kad urednik odobri prilog"><i>2</i>Snimanje</a><a class="cap" data-f="edit" href="qnc-wizard-edit.html" title="Montaža"><i>3</i>Edit</a></nav><span class="peek on" aria-current="page"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5c1.6-2.7 3.6-4 6-4s4.4 1.3 6 4c-1.6 2.7-3.6 4-6 4S2.6 7.7 1 5Z" fill="none" stroke="currentColor"/><circle cx="7" cy="5" r="1.8" fill="currentColor"/></svg>Pregled</span><span id="meBox"></span><button class="hbtn" onclick="openHistory()" title="Povijest promjena: tko je što mijenjao (Ctrl+Shift+H)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor"/><path d="M6 3v3l2 1.4" fill="none" stroke="currentColor"/></svg>Povijest</button><div class="ttl" id="title"></div></div>
   <div class="count"><span class="cap">Dozvoljeno</span><b class="ro" id="allowed"></b></div>
   <div class="count"><span class="cap">Potrošeno</span><b id="used"></b></div>
   <div class="count" id="leftBox"><span class="cap" id="leftCap">Preostalo</span><b id="left"></b></div>
 </div>
 <main id="main"></main>
+<div class="ask" id="ask" hidden onmousedown="if(event.target===this)closeAsk()"></div>
 <script>
 // Korisnik ovog računala (u skici: ove kartice preglednika). Forma nije vezana uz ulogu: i montažer smije snimati OFF.
 const ROLE = (() => { try { return sessionStorage.getItem("qnc-wizard-role") === "montazer" ? "montazer" : "novinar"; } catch (e) { return "novinar"; } })();
@@ -251,6 +271,78 @@ function headCounts(P, durOf) { const g = id => document.getElementById(id); g("
   g("allowed").textContent = mmss(allowed); g("used").textContent = mmss(used);
   g("leftCap").textContent = over ? "Prekoračenje" : "Preostalo"; g("left").textContent = mmss(Math.abs(allowed - used)); g("leftBox").className = "count" + (over ? " over" : ""); }
 meChip();
+// ------------------------------------------------------------------ povijest promjena (kao git)
+// Svaki korak: tko (boja autora), kada, što, i stanje priloga nakon koraka. Prikaz: izmjene teksta obojene bojom autora.
+const HIST_KEY = "qnc-wizard-history-1", HIST_MAX = 300;
+const H_PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
+const hRead = () => { try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; } catch (e) { return []; } };
+const hWrite = l => { try { localStorage.setItem(HIST_KEY, JSON.stringify(l.slice(-HIST_MAX))); } catch (e) {} };
+const H_LABEL = { off: "OFF", sot: "IZJAVA", standup: "STAND-UP" };
+const hClean = t => String(t || "").split("\uE000").join("").replace(/\s+/g, " ").trim();
+// Sadržaj segmenta koji ide u povijest (bez playheada, oznaka i taba: to nije izmjena priloga).
+const hContent = s => s.kind === "sot" ? { name: s.name || "", role: s.role || "", parts: (s.parts || []).map(p => [p.clip, p.from, p.to, p.join]) }
+  : { text: s.text || "", wish: s.wish || "", tags: s.tags || [], plan: s.plan || {} };
+const hNum = (d, id) => d.segs.findIndex(s => s.id === id) + 1;
+function hChanges(a, b) { const out = [], A = new Map((a.segs || []).map(s => [s.id, s])), B = new Map((b.segs || []).map(s => [s.id, s]));
+  for (const [k, n] of [["title", "naziv priloga"], ["allowed", "dozvoljeno trajanje"], ["intro", "najava"], ["outro", "odjava"]])
+    if (JSON.stringify(a[k] ?? "") !== JSON.stringify(b[k] ?? "")) out.push({ seg: null, what: n, before: typeof a[k] === "string" ? a[k] : "", after: typeof b[k] === "string" ? b[k] : "", text: k === "intro" || k === "outro" });
+  const ra = a.review || {}, rb = b.review || {};
+  if (rb.sent && rb.sent !== ra.sent) out.push({ seg: null, what: "poslano uredniku" }); if (rb.ok && rb.ok !== ra.ok) out.push({ seg: null, what: "odobreno" });
+  for (const s of b.segs || []) { const o = A.get(s.id), lab = H_LABEL[s.kind] + " " + hNum(b, s.id);
+    if (!o) { out.push({ seg: s.id, label: lab, what: "dodan" }); continue; }
+    const x = hContent(o), y = hContent(s);
+    if (s.kind === "sot") { if (x.name !== y.name || x.role !== y.role) out.push({ seg: s.id, label: lab, what: "potpis", before: [x.name, x.role].filter(Boolean).join(", "), after: [y.name, y.role].filter(Boolean).join(", "), text: true });
+      if (JSON.stringify(x.parts) !== JSON.stringify(y.parts)) out.push({ seg: s.id, label: lab, what: x.parts.length !== y.parts.length ? "dijelovi izjave (" + x.parts.length + " → " + y.parts.length + ")" : JSON.stringify(x.parts.map(p => p[3])) !== JSON.stringify(y.parts.map(p => p[3])) ? "spoj dijelova" : "IN/OUT dijela" }); }
+    else { if (x.text !== y.text) out.push({ seg: s.id, label: lab, what: "tekst", before: x.text, after: y.text, text: true });
+      if (JSON.stringify([x.tags, x.plan]) !== JSON.stringify([y.tags, y.plan])) out.push({ seg: s.id, label: lab, what: "pokrivalice" });
+      if (x.wish !== y.wish) out.push({ seg: s.id, label: lab, what: "drugo što želim", before: x.wish, after: y.wish, text: true }); } }
+  for (const o of a.segs || []) if (!B.has(o.id)) out.push({ seg: o.id, label: H_LABEL[o.kind] + " " + hNum(a, o.id), what: "obrisan" });
+  const oa = (a.segs || []).map(s => s.id).filter(id => B.has(id)), ob = (b.segs || []).map(s => s.id).filter(id => A.has(id));
+  if (JSON.stringify(oa) !== JSON.stringify(ob)) out.push({ seg: null, what: "redoslijed segmenata" });
+  return out; }
+// Upis koraka: zove ga save() s prilogom prije i poslije.
+function hLog(before, after, who) { if (!before) return; const ch = hChanges(before, after); if (!ch.length) return;
+  const l = hRead(), last = l[l.length - 1], now = Date.now();
+  const typing = ch.length === 1 && ch[0].text && last && last.who === who && last.ch.length === 1 && last.ch[0].seg === ch[0].seg && last.ch[0].what === ch[0].what && now - last.at < 60000;
+  const rec = (() => { try { return JSON.parse(localStorage.getItem("qnc-wizard-snimanje-1")) || {}; } catch (e) { return {}; } })();   // snimke OFF-a u tom trenutku
+  if (typing) { last.ch[0].after = ch[0].after; last.at = now; last.state = after; last.rec = rec; }
+  else l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who, ch, state: after, rec });
+  hWrite(l); }
+// Razlika po riječima (najdulji zajednički podniz): ono što je dodao autor u njegovoj boji, obrisano precrtano.
+function hDiff(a, b, color) { const x = hClean(a).split(" ").filter(Boolean), y = hClean(b).split(" ").filter(Boolean), n = x.length, m = y.length;
+  if (n * m > 90000) return "<del>" + hEsc(hClean(a)) + "</del> " + hIns(hClean(b), color);
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const tk = []; let i = 0, j = 0;   // najprije obrisano, pa dodano; susjedne riječi iste vrste idu zajedno
+  while (i < n || j < m) { if (i < n && j < m && x[i] === y[j]) { tk.push(["=", x[i]]); i++; j++; }
+    else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) { tk.push(["-", x[i]]); i++; } else { tk.push(["+", y[j]]); j++; } }
+  const runs = []; for (const [k, w] of tk) { const r = runs[runs.length - 1]; if (r && r[0] === k) r[1].push(w); else runs.push([k, [w]]); }
+  return runs.map(([k, ws]) => k === "=" ? hEsc(ws.join(" ")) : k === "-" ? "<del>" + hEsc(ws.join(" ")) + "</del>" : hIns(ws.join(" "), color)).join(" "); }
+const hEsc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const hIns = (t, c) => '<ins style="background:' + c + '26;color:' + c + ';text-decoration-color:' + c + '">' + hEsc(t) + "</ins>";
+const hTime = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
+let H_SEL = null, H_ONLY = false;
+// Prozor povijesti (Ctrl+Shift+H): koraci od najnovijeg, autor u boji; izabrani korak pokazuje izmjene; vraćanje je novi korak.
+function openHistory() { H_SEL = null; drawHistory(); }
+function drawHistory() { const m = document.getElementById("ask"), l = hRead().slice().reverse(), cur = typeof openSeg === "function" && openSeg();
+  const shown = H_ONLY && cur ? l.filter(e => e.ch.some(c => c.seg === cur.id)) : l; if (H_SEL == null && shown.length) H_SEL = shown[0].id;
+  const sel = shown.find(e => e.id === H_SEL), who = r => H_PEOPLE[r] || { name: r, color: "#9aa3ac" };
+  const list = shown.map(e => { const w = who(e.who); return '<button class="hstep' + (e.id === H_SEL ? " on" : "") + '" onclick="H_SEL=\'' + e.id + '\';drawHistory()"><i style="background:' + w.color + '"></i><b>' + w.name + '</b><span class="tc">' + hTime(e.at) + '</span><em>'
+    + hEsc(e.ch.map(c => (c.label ? c.label + ": " : "") + c.what).join(" · ")) + "</em></button>"; }).join("") || '<div class="hempty">Još nema promjena.</div>';
+  const detail = !sel ? "" : sel.ch.map(c => '<div class="hch"><div class="hwhat">' + hEsc((c.label ? c.label + " · " : "") + c.what) + "</div>"
+    + (c.text ? '<div class="hdiff">' + hDiff(c.before, c.after, who(sel.who).color) + "</div>" : "") + "</div>").join("");
+  m.innerHTML = '<div class="sheet hist"><div class="hhead"><h2>Povijest promjena</h2><label class="honly"><input type="checkbox" ' + (H_ONLY ? "checked" : "") + ' onchange="H_ONLY=this.checked;H_SEL=null;drawHistory()"> samo otvoreni segment</label>'
+    + '<span class="hleg">' + Object.values(H_PEOPLE).map(p => '<span><i style="background:' + p.color + '"></i>' + p.name + "</span>").join("") + '</span></div>'
+    + '<div class="hbody"><div class="hlist">' + list + '</div><div class="hdet">' + (sel ? '<div class="hmeta"><i style="background:' + who(sel.who).color + '"></i><b>' + who(sel.who).name + "</b> · " + hTime(sel.at) + "</div>" + detail : "") + "</div></div>"
+    + '<div class="acts"><button onclick="closeAsk()">Zatvori</button><button class="primary" ' + (sel && sel !== shown[0] ? "" : "disabled") + ' onclick="restoreTo(\'' + (sel ? sel.id : "") + '\')" title="Prilog i snimke OFF-a vraćaju se na stanje nakon ovog koraka; vraćanje je novi korak u povijesti, ništa se ne briše">Vrati prilog na ovaj trenutak</button></div></div>';
+  m.hidden = false; }
+// Vraćanje iz ove forme: prilog i snimke OFF-a na stanje iz izabranog trenutka; vraćanje je novi korak povijesti.
+function restoreTo(id) { const e = hRead().find(x => x.id === id); if (!e) return;
+  try { localStorage.setItem("qnc-wizard-script-1", JSON.stringify(e.state)); if (e.rec) localStorage.setItem("qnc-wizard-snimanje-1", JSON.stringify(e.rec)); } catch (x) {}
+  const l = hRead(), now = Date.now(); l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who: ROLE, ch: [{ seg: null, what: "vraćeno na trenutak " + hTime(e.at) + " (prilog i snimke)" }], state: e.state, rec: e.rec || null }); hWrite(l);
+  closeAsk(); draw(); }
+function closeAsk() { const m = document.getElementById("ask"); m.hidden = true; m.innerHTML = ""; }
+addEventListener("keydown", e => { if (e.ctrlKey && e.shiftKey && (e.key === "H" || e.key === "h")) { e.preventDefault(); e.stopImmediatePropagation(); document.getElementById("ask").hidden ? openHistory() : closeAsk(); } else if (e.key === "Escape" && !document.getElementById("ask").hidden) closeAsk(); }, true);
 </script>
 </body>
 </html>
