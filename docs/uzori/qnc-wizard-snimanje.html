@@ -203,7 +203,7 @@ function stop() { if (timer) clearInterval(timer); timer = null; if (lvTimer) cl
     take.ok = take.w0 === 0 && take.w1 === n - 1; if (take.ok) { list.forEach(x => x.use = false); take.use = true; }
     list.push(take); const key = s.id + ":" + (list.length - 1);
     if (rec && rec.state !== "inactive") { rec.onstop = () => { AUDIO[key] = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })); }; rec.stop(); }
-    keep(); learn(take); const m = compose(s).missing[0]; from = m ? m[0] : 0; }
+    keep(); learn(take); histRec(s, "snimljena " + takeWhat(take, list.length - 1)); const m = compose(s).missing[0]; from = m ? m[0] : 0; }
   on = false; }
 // Složeni OFF: od prve riječi dalje uzima snimku koja pokriva tu riječ (najprije onu s Koristi, pa onu koja ide najdalje, pa najnoviju).
 function compose(s) { const n = words(s.text).length, l = takesOf(s.id).map(x => norm(x, n)), pieces = [], missing = []; let k = 0;
@@ -213,7 +213,14 @@ function compose(s) { const n = words(s.text).length, l = takesOf(s.id).map(x =>
     pieces.push({ i: c.i, w0: k, w1: c.x.w1, inMs: Math.round(c.x.inMs + (k - c.x.w0) * (c.x.outMs - c.x.inMs) / (c.x.w1 - c.x.w0 + 1)), outMs: c.x.outMs }); k = c.x.w1 + 1; }
   return { pieces, missing, n }; }
 const range = (a, b) => a === b ? "riječ " + (a + 1) : "riječi " + (a + 1) + "–" + (b + 1);
-function useTake(i) { const l = takesOf(reads()[cur].id); const was = l[i].use; l.forEach(x => x.use = false); l[i].use = !was; keep(); draw(); }
+// Snimke OFF-a su koraci povijesti promjena (isti zapis kao u Skriptu i Editu): tko, kada, koji OFF, što je snimljeno.
+// Stanje priloga uz korak je prilog kakav je sada, pa vraćanje na taj trenutak radi i iz Skripta i Edita.
+function histRec(s, what) { let l = []; try { l = JSON.parse(localStorage.getItem("qnc-wizard-history-1")) || []; } catch (e) {}
+  let state = null; try { state = JSON.parse(localStorage.getItem(SKRIPT)); } catch (e) {} if (state) delete state.open;
+  const now = Date.now(); l.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 5), at: now, who: ROLE, ch: [{ seg: s.id, label: nameOf(s), what }], state });
+  try { localStorage.setItem("qnc-wizard-history-1", JSON.stringify(l.slice(-300))); } catch (e) {} }
+const takeWhat = (x, i, n) => "snimka " + (i + 1) + (x.w1 == null ? " (ništa dobro pročitano)" : x.ok ? " (cijeli OFF)" : " (" + range(x.w0, x.w1) + ")");
+function useTake(i) { const s = reads()[cur], l = takesOf(s.id); const was = l[i].use; l.forEach(x => x.use = false); l[i].use = !was; keep(); histRec(s, (was ? "bez prednosti: " : "prednost: ") + takeWhat(l[i], i)); draw(); }
 // Mjerenje brzine čitanja: novinar naglas pročita probni tekst; brzina = riječi / vrijeme od Počni do Gotovo.
 // (U aplikaciji to mjeri i STT iz svake dobro pročitane snimke, od IN-a do OUT-a.)
 const TEST = "Vlada je danas na sjednici prihvatila prijedlog izmjena zakona o zdravstvenoj zaštiti. Ministar je rekao da će bolnice od sljedeće godine dobiti više novca za opremu, a pacijenti kraće liste čekanja. Oporba tvrdi da prijedlog ne rješava manjak liječnika u manjim sredinama. O zakonu će Sabor raspravljati idući tjedan.";
@@ -251,7 +258,7 @@ function askDrop(i) { if (on) return; const s = reads()[cur], x = takesOf(s.id)[
     <p>${nameOf(s)} · ${x.at} · ${mmss(x.ms / 1000)} · ${x.w1 == null ? "nema dobro pročitanih riječi" : (x.ok ? "cijeli OFF" : range(x.w0, x.w1))}</p><p>Obrisana snimka se ne može vratiti.</p>
     <div class="acts"><button onclick="closeAsk()">Odustani</button><button class="danger" id="askYes" onclick="closeAsk();dropTake(${i})">Obriši</button></div></div>`;
   m.hidden = false; document.getElementById("askYes").focus(); }
-function dropTake(i) { stopPlay(); const s = reads()[cur], l = takesOf(s.id); l.splice(i, 1);
+function dropTake(i) { stopPlay(); const s = reads()[cur], l = takesOf(s.id); histRec(s, "obrisana " + takeWhat(l[i], i)); l.splice(i, 1);
   Object.keys(AUDIO).filter(k => k.startsWith(s.id + ":")).forEach(k => delete AUDIO[k]); keep(); const m = compose(s).missing[0]; from = m ? m[0] : 0; draw(); }
 function pickFrom(k) { if (on) return; from = k; draw(); }
 function stopPlay() { if (!play) return; if (play.audio) play.audio.pause(); cancelAnimationFrame(play.raf); play = null; draw(); }

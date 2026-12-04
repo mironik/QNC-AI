@@ -38,16 +38,9 @@
   .row .s { min-width: 0; color: var(--ink-2); line-height: 1.6; } .row .s b { font-weight: 500; color: var(--ink); } .row .s .pj { color: var(--ink-3); }
   .row .st { color: var(--ink-3); } .row .du { color: var(--ink); }
   .row.studio .k, .row.studio .s { color: var(--ink-3); } .row.studio .s { font-style: italic; }
-  .wrapv { display: flex; flex-direction: column; gap: 4px; } .wl { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; background: var(--well); }
-  .wv { position: relative; display: flex; height: 40px; } .wv img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid var(--well); }
-  .wv .cov { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); background: #1d232a; border-left: 2px solid var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wv .cov:first-child { border-left: 0; } .wv .cov.none { color: var(--ink-3); background: transparent; font-style: italic; }
-  .wa { position: relative; height: 18px; border-top: 1px solid var(--rule); } .wa span { position: absolute; inset: 0; } .wa i { position: absolute; bottom: 0; background: var(--wave); opacity: .8; } .wa span.off i { opacity: .25; }
   .wh { display: block; font: 400 10.5px var(--sans); letter-spacing: 0; margin-top: 2px; }
   .row.cur { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
   .rst { display: block; font: 400 10.5px var(--sans); letter-spacing: 0; color: var(--ink-3); margin-top: 2px; } .rst.ok { color: var(--ink-2); }
-  .wa i.rec { opacity: .85; }
-  .scale { display: grid; grid-template-columns: 30px 92px minmax(0,1fr) 64px 64px; column-gap: 12px; padding-top: 6px; } .scale > div { grid-column: 3; display: flex; justify-content: space-between; color: var(--ink-3); font: 10px var(--mono); }
   .empty { color: var(--ink-3); padding: 40px 0; text-align: center; }
   /* Prekidač formi, isti u svim formama: Skript, Edit, Pregled, Snimanje. Svaka se otvara u istoj kartici. */
   .forms { flex: none; display: flex; border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; }
@@ -67,6 +60,23 @@
   .peek:hover { color: var(--ink); border-style: solid; } .peek.on { color: #0e1012; background: var(--ink-2); border: 1px solid var(--ink-2); }
   .me { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; }
   .me i { width: 8px; height: 8px; border-radius: 50%; } .me:hover { color: var(--ink); }
+  /* Timeline isti kao u Skriptu i Editu (CSS preuzet iz Skripta): trake s nazivom lijevo, ravnalo, slika, ton, riječi. */
+  .tl { flex: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; user-select: none; }
+  .lane { display: flex; border-top: 1px solid var(--rule); } .lanes-in > .lane:first-child { border-top: 0; }
+  .head { flex: none; width: var(--head); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11.5px; color: var(--ink-2);
+          border-right: 1px solid var(--rule); cursor: pointer; }
+  .head:hover { color: var(--ink); background: var(--raised); } .head em { font-style: normal; color: var(--ink-3); }
+  .cont { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--well); cursor: text; }
+  .ruler .cont { height: 20px; background: var(--surface) repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 2%); background-size: 100% 5px; background-repeat: no-repeat; background-position: bottom; }
+  .ruler span { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule-strong); padding: 2px 0 0 5px; font-size: 10px; color: var(--ink-3); }
+  .strip { display: flex; height: 100%; } .strip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid var(--well); opacity: .9; }
+  .tw { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule-strong); padding: 4px 0 0 4px; font-size: 10.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+  .note { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 10px; font-size: 11px; color: var(--ink-3); }
+  canvas.wavec { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ptl { --head: 110px; margin: 2px 0 4px; } .ptl .head { cursor: default; } .ptl .head:hover { background: transparent; color: var(--ink-2); }
+  .ptl .lane:first-child { border-top: 0; } .ptl .cont { cursor: default; }
+  .ptl .cov { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); background: #1d232a; border-left: 2px solid var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ptl .cov.none { color: var(--ink-3); background: transparent; font-style: italic; } .ptl .cov:first-child { border-left: 0; }
 </style>
 </head>
 <body>
@@ -172,11 +182,28 @@ const who = s => esc([s.name, s.role].filter(Boolean).join(", "));
 const numOf = s => S.segs.indexOf(s) + 1;
 function fullText(s) { if (s.kind !== "sot") return esc(clean(s.text)) || '<span class="pj">prazno</span>';
   return (who(s) ? "<b>" + who(s) + "</b> &nbsp; " : "") + s.parts.map(p => esc(saidIn(p))).join(' <span class="pj">/</span> '); }
-const WRAP_S = 20;   // jedan red Wrap timelinea = 20 s, isto mjerilo za sve segmente
-function wrapOf(s) { const d = durOf(s); if (!d) return '<span class="pj">prazno</span>'; const lines = [];
-  for (let a = 0; a < d - .01; a += WRAP_S) { const b = Math.min(d, a + WRAP_S); lines.push(`<div class="wl" style="width:${(b - a) / WRAP_S * 100}%"><div class="wv">${picOf(s, a, b)}</div><div class="wa">${toneOf(s, a, b)}</div></div>`); }
-  return `<div class="wrapv">${lines.join("")}</div>`; }
-// Slika: izjava daje sličice svojih dijelova; OFF dijelove između M markera s izabranom pokrivalicom (V2).
+// ------------------------------------------------------------------ timeline segmenta (isti tip kao u Skriptu i Editu)
+// Svaki segment u VIDEO pregledu ima svoj timeline: B-roll (OFF), Video, A1 govor i Tekst, na vremenu cijelog segmenta.
+function wordsOf(s) { let base = 0; const out = [];
+  if (s.kind === "sot") { for (const p of s.parts) { clipOf(p.clip).words.filter(w => w.from >= p.from && w.to <= p.to).forEach(w => out.push({ w: w.w, f: base + (w.from - p.from) / 1000, e: base + (w.to - p.from) / 1000 })); base += (p.to - p.from) / 1000; } return out; }
+  const k = durOf(s) / (secOf(s) || 1); return textSource(s).words.map(w => ({ w: w.w, f: w.from / 1000 * k, e: w.to / 1000 * k })); }
+function ptl(s) { const d = durOf(s); if (!d) return '<span class="pj">prazno</span>'; const r = recOf(s), lane = (name, body, h) => '<div class="lane"><div class="head"><span class="nm">' + name + '</span></div><div class="cont" style="height:' + h + 'px">' + body + "</div></div>";
+  let ruler = ""; for (let i = 0; i < 5; i++) ruler += '<span class="tc" style="left:' + i * 20 + '%">' + mmss(d * i / 5) + "</span>";
+  let h = '<div class="tl ptl">' + '<div class="lane ruler"><div class="head"></div><div class="cont">' + ruler + "</div></div>";
+  if (s.kind !== "sot") h += lane("B-roll", picOf(s, 0, d), 36);
+  h += lane("Video", s.kind === "sot" ? '<div class="strip">' + picOf(s, 0, d) + "</div>" : '<div class="note">bez slike: pokriva se pokrivalicama</div>', 40);
+  h += lane("A1 govor", s.kind === "sot" || (r && r.whole) ? '<canvas class="wavec" data-seg="' + s.id + '"></canvas>' : '<div class="note">OFF još nije snimljen</div>', 36);
+  h += lane("Tekst", wordsOf(s).map(w => '<div class="tw" style="left:' + w.f / d * 100 + "%;width:" + (w.e - w.f) / d * 100 + '%">' + esc(w.w) + "</div>").join(""), 22);
+  return h + "</div>"; }
+// Val kao u Skriptu i Editu: popunjeno polje, prazna crta na početku svake riječi; snimljeni OFF crta razine snimke.
+function drawWaves() { const css = getComputedStyle(document.documentElement); document.querySelectorAll(".ptl canvas.wavec").forEach(cv => {
+  const s = S.segs.find(x => String(x.id) === cv.dataset.seg); if (!s) return; const d = durOf(s), dp = devicePixelRatio || 1, w = cv.clientWidth, hh = cv.clientHeight; if (!w || !hh) return;
+  cv.width = w * dp; cv.height = hh * dp; const x = cv.getContext("2d"); x.scale(dp, dp); const words = wordsOf(s), r = recOf(s);
+  let lv = null; if (r && r.whole) { lv = []; for (const q of r.pieces) for (let ms = q.inMs; ms < q.outMs; ms += 50) lv.push((q.x.lv || [])[Math.floor(ms / 50)] ?? .5); }
+  const amp = t => { if (lv) return Math.max(.02, lv[Math.min(lv.length - 1, Math.floor(t * 20))] || 0); const k = words.find(q => t >= q.f && t <= q.e), n = .5 + .5 * Math.abs(Math.sin(t * 19) * Math.sin(t * 5.3 + 1.1));
+    return k ? (.28 + .62 * n) * Math.pow(Math.sin(Math.PI * (t - k.f) / (k.e - k.f || 1)), .35) : .025 + .02 * n; };
+  x.fillStyle = css.getPropertyValue("--wave"); x.beginPath(); x.moveTo(0, hh); for (let px = 0; px <= w; px++) x.lineTo(px, hh - amp(d * px / w) * (hh - 2)); x.lineTo(w, hh); x.closePath(); x.fill();
+  if (!lv) words.forEach(q => x.clearRect(Math.round(q.f / d * w), 0, 1, hh)); }); }
 function picOf(s, a, b) { const span = b - a;
   if (s.kind === "sot") { const n = Math.max(1, Math.round(span / 1.6)); let out = "";
     for (let k = 0; k < n; k++) { let t = (a + (k + .5) * span / n) * 1000; for (const p of s.parts) { const L = p.to - p.from; if (t <= L) { out += `<img alt="" src="${frame(clipOf(p.clip), p.from + t)}">`; break; } t -= L; } }
@@ -205,11 +232,10 @@ function draw() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {
   let at = 0, h = `<div class="cols cap"><span></span><span>Vrsta</span><span class="sw">Sadržaj<span class="seg2"><button class="${VIEW === "txt" ? "on" : ""}" onclick="setView('txt')" title="Cijeli tekst OFF-ova i izjava">TXT</button><button class="${VIEW === "video" ? "on" : ""}" onclick="setView('video')" title="Svaki segment kao Wrap timeline: slika i ton">VIDEO</button></span></span><span>Početak</span><span>Trajanje</span></div>`;
   if (VIEW === "txt" && S.intro) h += row("", "NAJAVA", false, esc(S.intro), "", "studio", "studio");
   for (const s of S.segs) { const k = kindOf(s), d = durOf(s), r = recOf(s), lab = k.clip ? "" : r && r.whole ? `<span class="rst ok">snimljeno${r.pieces.length > 1 ? " · " + r.pieces.length + " dijela" : ""}</span>` : r ? '<span class="rst">dio snimljen</span>' : '<span class="rst">nije snimljeno</span>';
-    h += row(numOf(s), k.label + lab, !!k.clip, VIEW === "video" ? wrapOf(s) : fullText(s), mmss(at), mmss(d), "", whoIs(s.id)); at += d; }
+    h += row(numOf(s), k.label + lab, !!k.clip, VIEW === "video" ? ptl(s) : fullText(s), mmss(at), mmss(d), "", whoIs(s.id)); at += d; }
   if (VIEW === "txt" && S.outro) h += row("", "ODJAVA", false, esc(S.outro), "", "studio", "studio");
-  if (VIEW === "video") h += `<div class="scale"><div><span>0 s</span><span>5 s</span><span>10 s</span><span>15 s</span><span>20 s</span></div></div>`;
   m.innerHTML = h;
-  headCounts(S, durOf); }
+  headCounts(S, durOf); if (VIEW === "video") requestAnimationFrame(drawWaves); }
 // Kad se prilog u Skriptu promijeni (druga kartica), pregled se osvježi sam.
 addEventListener("storage", e => { if (e.key === KEY || e.key === SPEED_KEY || e.key === REC_KEY || e.key === PRES_KEY) { WPM = (readSpeed() || { wpm: 140 }).wpm; draw(); } });
 draw();
