@@ -27,7 +27,7 @@
   .cap { font: 500 10.5px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
   .tc { font-family: var(--mono); }
   .ok { color: var(--ink-2); font-size: 12px; }
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 44px 300px; }   /* lijevo tekst i snimke, desno popis OFF-ova, brzina i razina */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 44px var(--rw, 300px); position: relative; }   /* lijevo tekst i snimke, desno popis OFF-ova, brzina i razina */
   .col { min-height: 0; display: flex; flex-direction: column; order: 3; border-left: 1px solid var(--rule); background: var(--surface); }
   .col > .grow { flex: 1; }
   /* Gornji red: uvijek svi OFF-ovi priloga, otvoreni istaknut (kao u Skriptu). */
@@ -66,7 +66,7 @@
   footer .grow { flex: 1; }
   .stt { color: var(--ink-3); font-size: 12px; } .stt.live { color: var(--cut); }
   /* Snimke: svako snimanje je traka koja se može preslušati; više snimanja istog OFF-a = više traka. */
-  .takes { flex: none; max-height: 42%; overflow: auto; border-top: 1px solid var(--rule); background: var(--surface); padding: 8px 20px 10px; }
+  .takes { flex: none; max-height: var(--th, 42%); overflow: auto; border-top: 1px solid var(--rule); background: var(--surface); padding: 8px 20px 10px; }
   .takes > .cap { display: block; padding: 4px 0 8px; }
   .take { display: grid; grid-template-columns: 34px 300px minmax(0,1fr) 28px; align-items: center; gap: 12px; height: 54px; border-top: 1px solid var(--rule); }
   .take:first-of-type { border-top: 0; }
@@ -142,6 +142,13 @@
   .hdiff ins { text-decoration: none; border-radius: 2px; padding: 0 2px; } .hdiff del { color: var(--cut); opacity: .7; }
   .hempty { padding: 20px; color: var(--ink-3); }
   .hbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; font-size: 11.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 11px; cursor: pointer; } .hbtn:hover { color: var(--ink); }
+  /* okomiti razdjelnici (širine stupaca) */
+  .splith { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; z-index: 3; cursor: col-resize; display: flex; align-items: center; justify-content: center; }
+  .splith i { width: 3px; height: 44px; border-radius: 2px; background: var(--rule-strong); opacity: 0; } .splith:hover i, body.splitting-x .splith i { opacity: 1; background: var(--accent); }
+  body.splitting-x, body.splitting-x * { cursor: col-resize !important; user-select: none; }
+  .splitv { flex: none; height: 12px; margin: -6px 0; position: relative; z-index: 2; cursor: row-resize; display: flex; align-items: center; justify-content: center; }
+  .splitv i { width: 44px; height: 3px; border-radius: 2px; background: var(--rule-strong); } .splitv:hover i, body.splitting .splitv i { background: var(--accent); }
+  body.splitting, body.splitting * { cursor: row-resize !important; user-select: none; }
 </style>
 </head>
 <body>
@@ -158,7 +165,7 @@
     <div class="mh"><span class="cap">Razina tona</span><b class="tc" id="db">—</b></div>
     <label class="gain"><span class="cap">Pojačanje</span><input type="range" id="gain" min="-12" max="12" step="1" disabled oninput="setGain(this.value)"><b class="tc" id="gainOut">0 dB</b></label>
     <div class="src" id="src">uključujem mikrofon…</div></div>
-    <div class="ctl" id="ctl"></div></aside><section class="stage" id="stage"></section>
+    <div class="ctl" id="ctl"></div></aside><section class="stage" id="stage"></section><div class="splith" id="rwH" onpointerdown="rwDrag(event)" ondblclick="LAY.rw=null;keepLay();lay()" title="Povuci: širina desnog stupca. Dvoklik: zadano."><i></i></div>
   <div class="vmeter" title="Razina tona: mikrofon dok se namješta i snima, snimka dok se preslušava (-54 do 0 dBFS)">
     <div class="vscale tc" id="vscale"></div><div class="vbar"><i id="lvl"></i><s id="peak"></s><span id="vticks"></span></div></div></main>
 <footer id="foot"></footer>
@@ -337,7 +344,7 @@ function draw() { const list = reads(); speedBox();
         ${mix.missing.map(([a, b]) => `<span class="pc gap" style="flex:${(b - a + 1) * STEP}">${range(a, b)}</span>`).join("")}<i class="ph"></i></div><span></span></div>` : "";
   document.getElementById("stage").innerHTML = `<header><b>${nameOf(s)}</b><span class="cap">${cur + 1} od ${list.length}</span>${(() => { const o = presence()[ROLE === "novinar" ? "montazer" : "novinar"]; return o && o.live !== false && o.open === s.id ? `<span class="busy1"><i style="background:${ME_PEOPLE[ROLE === "novinar" ? "montazer" : "novinar"].color}"></i>${ME_PEOPLE[ROLE === "novinar" ? "montazer" : "novinar"].name} je u ovom OFF-u: tekst se može mijenjati dok snimate</span>` : ""; })()}<span class="r tc">čitanje ${mmss(w.length / WPM * 60)}</span></header>
     <div class="prompt">${w.map((x, k) => `<span class="w${on ? (k < at && k >= from ? " rd" : k === at ? " now" : "") : (tk.length && miss.has(k) ? " miss" : "")}${!on && k === from ? " from" : ""}" title="${on ? "" : "Snimaj od ove riječi"}" onclick="pickFrom(${k})">${esc(x)}</span>`).join(" ")}</div>
-    ${tk.length ? `<div class="takes"><span class="cap">Snimke · klik na riječ bira odakle se snima · ▶ presluša · Koristi daje snimci prednost</span>${mixRow}${tk.map((x, i) => `<div class="take${x.use ? " chosen" : ""}${play && play.key !== "mix" && play.i === i ? " playing" : ""}" data-i="${i}">
+    ${tk.length ? `<div class="splitv" onpointerdown="thDrag(event)" ondblclick="LAY.th=null;keepLay();lay()" title="Povuci: odnos teksta i snimki. Dvoklik: zadano."><i></i></div><div class="takes"><span class="cap">Snimke · klik na riječ bira odakle se snima · ▶ presluša · Koristi daje snimci prednost</span>${mixRow}${tk.map((x, i) => `<div class="take${x.use ? " chosen" : ""}${play && play.key !== "mix" && play.i === i ? " playing" : ""}" data-i="${i}">
         <button class="pb" title="Preslušaj" onclick="playTake(${i})">${play && play.key !== "mix" && play.i === i ? "■" : "▶"}</button>
         <div class="meta"><b>Snimka ${i + 1} <span>· ${x.at} · ${mmss(x.ms / 1000)}</span></b><span class="stt1${x.w1 == null ? " bad" : ""}">${sttOf(norm(x, w.length))}</span><button class="use" onclick="useTake(${i})">${x.use ? "prednost" : "Koristi"}</button></div>
         <div class="lane"><canvas data-i="${i}"></canvas><i class="ph"></i></div>
@@ -347,7 +354,7 @@ function draw() { const list = reads(); speedBox();
   document.getElementById("ctl").innerHTML = `<button onclick="go(cur - 1)" ${cur ? "" : "disabled"} title="Prethodni OFF (←)">Prethodni</button>
     <button class="primary rbtn${on ? " stop" : ""}" onclick="toggle()" title="Snimi ili stani (Space)">${on ? "■ Stani" : from > 0 ? "● Od riječi " + (from + 1) : done ? "● Ponovo" : "● Snimi"}</button>
     <button onclick="go(cur + 1)" ${cur < list.length - 1 ? "" : "disabled"} title="Sljedeći OFF (→)">Sljedeći</button>`;
-  drawTakes(); }
+  drawTakes(); if (typeof lay === "function") requestAnimationFrame(lay); }
 // Mjerač: svaka slika pokazuje razinu mikrofona (dok je uključen) ili snimke koja se presluša; vršak se drži 1,5 s.
 const DB_MIN = -54; let pk = { v: 0, t: 0 };
 function meterTick() { const bar = document.getElementById("lvl"); if (!bar) return requestAnimationFrame(meterTick);
@@ -456,6 +463,21 @@ function restoreTo(id) { const e = hRead().find(x => x.id === id); if (!e) retur
   closeAsk(); load(); draw(); }
 function openSeg() { return reads()[cur]; }   // za filtar "samo otvoreni segment"
 addEventListener("keydown", e => { if (e.ctrlKey && e.shiftKey && (e.key === "H" || e.key === "h")) { e.preventDefault(); e.stopImmediatePropagation(); document.getElementById("ask").hidden ? openHistory() : closeAsk(); } else if (e.key === "Escape" && !document.getElementById("ask").hidden) closeAsk(); }, true);
+// ------------------------------------------------------------------ razdjelnici (korisnik postavlja odnose veličina)
+// Povlačenje mijenja jednu veličinu rasporeda forme; dvoklik je vraća na zadano. Pamti se po formi (raspored), ne u prilogu.
+function dragSize(ev, axis, from, set, done) { ev.preventDefault(); ev.stopPropagation(); const p0 = axis === "x" ? ev.clientX : ev.clientY, cls = axis === "x" ? "splitting-x" : "splitting";
+  document.body.classList.add(cls); const move = e => set(from + ((axis === "x" ? e.clientX : e.clientY) - p0));
+  const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove(cls); if (done) done(); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up); }
+// Raspored forme Snimanje: visina snimki i širina desnog stupca (pamti se u ovom pregledniku).
+const LAY_KEY = "qnc-wizard-snimanje-lay-1"; let LAY = (() => { try { return JSON.parse(localStorage.getItem(LAY_KEY)) || {}; } catch (e) { return {}; } })();
+const keepLay = () => { try { localStorage.setItem(LAY_KEY, JSON.stringify(LAY)); } catch (e) {} };
+function lay() { const m = document.querySelector("main"); if (LAY.rw != null) m.style.setProperty("--rw", LAY.rw + "px"); else m.style.removeProperty("--rw");
+  if (LAY.th != null) m.style.setProperty("--th", LAY.th + "px"); else m.style.removeProperty("--th");
+  const col = document.querySelector("aside.col"), meter = document.querySelector(".vmeter"), h = document.getElementById("rwH"); if (h && meter) h.style.left = (meter.offsetLeft - 6) + "px"; drawTakes(); }
+function rwDrag(ev) { const col = document.querySelector("aside.col"); dragSize(ev, "x", -col.offsetWidth, v => { LAY.rw = Math.round(Math.max(240, Math.min(innerWidth * .45, -v))); lay(); }, keepLay); }
+function thDrag(ev) { const tk = document.querySelector(".takes"), st = document.querySelector(".stage"); dragSize(ev, "y", -tk.offsetHeight, v => { LAY.th = Math.round(Math.max(80, Math.min(st.clientHeight - 160, -v))); lay(); }, keepLay); }
+addEventListener("resize", lay); requestAnimationFrame(lay);
 </script>
 </body>
 </html>

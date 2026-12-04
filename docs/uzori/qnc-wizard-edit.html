@@ -118,7 +118,7 @@
   /* otvoreni segment */
   .seg { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
   .work { flex: 1; min-height: 0; display: grid; gap: 12px; }
-  .work.sot { grid-template-columns: var(--mw, 420px) minmax(0,1fr); }
+  .work.sot { grid-template-columns: var(--mw, 420px) minmax(0,1fr); position: relative; }
   .work.txt { grid-template-columns: minmax(0,1fr) 300px; }
   .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
   .pane > header { flex: none; height: 34px; display: flex; align-items: center; gap: 18px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
@@ -298,6 +298,10 @@
   .splitv { flex: none; height: 12px; margin: -12px 0; position: relative; z-index: 2; cursor: row-resize; display: flex; align-items: center; justify-content: center; }
   .splitv i { width: 44px; height: 3px; border-radius: 2px; background: var(--rule-strong); } .splitv:hover i, body.splitting .splitv i { background: var(--accent); }
   body.splitting, body.splitting * { cursor: row-resize !important; user-select: none; }
+  /* okomiti razdjelnici (širine stupaca) */
+  .splith { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; z-index: 3; cursor: col-resize; display: flex; align-items: center; justify-content: center; }
+  .splith i { width: 3px; height: 44px; border-radius: 2px; background: var(--rule-strong); opacity: 0; } .splith:hover i, body.splitting-x .splith i { opacity: 1; background: var(--accent); }
+  body.splitting-x, body.splitting-x * { cursor: col-resize !important; user-select: none; }
 </style>
 </head>
 <body>
@@ -389,7 +393,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-edit-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -826,7 +830,7 @@ function statement(s) {
     parts += `<div class="part${s.focus === i ? " on" : ""}" onclick="showPart(${i})" title="Pokaži dio na osi"><img alt="" src="${frame(pc, p.from)}">
       <div><b>${i+1}. ${pc.name}</b><span class="tc">${tcOf(pc, p.from).slice(3)} – ${tcOf(pc, p.to).slice(3)}</span><span class="tc">${durF(p.to - p.from)}</span></div>
       <button class="ghost" title="Ukloni dio" onclick="removePart(${i},event)">×</button></div>`; });
-  return `<div class="seg"><div class="work sot">
+  return `<div class="seg"><div class="work sot"><div class="splith" data-k="mw" onpointerdown="mwDrag(event)" ondblclick="S.mwu=null;save();fit()" title="Povuci: širina monitora. Dvoklik: zadano."><i></i></div>
     <div class="moncol"><div class="monrow"><div class="monitor" id="mon" onclick="monitorClick()" title="${s.tab === "pool" ? "Otvori prijepis" : "Pusti ili stani"}">
 </div>
         <div class="meters" title="A1, A2"><div><i id="m1"></i></div><div><i id="m2"></i></div></div></div>
@@ -843,7 +847,7 @@ function textSeg(s, k) {
     <div class="pane"><header><span class="cap">Tekst za čitanje</span>${k.studio ? "" : `<button class="ghost" title="Dodaje M marker na mjesto kursora, i usred riječi. Mišem: Shift + klik u tekst. Ctrl+M ili desni klik uzima marker." onmousedown="event.preventDefault()" onclick="addMarker()"><span class="mm">M</span> marker</button><span class="tmsg" id="tmsg"></span>`}
         <span class="r tc"><span id="wc">${wordsIn(s.text)}</span> riječi · <span title="${readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a"}">${WPM} r/min</span> · čitanje <span id="rt">${mmss(secOf(s))}</span></span></header>
       <div class="txt" id="txt" contenteditable="${otherIn(s.id) ? "false" : "true"}" spellcheck="false" data-hint="${k.hint}" oninput="edited()" onpaste="pastePlain(event)" onmousedown="textDown(event)" oncontextmenu="textMenu(event)">${textHTML(s.text)}</div>${choose}</div></div>
-    ${k.studio ? "" : `<div id="axis">${timeline(s)}</div>`}</div>`;
+    ${k.studio ? "" : `<div class="splitv" onpointerdown="offDrag(event)" ondblclick="S.offh=null;save();fit()" title="Povuci: odnos teksta i timelinea. Dvoklik: zadano."><i></i></div><div id="axis">${timeline(s)}</div>`}</div>`;
 }
 const numOf = s => kindOf(s).studio ? "" : S.segs.filter(x => !kindOf(x).studio).indexOf(s) + 1;
 // Gornji red pokazuje uvijek sve segmente priloga; otvoreni je istaknut. Donja traka pokazuje one koji slijede.
@@ -872,6 +876,12 @@ function render() {
   times(); fit(); live();
 }
 // Monitor je visok koliko ostane iznad osi; širina ide po 16:9.
+// ------------------------------------------------------------------ razdjelnici (korisnik postavlja odnose veličina)
+// Povlačenje mijenja jednu veličinu rasporeda forme; dvoklik je vraća na zadano. Pamti se po formi (raspored), ne u prilogu.
+function dragSize(ev, axis, from, set, done) { ev.preventDefault(); ev.stopPropagation(); const p0 = axis === "x" ? ev.clientX : ev.clientY, cls = axis === "x" ? "splitting-x" : "splitting";
+  document.body.classList.add(cls); const move = e => set(from + ((axis === "x" ? e.clientX : e.clientY) - p0));
+  const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove(cls); if (done) done(); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up); }
 // Podjela između monitora i prijepisa (gore) i timelinea (dolje): korisnik je povlači mišem, dvoklik je vraća na zadano.
 // Pamti se visina traka timelinea (raspored forme); monitor uzima ostatak u omjeru 16:9.
 function splitDrag(ev) { ev.preventDefault(); const tl = document.querySelector(".body .tl"), list = tl && (tl.querySelector('.more[data-group="audio"]') || tl.querySelector(".lanes")); if (!list) return;
@@ -879,18 +889,35 @@ function splitDrag(ev) { ev.preventDefault(); const tl = document.querySelector(
   const move = e => { S.tlh = Math.round(Math.max(24, Math.min(seg.clientHeight - other - 190, h0 - (e.clientY - y0)))); fit(); };
   const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.classList.remove("splitting"); save(); };
   addEventListener("pointermove", move); addEventListener("pointerup", up); }
+function offDrag(ev) { const w = document.querySelector(".work.txt.one"), seg = w && w.closest(".seg"); if (!w) return;
+  dragSize(ev, "y", w.offsetHeight, v => { S.offh = Math.round(Math.max(130, Math.min(seg.clientHeight - 150, v))); fit(); }, save); }
+function mwDrag(ev) { const w = document.querySelector(".work.sot"); const m = w.querySelector(".moncol"); dragSize(ev, "x", m.offsetWidth, v => { S.mwu = Math.round(Math.max(240, Math.min(w.clientWidth * .7, v))); fit(); }, save); }
+function sideDrag(ev) { const w = document.querySelector(".work.sot"), side = w.lastElementChild; dragSize(ev, "x", -side.offsetWidth, v => { S.sidew = Math.round(Math.max(200, Math.min(w.clientWidth * .4, -v))); fit(); }, save); }
 function splitReset() { S.tlh = null; save(); fit(); }
 const SPLITTER = '<div class="splitv" onpointerdown="splitDrag(event)" ondblclick="splitReset()" title="Povuci: odnos monitora i prijepisa prema timelineu. Dvoklik: zadano."><i></i></div>';
 function fit() { const w = document.querySelector(".work.sot"); if (w) { const seg = w.parentElement, tl = seg.querySelector(".tl");
     const list = tl && (tl.querySelector('.more[data-group="audio"]') || tl.querySelector(".lanes")); if (list) list.style.maxHeight = S.tlh != null ? S.tlh + "px" : "";
     const free = seg.clientHeight - tl.offsetHeight - 12;   // visina koju timeline ostavlja radnom stolu
     // monitor: koliko stane u slobodnu visinu (16:9), najviše 81 % pola širine (dvaput smanjen za 10 %)
-    w.style.setProperty("--mw", Math.round(Math.max(260, Math.min(free * 16 / 9 + 22, seg.clientWidth * (S.tlh != null ? .62 : .5 * .81)))) + "px");
+    const mwAuto = Math.round(Math.max(260, Math.min(free * 16 / 9 + 22, seg.clientWidth * (S.tlh != null ? .62 : .5 * .81))));
+    w.style.setProperty("--mw", (S.mwu != null ? Math.min(S.mwu, Math.round(free * 16 / 9 + 22)) : mwAuto) + "px"); if (S.sidew != null) w.style.setProperty("--sw", S.sidew + "px"); else w.style.removeProperty("--sw");
     // radni stol visok koliko monitor, pa timeline stoji odmah ispod monitora
     const col = w.querySelector(".moncol"); w.style.flex = "none"; w.style.height = ""; if (col) { const kids = [...col.children], gap = 10;
       w.style.height = Math.min(free, Math.round(kids.reduce((a, c) => a + c.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1))) + "px"; }
     // ostatak ispod timelinea dobiju trake timelinea
-    const rest = seg.clientHeight - w.offsetHeight - 12 - tl.offsetHeight; if (list && rest > 4 && S.tlh == null) list.style.maxHeight = (list.clientHeight + rest) + "px"; }
+    const rest = seg.clientHeight - w.offsetHeight - 12 - tl.offsetHeight; if (list && rest > 4 && S.tlh == null) list.style.maxHeight = (list.clientHeight + rest) + "px";
+    // ručice okomitih razdjelnika stoje na granicama stupaca
+    const panes = [...w.children].filter(e => !e.classList.contains("splith")), hm = w.querySelector('.splith[data-k="mw"]'), hs = w.querySelector('.splith[data-k="side"]');
+    if (hm && panes[1]) hm.style.left = (panes[1].offsetLeft - 6) + "px"; if (hs && panes[2]) hs.style.left = (panes[2].offsetLeft - 6) + "px"; }
+  // OFF: tekst (s pokrivalicama) visok koliko je korisnik postavio, timeline uzima ostatak
+  const wt = document.querySelector(".work.txt.one"); if (wt) { const seg = wt.closest(".seg"), tl = seg.querySelector(".tl"), list = tl && (tl.querySelector('.more[data-group="audio"]') || tl.querySelector(".lanes")), txt = wt.querySelector(".pane > .txt");
+    const ax = document.getElementById("axis");
+    if (S.offh != null) { const ch = wt.querySelector(".choose"), need = (ch ? ch.offsetHeight : 0) + 34 + 64, h = Math.max(S.offh, need);   // tekst nikad niži od svog sadržaja
+      wt.style.height = h + "px"; if (txt) { txt.style.maxHeight = "none"; txt.style.flex = "1 1 auto"; } if (ax) ax.style.marginTop = "0";
+      if (list) { list.style.maxHeight = ""; const room = seg.clientHeight - h - 24 - (tl.offsetHeight - list.clientHeight); list.style.maxHeight = Math.max(24, room) + "px";
+        // ako timeline nema čime popuniti ostatak, ostatak dobiva tekst (nema praznine između teksta i timelinea)
+        const gap = seg.clientHeight - h - 24 - tl.offsetHeight; if (gap > 4) wt.style.height = (h + gap) + "px"; } }
+    else { wt.style.height = ""; if (txt) { txt.style.maxHeight = ""; txt.style.flex = ""; } if (ax) ax.style.marginTop = ""; if (list) list.style.maxHeight = ""; } }
   drawWave(); }
 addEventListener("resize", fit);
 addEventListener("keydown", e => {
