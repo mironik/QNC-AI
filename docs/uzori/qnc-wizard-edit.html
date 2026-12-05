@@ -302,6 +302,106 @@
   .splith { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; z-index: 3; cursor: col-resize; display: flex; align-items: center; justify-content: center; }
   .splith i { width: 3px; height: 44px; border-radius: 2px; background: var(--rule-strong); opacity: 0; } .splith:hover i, body.splitting-x .splith i { opacity: 1; background: var(--accent); }
   body.splitting-x, body.splitting-x * { cursor: col-resize !important; user-select: none; }
+  /* ==== broadcast skin (isti u svim formama) ==== */
+  /* Izgled QNC-AI-ja: grafitna paleta, tvrdi rubovi, paneli s trakom naslova, tamni razmaci izmedu panela,
+     timecode u crnim poljima kao na studijskoj opremi, gusti gumbi s reljefom. Jedina boja je crvena (IN/OUT, snimanje). */
+  :root {
+    --ground: #0b0c0d; --surface: #17181b; --raised: #202226; --well: #08090a;
+    --rule: #26282c; --rule-strong: #3a3d43; --edge: #000;
+    --ink: #ededed; --ink-2: #a3a5aa; --ink-3: #6a6c72;
+    --accent: #d4d6da; --accent-wash: rgba(255,255,255,.10);
+    --bar: linear-gradient(#222428, #1a1b1e);
+    --btn: linear-gradient(#2e3034, #232528); --btn-hi: linear-gradient(#3a3c41, #2c2e32);
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, "IBM Plex Mono", monospace;
+  }
+  body { font-size: 12.5px; letter-spacing: 0; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-track { background: var(--well); }
+  ::-webkit-scrollbar-thumb { background: #34363b; border: 2px solid var(--well); border-radius: 0; } ::-webkit-scrollbar-thumb:hover { background: #4a4d53; }
+  .cap { font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--ink-2); }
+  .tc { font-family: var(--mono); letter-spacing: 0; }
+
+  /* gumbi: reljef, tvrdi rub, pritisak se vidi */
+  button { height: 24px; padding: 0 10px; font-size: 12px; font-weight: 600; border-radius: 2px; background: var(--btn);
+           border: 1px solid #3c3f45; border-top-color: #4a4d53; border-bottom-color: #141517; box-shadow: 0 1px 0 rgba(0,0,0,.5); }
+  button:hover:not(:disabled) { background: var(--btn-hi); border-color: #55585e; border-bottom-color: #141517; }
+  button:active:not(:disabled) { background: #1a1b1e; box-shadow: inset 0 1px 3px rgba(0,0,0,.7); border-top-color: #141517; }
+  button:disabled { background: transparent; box-shadow: none; border-color: var(--rule); color: var(--ink-3); }
+  button.primary:not(:disabled) { background: linear-gradient(#f2f2f2, #cfd1d4); color: #0b0c0d; border-color: #e6e6e6; border-bottom-color: #8c8e92; }
+  button.primary:hover:not(:disabled) { background: linear-gradient(#fff, #dcdee1); }
+  button.ghost, .lb, .fold-h { background: transparent; box-shadow: none; border-color: transparent; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+  input, textarea { background: var(--well); border: 1px solid #2c2e33; border-top-color: #050506; border-radius: 2px; }
+  input:focus, textarea:focus { border-color: #6a6d73; }
+  kbd { border-radius: 2px; background: var(--well); }
+
+  /* zaglavlje forme: traka s reljefom, brojaci kao crna polja opreme */
+  .top:not(.hrow) { background: var(--bar); border-bottom: 1px solid var(--edge); box-shadow: inset 0 -1px 0 #2a2c30; padding: 6px 14px; gap: 18px; }
+  .top .slug input, .top .slug .ttl { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+  .count { gap: 1px; } .count .cap { font-size: 9px; }
+  .count b, .count input, .count .ro { display: inline-block; min-width: 76px; text-align: right; padding: 1px 7px; font: 700 18px/1.2 var(--mono);
+           color: #f4f4f4; background: #040405; border: 1px solid #2a2c30; border-top-color: #000; border-radius: 2px; box-shadow: inset 0 1px 4px rgba(0,0,0,.9); }
+  .count.over b { color: #ff5a52; }
+  .forms { border-color: #000; border-radius: 2px; box-shadow: 0 1px 0 #2a2c30; }
+  .forms .cap { padding: 5px 12px; font-weight: 700; font-size: 10.5px; color: var(--ink-2); background: var(--btn); }
+  .forms .cap + .cap { border-left-color: #000; }
+  .forms .on { color: #0b0c0d; background: linear-gradient(#f2f2f2, #cfd1d4); }
+  .peek, .me, .hbtn { height: 24px; border-radius: 2px; font-weight: 600; font-size: 11.5px; background: var(--btn); border: 1px solid #3c3f45; border-bottom-color: #141517; }
+  .peek { border-style: solid; } .peek.on { background: linear-gradient(#f2f2f2, #cfd1d4); color: #0b0c0d; }
+  .peek:hover, .me:hover, .hbtn:hover { background: var(--btn-hi); }
+
+  /* paneli: tamni razmak izmedu njih, svaki ima traku naslova */
+  .pane, .tl, .clip, .part, .hlist, .hdiff, .monitor { border-radius: 0; }
+  .pane, .tl { background: var(--surface); border: 1px solid var(--edge); box-shadow: inset 0 0 0 1px #24262a; }
+  .pane > header, .tl > header, .choose > header, .stage > header { background: var(--bar); border-bottom: 1px solid var(--edge); box-shadow: inset 0 1px 0 #2c2e33; height: 30px; }
+  .tab { height: 30px; font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); border-bottom-width: 2px; }
+  .tab.on { color: var(--ink); border-color: var(--ink); }
+  .body { background: var(--ground); padding: 4px; border-bottom: 1px solid var(--edge); }
+  .seg, .work, .moncol { gap: 4px; }
+  .scroll, .choose > .scroll { background: var(--well); }
+
+  /* monitor: crni okvir, timecode u polju */
+  .monitor { border: 1px solid var(--edge); box-shadow: 0 0 0 1px #2a2c30; background-color: #000; }
+  .monitor .burn { font: 700 13px var(--mono); background: #000; color: #f4f4f4; padding: 1px 8px; border: 1px solid #2a2c30; }
+  .monitor .name, .monitor .state { font-weight: 600; letter-spacing: .04em; }
+  .ptc { font: 700 14px var(--mono); color: #f4f4f4; background: #040405; border: 1px solid #2a2c30; border-top-color: #000; padding: 2px 8px; box-shadow: inset 0 1px 4px rgba(0,0,0,.9); }
+
+  /* rundown i retci */
+  .row, .cols { border-bottom-color: #1e2023; }
+  .cols { background: var(--bar); border-bottom: 1px solid var(--edge); } .cols span { font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+  .row:nth-of-type(even):not(.open):not(.cur) { background: rgba(255,255,255,.018); }
+  .row:hover { background: #1d1f22; }
+  .row.open, .row.cur { background: #26282c; } .row.open::before { width: 3px; background: var(--ink); }
+  .row .k { font-weight: 700; letter-spacing: .08em; } .row .du { font-weight: 600; }
+  .chip, .tg { border-radius: 2px; font-weight: 600; }
+  .chip.on { color: #0b0c0d; background: linear-gradient(#f2f2f2, #cfd1d4); border-color: #e6e6e6; }
+  .tg.on { background: rgba(255,255,255,.10); border-color: #55585e; color: var(--ink); }
+  .segctl button, .seggrp button, .seg2 button { border-radius: 0; }
+  .segctl button.on, .seggrp button.on, .seg2 button.on { background: linear-gradient(#f2f2f2, #cfd1d4); color: #0b0c0d; }
+
+  /* vremenska os: tvrde trake, crne linije medu njima */
+  .lane { border-top: 1px solid var(--edge); }
+  .head { background: #1b1c1f; border-right: 1px solid var(--edge); box-shadow: inset -1px 0 0 #2a2c30; font-weight: 600; color: var(--ink-2); }
+  .head:hover { background: #24262a; }
+  .cont { background: #0a0b0c; }
+  .ruler .cont { background-color: #141517; } .ruler span { font: 600 10px var(--mono); color: var(--ink-2); border-left-color: #4a4d53; }
+  .lvlrow .head { background: #141517; }
+  .mk i { border-radius: 0; font-weight: 700; } .mm { border-radius: 0; }
+  .tl.narrow .fold-h { background: var(--btn-hi); color: var(--ink); border: 0; box-shadow: none; }
+  .tl.narrow .fold-h:hover { background: linear-gradient(#f2f2f2, #cfd1d4); color: #0b0c0d; }
+
+  /* razdjelnici: uvijek se vide kao tanka ruckica */
+  .splitv i, .splith i { border-radius: 0; background: #3a3d43; opacity: 1; } .splith i { opacity: .55; }
+  .splitv:hover i, .splith:hover i, body.splitting .splitv i, body.splitting-x .splith i { background: var(--ink); opacity: 1; }
+
+  /* plutajuci izbornik, studio retci, prozori preko forme */
+  .dock { border-radius: 2px; background: var(--bar); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 #2e3034, 0 8px 22px rgba(0,0,0,.6); }
+  .studio { background: var(--surface); } .studio .stx { border-radius: 0; }
+  .foot, footer { background: var(--bar); border-top: 1px solid var(--edge); }
+  .sheet { border-radius: 2px; background: var(--surface); border: 1px solid var(--edge); box-shadow: inset 0 0 0 1px #2c2e33, 0 18px 48px rgba(0,0,0,.7); }
+  .busy, .busy1 { border-radius: 0; }
+  .hstep.on { box-shadow: inset 3px 0 0 var(--ink); }
+  /* ==== kraj broadcast skin ==== */
 </style>
 </head>
 <body>
