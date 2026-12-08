@@ -107,7 +107,11 @@
   .row.open .k { color: var(--ink); }
   .row .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
   .row .s b { font-weight: 500; color: var(--ink); }
-  .row .s.ohd { display: flex; align-items: center; gap: 12px; overflow: hidden; cursor: default; } .row .s.ohd .r { margin-left: auto; color: var(--ink-3); font-size: 11.5px; } .row.open .s { color: var(--ink); } .row .s.none { color: var(--ink-3); font-style: italic; }
+  .row .s.ohd { display: flex; align-items: center; gap: 12px; overflow: hidden; cursor: default; } .row .s.ohd .r { margin-left: auto; color: var(--ink-3); font-size: 11.5px; }
+  .row .s.ohd .layers, .row .s.ohd .offnote, .row .s.ohd .r { display: none; }
+  .row .s.ohd button { min-width: 30px; padding: 0 8px; justify-content: center; } .row .s.ohd .offph { margin-right: 6px; }
+  .row .s.ohd > .st { background: none !important; border: 0 !important; box-shadow: none !important; color: var(--ink-3) !important; padding: 0; }
+  .row .s.ohd .fsz { margin-left: auto; } .row.open .s { color: var(--ink); } .row .s.none { color: var(--ink-3); font-style: italic; }
   .row .tools { display: flex; justify-content: flex-end; visibility: hidden; } .row:hover .tools, .row.open .tools { visibility: visible; }
   .row .st { color: var(--ink-3); } .row .du { color: var(--ink); }
   .body { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--raised); border-bottom: 1px solid var(--rule-strong); padding: 4px 14px 14px; }
@@ -1118,7 +1122,7 @@ function textSeg(s, k) {
   if (k.studio) return textSegOld(s, k);
   const rec = !!recPieces(s), held = !!otherIn(s.id), [stc, stt] = offState(s);
   return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>" + offTabsHTML()
-    + (isDraft() || !rec ? ttsBar(s) : rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
+    + (isDraft() || !rec ? ttsBar(s) : rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚" : "▶") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span></button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">↶</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
     + '<span class="fsz" title="Veličina slova teksta OFF-a"><button onmousedown="event.preventDefault()" onclick="offFontStep(-1)" title="Manja slova">−</button><b id="offFontV" title="Veličina slova: ' + offFontOf() + '">A</b><button onmousedown="event.preventDefault()" onclick="offFontStep(1)" title="Veća slova">+</button></span>'
     + '<span class="r tc" title="Trajanje OFF-a je desno u retku (' + (rec ? "snimljeno" : "procjena po brzini čitanja") + ')"><span id="wc">' + wordsIn(s.text) + '</span> riječi<span id="rt" hidden>' + mmss(secOf(s)) + "</span></span></header>"
@@ -1165,8 +1169,8 @@ function offRewrap() { const s = openSeg(), b = document.getElementById("txt"); 
 // Preslušavanje pročitanog OFF-a i markeri (u skici: playhead teče u stvarnom vremenu, zvuka nema)
 let OFF_PH = 0, OFF_PLAY = null, OFF_SEG = null, CUT_SEL = null, LINES = [];
 function offPlay() { const s = openSeg(); if (!s || !recPieces(s)) return; if (OFF_PLAY) return offStop(); const tot = secOf(s) * 1000; if (OFF_PH >= tot - 40) OFF_PH = 0;
-  OFF_PLAY = { t: performance.now(), from: OFF_PH }; const b = document.getElementById("offPlay"); if (b) b.textContent = "❚❚ Pauza"; requestAnimationFrame(offTick); }
-function offStop() { OFF_PLAY = null; const b = document.getElementById("offPlay"); if (b) b.textContent = "▶ Preslušaj"; redrawSeq(); }
+  OFF_PLAY = { t: performance.now(), from: OFF_PH }; const b = document.getElementById("offPlay"); if (b) b.textContent = "❚❚"; requestAnimationFrame(offTick); }
+function offStop() { OFF_PLAY = null; const b = document.getElementById("offPlay"); if (b) b.textContent = "▶"; redrawSeq(); }
 function offTick(now) { if (!OFF_PLAY) return; const s = openSeg(); if (!s || s.id !== OFF_SEG) return offStop(); const tot = secOf(s) * 1000;
   OFF_PH = Math.min(tot, OFF_PLAY.from + now - OFF_PLAY.t); offPhDraw(); if (OFF_PH >= tot) return offStop(); requestAnimationFrame(offTick); }
 function offCut() { const s = openSeg(); if (!s || !recPieces(s)) return; s.cuts = s.cuts || []; s.cutAdds = s.cutAdds || []; const v = Math.round(OFF_PH);
@@ -1205,9 +1209,9 @@ const tcMs = (c, W) => { const w = W[c.w]; return w ? w.t0 + c.f * (w.t1 - w.t0)
 function ttsMs(s) { const W = wordTimes(s); return draftBreaks(s).map(i => W[i] && W[i].t0).filter(v => v != null); }
 const voiceHr = () => (window.speechSynthesis && speechSynthesis.getVoices().find(v => /^hr/i.test(v.lang))) || null;
 let TTS = null, TTS_PH = 0, TTS_NOW = -1;
-function ttsBar(s) { return '<button id="ttsPlay" title="Računalo čita OFF (Space)" onclick="ttsPlay()">' + (TTS ? "❚❚ Pauza" : "▶ Čitaj") + '</button>'
-  + '<button title="Marker na mjestu čitanja (Enter ili M): tekst od te riječi prelazi u sljedeći redak, tu počinje sljedeća pokrivalica" onclick="ttsCut()"><span class="mm">M</span> Marker</button>'
-  + '<button title="Vraća tekst kakav je bio prije zadnjeg markera (Backspace)" onclick="ttsUndo()">Poništi marker</button><span class="offph" id="ttsPh">' + durF(TTS_PH) + "</span>"
+function ttsBar(s) { return '<button id="ttsPlay" title="Računalo čita OFF (Space), brzinom ' + WPM + ' r/min ' + (readSpeed() ? "izmjerenom u Snimanju" : "zadanom") + '" onclick="ttsPlay()">' + (TTS ? "❚❚" : "▶") + '</button>'
+  + '<button title="Marker na mjestu čitanja (Enter ili M): tekst od te riječi prelazi u sljedeći redak, tu počinje sljedeća pokrivalica" onclick="ttsCut()"><span class="mm">M</span></button>'
+  + '<button title="Vraća tekst kakav je bio prije zadnjeg markera (Backspace)" onclick="ttsUndo()">↶</button><span class="offph" id="ttsPh">' + durF(TTS_PH) + "</span>"
   + '<span class="offnote">' + WPM + " r/min " + (readSpeed() ? "(izmjereno)" : "(zadano)") + (voiceHr() ? "" : " · nema hrvatskog glasa: čita se samo oznakom") + "</span>"; }
 function spansHTML(s) { const rows = rowTimes(s).filter(r => r.words);
   return '<div class="tspans" id="tspans"><span class="cap">Duljine pokrivalica</span>' + rows.map((r, k) => "<span><b>" + (k + 1) + "</b> " + ((r.t1 - r.t0) / 1000).toFixed(1).replace(".", ",") + " s</span>").join("") + "</div>"; }
@@ -1225,8 +1229,8 @@ function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsSto
     const u = new SpeechSynthesisUtterance(words.join(" ")); u.lang = "hr-HR"; u.voice = v; u.rate = Math.max(.5, Math.min(2, WPM / 150));
     u.onboundary = e => { if (!TTS) return; let q = 0; while (q + 1 < at.length && at[q + 1] <= e.charIndex) q++; TTS.from = W[k + q].t0; TTS.t = performance.now(); };
     speechSynthesis.cancel(); speechSynthesis.speak(u); }
-  const b = document.getElementById("ttsPlay"); if (b) b.textContent = "❚❚ Pauza"; requestAnimationFrame(ttsTick); }
-function ttsStop() { if (!TTS) return; TTS = null; TTS_NOW = -1; ttsHi(); try { speechSynthesis.cancel(); } catch (e) {} const b = document.getElementById("ttsPlay"); if (b) b.textContent = "▶ Čitaj"; }
+  const b = document.getElementById("ttsPlay"); if (b) b.textContent = "❚❚"; requestAnimationFrame(ttsTick); }
+function ttsStop() { if (!TTS) return; TTS = null; TTS_NOW = -1; ttsHi(); try { speechSynthesis.cancel(); } catch (e) {} const b = document.getElementById("ttsPlay"); if (b) b.textContent = "▶"; }
 function ttsHi(scroll) { const ob = document.getElementById("ovb"), box = document.getElementById("txt"), tl = document.getElementById("tline"); if (!ob || !box) return;
   let e = document.getElementById("ttsHi"); if (TTS_NOW < 0) { if (e) e.remove(); return; } if (!e) { e = document.createElement("div"); e.id = "ttsHi"; e.className = "ttshi"; ob.appendChild(e); }
   let n = 0, rg = null; const walk = node => { for (const c of node.childNodes) { if (rg) return; if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { if (n++ === TTS_NOW) { rg = document.createRange(); rg.setStart(c, m.index); rg.setEnd(c, m.index + m[0].length); return; } } } else if (!(c.classList && c.classList.contains("mm"))) walk(c); } };
