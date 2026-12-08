@@ -347,6 +347,8 @@
   .tci { pointer-events: auto; height: 22px; padding: 0 8px; font: 12px var(--sans); color: var(--ink-2); background: transparent; border: 0; border-bottom: 1px solid #3a3d43; border-radius: 0; box-shadow: none; outline: none; }
   .tci:hover { background: #121315; } .tci:focus { background: #15171a; color: var(--ink); border-bottom-color: #8a8d93; }
   .tci::placeholder { color: #4a4d53; font-style: italic; }
+  .cplw { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+  .cplw input { width: 46px; height: 20px; padding: 0 4px; font: 600 11px var(--mono); text-align: right; } .cplw span { font: 600 10.5px var(--mono); color: var(--ink-2); }
   .seqbar { width: 100%; height: 26px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: var(--bar); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
   .seqbar em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); letter-spacing: 0; }
   .seq > header .seqbar { width: auto; height: 22px; padding: 0 6px; background: transparent; }
@@ -549,7 +551,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "cpl"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -1003,6 +1005,7 @@ function textSeg(s, k) {
   return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>"
     + (rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
+    + '<label class="cplw" title="Širina retka u znakovima. U vijestima kadar rijetko traje kraće od 3 s, pa redak od oko 45 znakova traje otprilike jedan kadar.">redak <input type="number" min="20" max="120" step="1" value="' + (S.cpl || 45) + '" onchange="setCpl(this.value)"> zn. <span id="cplSec"></span></label>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
     + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="edited()" onblur="offRewrap()" onpaste="pastePlain(event)">' + lnHTML(s.text) + "</div></div>"
@@ -1075,6 +1078,7 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // Raspored retka: riječi na vrhu, ispod njih val (kad je pročitan), pa traka TC-a u koju novinar upisuje pojmove pokrivalica
 // (zarezom odvojeni, služe kao filter za pretragu pokrivalica); početni TC retka je u lijevom stupcu, završni iza trake.
 // Početni TC svakog sljedećeg retka je završni TC prethodnog. Ispod trake su, kad je OFF pročitan, pokrivalice i A2.
+function setCpl(v) { S.cpl = Math.max(20, Math.min(120, parseInt(v, 10) || 45)); save(); offLayout(); }
 function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
 function gutEndToggle() { S.tcge = S.tcge === false; save(); offLayout(); }
 function setRowAsk(i, v) { const s = openSeg(); s.rowAsk = s.rowAsk || []; s.rowAsk[i] = v; save(); }
@@ -1084,8 +1088,11 @@ function offLayout() {
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
   const TXT = 26, WAVE = rec ? 24 : 0, STR = 22, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + STR + (showCov ? 4 + COV + 2 + A2 : 0), LH = TXT + below + 14;
-  box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; box.style.paddingRight = (RG + 16) + "px";
+  box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; const W0 = tl.clientWidth, cs = getComputedStyle(box), mx = document.createElement("canvas").getContext("2d"); mx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+  const sample = "U hladnjacima zavoda od jutros je više od sedam tisuća doza. Liječnici preuzimaju cjepivo", colPx = (S.cpl || 45) * mx.measureText(sample).width / sample.length;
+  box.style.paddingRight = Math.max(RG + 16, W0 - (GUT + 16) - colPx) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
+  { const cps = Math.max(1, clean(s.text).length) / Math.max(.5, secOf(s)), e = document.getElementById("cplSec"); if (e) e.textContent = "≈ " + ((S.cpl || 45) / cps).toFixed(1).replace(".", ",") + " s"; }
   const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [];
   const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { const r = document.createRange(); r.setStart(c, m.index); r.setEnd(c, m.index + m[0].length);
         const b = r.getBoundingClientRect(); words.push({ w: m[0], x: b.left + ox, r: b.right + ox, top: b.top + oy - (TXT - b.height) / 2 }); } } else if (c.nodeType === 1 && !(c.classList && c.classList.contains("mm"))) walk(c); });
