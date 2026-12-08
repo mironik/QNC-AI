@@ -348,7 +348,7 @@
   .tgut.r { border-right: 0; border-left: 1px solid #000; box-shadow: inset 1px 0 0 #1e2023; } .tgut.r .tgt { right: auto; left: 3px; }
   .tgt { position: absolute; top: 4px; right: 3px; height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; pointer-events: auto; }
   .tcs, .tce { font: 600 11px var(--mono); color: #8a8c92; line-height: 22px; white-space: nowrap; pointer-events: none; }
-  .tcs { text-align: right; }
+  .tcs { text-align: right; } .tce { text-align: right; }
   .tci { pointer-events: auto; height: 22px; padding: 0 48px 0 8px; font: 12px var(--sans); color: var(--ink-2); background: transparent; border: 0; border-bottom: 1px solid #3a3d43; border-radius: 0; box-shadow: none; outline: none; }
   .tci:hover { background: #121315; } .tci:focus { background: #15171a; color: var(--ink); border-bottom-color: #8a8d93; }
   .tci::placeholder { color: #4a4d53; font-style: italic; }
@@ -1216,7 +1216,7 @@ function offLayout() {
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
   const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
   let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>"
-    + '<div class="tgut r" style="left:' + (W - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac završnih TC-ova" : "Otvori stupac završnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
+    + '<div class="tgut r" style="left:' + (W - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac trajanja redaka" : "Otvori stupac trajanja redaka") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
   const ask = s.slotAsk || {}, old = s.rowAsk || [], cont = s.rowCont || [], nSlots = i => Math.min(Math.max(1, (s.rowSlots || [])[i] || 1), maxSlots(i));
   const maxSlots = i => Math.max(1, Math.floor((rows[i].t1 - rows[i].t0) / SLOT_MS));
   const nextFull = i => { for (let j = i + 1; j < rows.length; j++) if (rows[j].words) return j; return -1; }, prevFull = i => { for (let j = i - 1; j >= 0; j--) if (rows[j].words) return j; return -1; };
@@ -1232,7 +1232,7 @@ function offLayout() {
       h += '<div class="tcl" style="left:' + x0 + "px;top:" + yW + "px;width:" + (xr - x0) + "px;height:" + WAVE + 'px" title="Klik stavlja playhead" onclick="offSeek(' + li + ',event)"></div>'; }
     if (gOpen) h += '<div class="tcs' + (MK_TAKE && MK_TAKE.row === i ? " tk" : "") + '" style="left:4px;top:' + (el.top + (LHT - TCH) / 2) + "px;width:" + (GUT - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Početni TC retka' + (i ? " · desni klik uzima marker (granicu s retkom iznad)" : "") + '" oncontextmenu="takeMarker(' + i + ',event)">' + durF(row.t0) + "</div>";
     if (MK_TAKE && MK_TAKE.row === i) h += '<div class="mkt" style="left:' + (x0 - 12) + "px;top:" + (el.top - 6) + 'px;height:' + (LHT + 4) + 'px" title="Uzeti marker"></div>';
-    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - TCH) / 2) + "px;width:" + (RG - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Završni TC retka">' + durF(row.t1) + "</div>";
+    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - TCH) / 2) + "px;width:" + (RG - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Trajanje retka">' + ((row.t1 - row.t0) / 1000).toFixed(1).replace(".", ",") + " s</div>";
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, row.t0), b = Math.min(sp.to, row.t1); if (b <= a) continue; const xa = X(a), wd = Math.max(6, X(b) - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n2 = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let q = 0; q < n2; q++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (q + .5) / n2) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
