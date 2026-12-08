@@ -332,15 +332,15 @@
   .seq { flex: none; border-top: 1px solid #000; background: var(--surface); }
   .seq > header { height: 28px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--bar); border-bottom: 1px solid #000; }
   .seq .cards { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; align-items: stretch; }
-  .card { flex: none; width: 184px; background: #101113; border: 1px solid #2a2c30; display: flex; flex-direction: column; cursor: grab; position: relative; }
+  .card { flex: none; width: 118px; background: #101113; border: 1px solid #2a2c30; display: flex; flex-direction: column; cursor: grab; position: relative; }
   .card.drag { opacity: .35; } .card.over { box-shadow: inset 3px 0 0 #fff; } .card.now { border-color: #d4d6da; }
   .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-bottom: 1px solid #000; pointer-events: none; }
-  .card.byrow { cursor: default; } .card .rw { position: absolute; left: 4px; bottom: 44px; font: 600 10px var(--mono); background: rgba(0,0,0,.75); color: var(--ink-2); padding: 0 4px; }
+  .card.byrow { cursor: default; } .card .rw { position: absolute; left: 24px; top: 4px; font: 600 10px var(--mono); background: rgba(0,0,0,.75); color: var(--ink-2); padding: 0 4px; }
   .card .n { position: absolute; left: 4px; top: 4px; font: 700 10px var(--mono); background: #000; color: #fff; padding: 0 4px; }
   .card .x { position: absolute; right: 3px; top: 3px; height: 18px; padding: 0 5px; font-size: 11px; }
   .card .t { padding: 4px 6px 2px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .in { display: flex; align-items: center; gap: 4px; padding: 0 4px 5px 6px; font: 600 10.5px var(--mono); color: var(--ink-2); }
-  .card .in button { height: 18px; padding: 0 5px; font-size: 11px; } .card .du { margin-left: auto; color: var(--ink); }
+  .card .in button { height: 18px; padding: 0 5px; font-size: 11px; } .card .in .grow { flex: 1; } .card .du { margin-left: auto; color: var(--ink); }
   .card.add { width: 110px; align-items: center; justify-content: center; color: var(--ink-3); border-style: dashed; cursor: pointer; font-size: 12px; }
   .card.add:hover { color: var(--ink); border-color: #6a6d73; }
   .seqnote { padding: 9px 12px; font-size: 11.5px; color: var(--ink-3); } .seq .warn { color: var(--cut); }
@@ -377,13 +377,13 @@
   .dsum.over { color: var(--cut); }
   .dchips { display: flex; flex-wrap: wrap; gap: 4px; } .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding-right: 4px; background: #1a1b1e; border: 1px solid #2c2e33; font-size: 11px; color: var(--ink-2); }
   .dchip img { height: 20px; aspect-ratio: 16/9; object-fit: cover; } .dchip em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); } .dchip b { cursor: pointer; color: var(--ink-3); padding: 0 2px; } .dchip b:hover { color: var(--cut); }
-  .dcol { flex: none; width: 170px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 280px; }
+  .dcol { flex: none; width: 170px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 250px; }
   .dcol > header { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; }
   .dscroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; } .dterms { display: flex; flex-direction: column; gap: 4px; align-items: stretch; } .dterms .tg { font-size: 11px;  display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; } .dterms .tg em { margin-left: 8px; }
-  .dposters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; align-content: start; }
+  .dposters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; align-content: start; }
   .dpos { min-width: 0; cursor: pointer; background: #101113; border: 1px solid #2a2c30; } .dpos:hover { border-color: #6a6d73; } .dpos.on { border-color: var(--ink); }
   .dpos img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; } .dpos span { display: block; padding: 3px 5px; font: 600 10px var(--mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dsrc { flex: none; border-top: 1px solid #000; background: var(--surface); }
+  .dsrc { flex: none; border-top: 1px solid #000; background: var(--surface); } .dsrc.empty .dstrip { background: #0d0e10; cursor: default; }
   .dsrc > header { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; } .dsrc .grow { flex: 1; }
   .dstrip { position: relative; height: 62px; display: flex; cursor: text; background: #000; } .dstrip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid #000; }
   .dstrip .dsh { position: absolute; top: 0; bottom: 0; background: rgba(8,9,10,.62); } .dstrip .mk, .dstrip .ph { position: absolute; top: 0; bottom: 0; }
@@ -1147,11 +1147,11 @@ function seqHTML(s) { syncCovers(s); const n = (s.covers || []).length, rows = b
 function cardsHTML(s) { const sp = recPieces(s) ? spansOf(s) : [], now = sp.findIndex(x => OFF_PH >= x.from && OFF_PH < x.to);
   if (byRows(s)) return dcovList(s).map((x, i) => { const c = x.c, cl = clipOf(c.clip);
     return '<div class="card byrow' + (now === i && recPieces(s) ? " now" : "") + '"><img alt="" src="' + frame(cl, c.in) + '"><span class="n">' + (i + 1) + '</span><span class="rw" title="Redak teksta kojem pripada">R' + (x.row + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="dDel(' + x.key + "," + x.j + ')">×</button>'
-      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',-1,event)">‹</button><span title="IN točka u klipu">' + tcOf(cl, c.in) + '</span><button title="IN kasnije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : c.out != null ? durF(c.out - c.in) : "IN") + "</span></div></div>"; }).join(""); 
+      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',-1,event)">‹</button><button title="IN kasnije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : c.out != null ? durF(c.out - c.in) : "IN") + "</span></div></div>"; }).join(""); 
   return (s.covers || []).map((c, i) => { const cl = clipOf(c.clip);
     return '<div class="card' + (now === i && recPieces(s) ? " now" : "") + '" draggable="true" ondragstart="cardDrag(' + i + ',event)" ondragover="cardOver(' + i + ',event)" ondragleave="this.classList.remove(\'over\')" ondrop="cardDrop(' + i + ',event)" ondragend="cardEnd()">'
       + '<img alt="" src="' + frame(cl, c.inMs) + '"><span class="n">' + (i + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="removeCover(' + i + ')">×</button>'
-      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="nudge(' + i + ',-1,event)">‹</button><span title="IN točka u klipu">' + tcOf(cl, c.inMs) + '</span><button title="IN kasnije (Shift: jedna slika)" onclick="nudge(' + i + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : "—") + "</span></div></div>"; }).join("")
+      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="nudge(' + i + ',-1,event)">‹</button><button title="IN kasnije (Shift: jedna slika)" onclick="nudge(' + i + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : "—") + "</span></div></div>"; }).join("")
     + '<div class="card add" onclick="openCoverPick(event)">+ Pokrivalica</div>'; }
 function redrawSeq() { const s = openSeg(), c = document.getElementById("cards"), n = document.getElementById("seqNote"); if (!s || !c) return; c.innerHTML = cardsHTML(s);
   if (n) { const tmp = document.createElement("div"); tmp.innerHTML = seqHTML(s); const nn = tmp.querySelector("#seqNote"); if (nn) n.innerHTML = nn.innerHTML; } }
@@ -1266,10 +1266,10 @@ function dDel(key, j) { const s = openSeg(); (s.dcov[key] || []).splice(j, 1); s
 function dterms(s) { if (!DPICK) return '<div class="offnote">Kliknite Dodaj uz redak. Upis "kao…" suzi pojmove.</div>'; const f = ((s.dfil || {})[DPICK.key] || "").toLowerCase().trim();
   const l = KEYWORDS.filter(([w]) => !f || w.toLowerCase().includes(f)); return (l.length ? l : KEYWORDS).map(([w, n]) => '<button class="tg' + (DPICK.term === w ? " on" : "") + '" onclick="dTerm(\'' + w + '\')">' + esc(w) + "<em>" + n + "</em></button>").join(""); }
 function dcolsHTML(s) { const posters = !DPICK || !DPICK.term ? '<div class="offnote">Izaberite pojam.</div>' : (() => { let o = "", hsh = [...DPICK.term].reduce((q, z) => q + z.charCodeAt(0), 0);
-    for (let k = 0; k < 8; k++) { const c = CLIPS[(hsh + k) % CLIPS.length], tt = Math.round(c.dur * (k + 1) / 9); o += '<div class="dpos' + (DSRC && DSRC.clip === c.id && Math.abs(DSRC.in - tt) < 1 ? " on" : "") + '" onclick="dPoster(\'' + c.id + '\',' + tt + ')"><img alt="" src="' + frame(c, tt) + '"><span>' + esc(c.name) + " · " + tcOf(c, tt) + "</span></div>"; } return o; })();
+    for (let k = 0; k < 8; k++) { const c = CLIPS[(hsh + k) % CLIPS.length], tt = Math.round(c.dur * (k + 1) / 9); o += '<div class="dpos' + (DSRC && DSRC.clip === c.id && Math.abs(DSRC.in - tt) < 1 ? " on" : "") + '" onclick="dPoster(\'' + c.id + '\',' + tt + ')"><img alt="" src="' + frame(c, tt) + '" title="' + esc(c.name) + '"></div>'; } return o; })();
   return '<div class="dcol"><header><span class="cap">Pojmovi</span><span class="offnote">' + (DPICK ? "redak " + (DPICK.row + 1) : "") + '</span></header><div class="dscroll dterms" id="dcol2">' + dterms(s) + "</div></div>"
     + '<div class="dcol w"><header><span class="cap">Kadrovi</span><span class="offnote">' + (DPICK && DPICK.term ? esc(DPICK.term) : "") + '</span></header><div class="dscroll dposters">' + posters + "</div></div>"; }
-function dsrcHTML(s) { if (!DSRC || !DPICK) return ""; const c = clipOf(DSRC.clip), v = [0, c.dur], pc = ms => (ms / c.dur * 100) + "%";
+function dsrcHTML(s) { if (!DSRC || !DPICK) return '<div class="dsrc empty"><header><span class="cap">Source</span><span class="offnote">' + (DPICK ? "Kliknite kadar u stupcu Kadrovi: ovdje mu postavite IN i OUT." : "Kliknite Dodaj uz redak, izaberite pojam i kadar: ovdje mu postavite IN i OUT.") + '</span></header><div class="dstrip"></div></div>'; const c = clipOf(DSRC.clip), v = [0, c.dur], pc = ms => (ms / c.dur * 100) + "%";
   let strip = ""; for (let i = 0; i < 16; i++) strip += '<img alt="" src="' + frame(c, c.dur * (i + .5) / 16) + '">';
   return '<div class="dsrc"><header><span class="cap">Source</span><b>' + esc(c.name) + '</b><span class="offph" id="dsrcTc">' + tcOf(c, DSRC.ph) + "</span>"
     + '<button id="dsrcPlay" onclick="dPlay()" title="Pusti ili stani (Space)">' + (DSRC.play ? "❚❚" : "▶") + '</button><button onclick="dMark(\'in\')" title="IN na playheadu (I)">IN</button><button onclick="dMark(\'out\')" title="OUT na playheadu (O)">OUT</button>'
