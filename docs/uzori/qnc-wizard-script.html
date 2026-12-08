@@ -494,6 +494,18 @@
   .busy, .busy1 { border-radius: 0; }
   .hstep.on { box-shadow: inset 3px 0 0 var(--ink); }
   /* ==== kraj broadcast skin ==== */
+  /* ==== jedno pravilo slova i postera (korisnik 2026-12-09) ====
+     Jedna vrsta slova u cijeloj formi. Sav tekst iste veličine (--fs); veći su samo naslovi i tekst na gumbima (--fs-h).
+     Iznimke: tekst OFF-a koji se piše i njegovi TC-ovi (veličina - A +) i tri brojača gore desno (zasloni).
+     Svaki poster iste veličine (--poster). */
+  :root { --fs: 12px; --fs-h: 13px; --poster: 112px; }
+  body, body *:not(svg):not(svg *) { font-family: var(--sans) !important; font-variant-numeric: tabular-nums; }
+  body *:not(svg):not(svg *):not(.t2):not(.t2 *):not(.tcs):not(.tce):not(.count *):not(button):not(button *):not(.tab):not(.cap):not(.cap *):not(#title) { font-size: var(--fs) !important; }
+  button, button *, .tab, .cap, .cap *, #title { font-size: var(--fs-h) !important; } .cap { letter-spacing: .06em !important; } .count .cap { font-size: var(--fs) !important; }
+  .dposters { grid-template-columns: repeat(auto-fill, var(--poster)) !important; } .dpos { width: var(--poster); }
+  .card { width: var(--poster) !important; } .card img, .dpos img { width: var(--poster); }
+  .dchip img { display: none; } .dchip { padding-left: 6px; }
+  /* ==== kraj pravila slova i postera ==== */
 </style>
 </head>
 <body>
