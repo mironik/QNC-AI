@@ -1300,13 +1300,13 @@ function rowTimes(s) { const rows = viewRows(s), total = secOf(s) * 1000, ws = r
 function setRowSlots(i, d) { const s = openSeg(); s.rowSlots = s.rowSlots || []; s.rowSlots[i] = Math.max(1, (s.rowSlots[i] || 1) + d); save(); offLayout(); }
 function toggleCont(i) { const s = openSeg(); s.rowCont = s.rowCont || []; s.rowCont[i] = !s.rowCont[i]; save(); offLayout(); }
 function setSlotAsk(key, el) { const s = openSeg(); s.slotAsk = s.slotAsk || {}; s.slotAsk[key] = el.value; save(); document.querySelectorAll('.tci[data-k="' + key + '"]').forEach(e => { if (e !== el) e.value = el.value; }); }
-// Draft montaža: orijentir trajanja retka. Tanke okomite crte od vrha do dna teksta, kao playhead, na 1, 2, 3 i 4 s čitanja od početka retka:
-// prosječna brzina novinara (ms po slovu) puta prosječna širina slova ovog fonta. Nije precizno po riječima, samo približno.
-const SEC_COL = ["#d1524c", "#d9c441", "#4fae6a", "#4c8fd1"];
-function secMarks(s, box, x0, H) { const ws = allWords(s), tot = ws.reduce((a, w) => a + w.length + 1, 0); if (!tot) return "";
-  const msPer = secOf(s) * 1000 / tot, cs = getComputedStyle(box), cx = document.createElement("canvas").getContext("2d"), sample = "Lani se u županiji cijepilo nešto manje od devet tisuća ljudi. ";
-  cx.font = cs.fontSize + " " + cs.fontFamily; const cw = cx.measureText(sample).width / sample.length; let h = "";
-  for (let k = 1; k <= 4; k++) h += '<div class="sec" style="left:' + Math.round(x0 + k * 1000 / msPer * cw) + "px;top:0;height:" + H + "px;background:" + SEC_COL[k - 1] + '" title="≈ ' + k + ' s čitanja od početka retka"></div>';
+// Draft montaža: orijentir trajanja retka. Čita se fiksno 15 znakova u sekundi (s razmacima); tanke okomite crte od vrha do dna teksta, kao playhead,
+// stoje na 1, 2, 3 i 4 s od početka retka (15, 30, 45, 60 prosječnih slova fonta), a tekst je širok 5 s (75 slova). Samo približno, ne prati riječi.
+const SEC_COL = ["#d1524c", "#d9c441", "#4fae6a", "#4c8fd1"], CPS = 15, DRAFT_SEC = 5;
+function charW(box) { const cx = document.createElement("canvas").getContext("2d"), sample = "Lani se u županiji cijepilo nešto manje od devet tisuća ljudi. ";
+  cx.font = offFontOf() + "px " + getComputedStyle(box).fontFamily; return cx.measureText(sample).width / sample.length; }
+function secMarks(cw, x0, H) { let h = "";
+  for (let k = 1; k <= 4; k++) h += '<div class="sec" style="left:' + Math.round(x0 + k * CPS * cw) + "px;top:0;height:" + H + "px;background:" + SEC_COL[k - 1] + '" title="≈ ' + k + " s čitanja od početka retka (" + CPS + ' znakova u sekundi)"></div>';
   return h; }
 function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
@@ -1314,7 +1314,9 @@ function offLayout() {
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = offFontOf(), TCH = Math.round(TCF * 1.8), GUT = gOpen ? Math.round(TCF * 5.2) + 26 : 18, eOpen = !isDraft() && S.tcge !== false, RG = eOpen ? Math.round(TCF * 5.2) + 26 : 18;
   const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : isDraft() ? 44 : 14;
-  const C1 = isDraft() ? 196 : 0, W = tl.clientWidth, WT = W - C1, x0 = GUT + 16, x1 = WT - RG - 16 - 46;
+  const C1 = isDraft() ? 196 : 0, x0 = GUT + 16, CW = isDraft() ? charW(box) : 0;
+  tl.style.flex = isDraft() ? "0 0 " + Math.round(x0 + DRAFT_SEC * CPS * CW + 30 + C1 + 16) + "px" : "";
+  const W = tl.clientWidth, WT = W - C1, x1 = isDraft() ? x0 + DRAFT_SEC * CPS * CW + 4 : WT - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), oy = tl.scrollTop - R.top, rows = rowTimes(s), els = [];
@@ -1330,7 +1332,7 @@ function offLayout() {
   const nextFull = i => { for (let j = i + 1; j < rows.length; j++) if (rows[j].words) return j; return -1; }, prevFull = i => { for (let j = i - 1; j >= 0; j--) if (rows[j].words) return j; return -1; };
   const owner = (i, k) => i + ":" + k;
   LINES = []; const pps = (x1 - x0) / Math.max(1, ...rows.filter(r => r.words).map(r => r.t1 - r.t0));
-  if (isDraft()) h += secMarks(s, box, x0, H);
+  if (isDraft()) h += secMarks(CW, x0, H);
   rows.forEach((row, i) => { const el = els[i]; if (!el || !row.words) return;
     // svi retci imaju isto mjerilo (najdulji redak ide do kraja stupca), pa je traka retka duga koliko redak traje
     const xr = x0 + Math.max(160, (row.t1 - row.t0) * pps), X = ms => x0 + (ms - row.t0) / (row.t1 - row.t0) * (xr - x0);
