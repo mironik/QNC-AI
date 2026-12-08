@@ -335,7 +335,7 @@
   .card { flex: none; width: 118px; background: #101113; border: 1px solid #2a2c30; display: flex; flex-direction: column; cursor: grab; position: relative; }
   .card.drag { opacity: .35; } .card.over { box-shadow: inset 3px 0 0 #fff; } .card.now { border-color: #d4d6da; }
   .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-bottom: 1px solid #000; pointer-events: none; }
-  .card.byrow { cursor: default; } .card .rw { position: absolute; left: 24px; top: 4px; font: 600 10px var(--mono); background: rgba(0,0,0,.75); color: var(--ink-2); padding: 0 4px; }
+  .card.byrow { cursor: pointer; } .card.byrow.on { border-color: var(--ink); } .card .rw { position: absolute; left: 24px; top: 4px; font: 600 10px var(--mono); background: rgba(0,0,0,.75); color: var(--ink-2); padding: 0 4px; }
   .card .n { position: absolute; left: 4px; top: 4px; font: 700 10px var(--mono); background: #000; color: #fff; padding: 0 4px; }
   .card .x { position: absolute; right: 3px; top: 3px; height: 18px; padding: 0 5px; font-size: 11px; }
   .card .t { padding: 4px 6px 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1159,7 +1159,7 @@ function seqHTML(s) { syncCovers(s); const n = (s.covers || []).length, rows = b
 }
 function cardsHTML(s) { const sp = recPieces(s) ? spansOf(s) : [], now = sp.findIndex(x => OFF_PH >= x.from && OFF_PH < x.to);
   if (byRows(s)) return dcovList(s).map((x, i) => { const c = x.c, cl = clipOf(c.clip);
-    return '<div class="card byrow' + (now === i && recPieces(s) ? " now" : "") + '"><img alt="" src="' + frame(cl, c.in) + '"><span class="n">' + (i + 1) + '</span><span class="rw" title="Redak teksta kojem pripada">R' + (x.row + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="dDel(' + x.key + "," + x.j + ')">×</button>'
+    return '<div class="card byrow' + (now === i && recPieces(s) ? " now" : "") + (DSRC && DSRC.edit && DSRC.edit.key === x.key && DSRC.edit.j === x.j ? " on" : "") + '" title="Klik otvara kadar u source timelineu (IN, OUT)" onclick="dEdit(' + x.key + "," + x.j + "," + x.row + ')"><img alt="" src="' + frame(cl, c.in) + '"><span class="n">' + (i + 1) + '</span><span class="rw" title="Redak teksta kojem pripada">R' + (x.row + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="event.stopPropagation();dDel(' + x.key + "," + x.j + ')">×</button>'
       + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div></div>'; }).join(""); 
   return (s.covers || []).map((c, i) => { const cl = clipOf(c.clip);
     return '<div class="card' + (now === i && recPieces(s) ? " now" : "") + '" draggable="true" ondragstart="cardDrag(' + i + ',event)" ondragover="cardOver(' + i + ',event)" ondragleave="this.classList.remove(\'over\')" ondrop="cardDrop(' + i + ',event)" ondragend="cardEnd()">'
@@ -1287,7 +1287,7 @@ function dsrcHTML(s) { if (!DSRC || !DPICK) return ""; const c = clipOf(DSRC.cli
   return '<div class="dsrc"><header><span class="cap">Source</span><b>' + esc(c.name) + '</b><span class="offph" id="dsrcTc">' + tcOf(c, DSRC.ph) + "</span>"
     + '<button id="dsrcPlay" onclick="dPlay()" title="Pusti ili stani (Space)">' + (DSRC.play ? "❚❚" : "▶") + '</button><button onclick="dMark(\'in\')" title="IN na playheadu (I)">IN</button><button onclick="dMark(\'out\')" title="OUT na playheadu (O)">OUT</button>'
     + '<span class="offnote">IN ' + tcOf(c, DSRC.in) + " · OUT " + (DSRC.out != null ? tcOf(c, DSRC.out) + " · " + durF(DSRC.out - DSRC.in) : "nije postavljen (do kraja retka)") + '</span><span class="grow"></span>'
-    + '<button onclick="DSRC=null;render()">Odustani</button><button class="primary" onclick="dCommit()" title="Dodaje kadar u redak ' + (DPICK.row + 1) + ' (Enter)">Dodaj pokrivalicu</button></header>'
+    + '<button onclick="DSRC=null;render()">Odustani</button><button class="primary" onclick="dCommit()" title="' + (DSRC.edit ? "Sprema IN i OUT pokrivalice" : "Dodaje kadar u redak " + (DPICK.row + 1)) + ' (Enter)">' + (DSRC.edit ? "Spremi" : "Dodaj pokrivalicu") + '</button></header>'
     + '<div class="dstrip" onclick="dSeek(event)">' + strip + '<div class="dsh" style="left:0;width:' + pc(DSRC.in) + '"></div>' + (DSRC.out != null ? '<div class="dsh" style="left:' + pc(DSRC.out) + ';right:0"></div>' : "")
     + '<div class="mk" style="left:' + pc(DSRC.in) + '"><i>IN</i></div>' + (DSRC.out != null ? '<div class="mk o" style="left:' + pc(DSRC.out) + '"><i>OUT</i></div>' : "") + '<div class="ph" id="dsrcPh" style="left:' + pc(DSRC.ph) + '"></div></div></div>'; }
 function dSeek(ev) { const r = ev.currentTarget.getBoundingClientRect(), c = clipOf(DSRC.clip); DSRC.ph = Math.max(0, Math.min(c.dur, (ev.clientX - r.left) / r.width * c.dur)); dDraw(); }
@@ -1296,7 +1296,10 @@ function dPlay() { if (!DSRC) return; if (DSRC.play) { DSRC.play = null; return 
 function dTick(now) { if (!DSRC || !DSRC.play) return; const c = clipOf(DSRC.clip); DSRC.ph = Math.min(c.dur, DSRC.play.from + now - DSRC.play.t); if (DSRC.out != null && DSRC.ph >= DSRC.out) DSRC.ph = DSRC.out;
   dDraw(); if (DSRC.ph >= c.dur || (DSRC.out != null && DSRC.ph >= DSRC.out)) { DSRC.play = null; return render(); } requestAnimationFrame(dTick); }
 function dMark(w) { if (!DSRC) return; if (w === "in") { DSRC.in = Math.round(DSRC.ph); if (DSRC.out != null && DSRC.out <= DSRC.in) DSRC.out = null; } else if (DSRC.ph > DSRC.in) DSRC.out = Math.round(DSRC.ph); render(); }
-function dCommit() { const s = openSeg(); if (!DSRC || !DPICK) return; s.dcov = s.dcov || {}; (s.dcov[DPICK.key] = s.dcov[DPICK.key] || []).push({ term: DPICK.term, clip: DSRC.clip, in: DSRC.in, out: DSRC.out }); DSRC = null; save(); render(); }
+function dEdit(key, j, row) { const s = openSeg(), c = ((s.dcov || {})[key] || [])[j]; if (!c) return;
+  DPICK = { key, row, term: c.term }; DSRC = { clip: c.clip, ph: c.in, in: c.in, out: c.out, play: null, edit: { key, j } }; render(); }
+function dCommit() { const s = openSeg(); if (!DSRC || !DPICK) return;
+  if (DSRC.edit) { const c = ((s.dcov || {})[DSRC.edit.key] || [])[DSRC.edit.j]; if (c) { c.clip = DSRC.clip; c.in = DSRC.in; c.out = DSRC.out; } DSRC = null; save(); render(); return; } s.dcov = s.dcov || {}; (s.dcov[DPICK.key] = s.dcov[DPICK.key] || []).push({ term: DPICK.term, clip: DSRC.clip, in: DSRC.in, out: DSRC.out }); DSRC = null; save(); render(); }
 addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
   if (!DSRC || !s || !isDraft() || typing || e.ctrlKey || e.altKey || !document.getElementById("ask").hidden) return; const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (e.code === "Space") { done(); dPlay(); } else if (e.key === "i" || e.key === "I") { done(); dMark("in"); } else if (e.key === "o" || e.key === "O") { done(); dMark("out"); }
