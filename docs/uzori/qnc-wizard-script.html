@@ -1008,6 +1008,17 @@ const rowsHTML = s => clean(s.text) ? ROWS(s).map(r => "<div>" + (esc(r) || "<br
 function offRead(box) { const out = []; let cur = null; box.childNodes.forEach(n => { if (n.nodeType === 3) cur = (cur ?? "") + n.nodeValue;
     else if (n.nodeName === "BR") { if (cur != null) { out.push(cur); cur = null; } } else { if (cur != null) { out.push(cur); cur = null; } out.push(n.innerText.replace(/\n+$/, "")); } });
   if (cur != null) out.push(cur); return out.join("\n"); }
+// Enter usred retka ne pravi novi redak: tekst iza kursora prelazi na početak retka ispod. Enter na kraju retka (ili u
+// zadnjem retku) i Shift+Enter prave novi redak.
+function offKey(ev) { if (ev.key !== "Enter" || ev.ctrlKey || ev.altKey) return; const box = ev.currentTarget, sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return;
+  let row = sel.anchorNode; while (row && row.parentNode !== box) row = row.parentNode; if (!row || row.nodeName !== "DIV") return;
+  const divs = [...box.children], i = divs.indexOf(row), r = document.createRange(); r.selectNodeContents(row); r.setEnd(sel.anchorNode, sel.anchorOffset);
+  const s = openSeg(), off = r.toString().length; s.text = offRead(box); const rows = ROWS(s), cur = rows[i] ?? "", head = cur.slice(0, off).replace(/\s+$/, ""), tail = cur.slice(off).replace(/^\s+/, "");
+  ev.preventDefault(); let at;
+  if (!ev.shiftKey && tail && i + 1 < rows.length) { rows[i] = head; rows[i + 1] = tail + (rows[i + 1].trim() ? " " + rows[i + 1].replace(/^\s+/, "") : ""); at = [i + 1, 0]; }
+  else { rows.splice(i + 1, 0, tail); rows[i] = head; at = [i + 1, 0]; }
+  box.innerHTML = rows.map(x => "<div>" + (esc(x) || "<br>") + "</div>").join(""); typed(rows.join("\n"));
+  const d = box.children[at[0]]; if (d) { const c = document.createRange(); c.setStart(d, 0); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); } }
 function offEdited() { typed(offRead(document.getElementById("txt"))); }
 function offPaste(ev) { ev.preventDefault(); document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "").replace(/[ \t]+/g, " ")); }
 try { document.execCommand("defaultParagraphSeparator", false, "div"); } catch (e) {}
@@ -1020,7 +1031,7 @@ function textSeg(s, k) {
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
-    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>"
+    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>"
     + seqHTML(s) + "</div></div>";
 }
 function seqToggle() { S.seqx = !S.seqx; save(); render(); }
