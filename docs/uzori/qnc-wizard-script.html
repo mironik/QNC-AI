@@ -338,6 +338,17 @@
   .card.add:hover { color: var(--ink); border-color: #6a6d73; }
   .seqnote { padding: 9px 12px; font-size: 11.5px; color: var(--ink-3); } .seq .warn { color: var(--cut); }
   .offnote { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* lijevi stupac s početnim TC-om redaka (sklopiv), traka TC-a ispod retka u koju novinar upisuje pojmove pokrivalica, završni TC iza trake */
+  .tgut { background: #111214; border-right: 1px solid #000; box-shadow: inset -1px 0 0 #1e2023; }
+  .tgt { position: absolute; top: 4px; right: 3px; height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; pointer-events: auto; }
+  .tcs, .tce { font: 600 11px var(--mono); color: #8a8c92; line-height: 22px; white-space: nowrap; pointer-events: none; }
+  .tcs { text-align: right; }
+  .tci { pointer-events: auto; height: 22px; padding: 0 8px; font: 12px var(--sans); color: var(--ink-2); background: transparent; border: 0; border-bottom: 1px solid #3a3d43; border-radius: 0; box-shadow: none; outline: none; }
+  .tci:hover { background: #121315; } .tci:focus { background: #15171a; color: var(--ink); border-bottom-color: #8a8d93; }
+  .tci::placeholder { color: #4a4d53; font-style: italic; }
+  .seqbar { width: 100%; height: 26px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: var(--bar); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .seqbar em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); letter-spacing: 0; }
+  .seq > header .seqbar { width: auto; height: 22px; padding: 0 6px; background: transparent; }
   .pickpop { position: fixed; z-index: 30; width: 440px; max-width: calc(100% - 24px); background: var(--surface); border: 1px solid #000; box-shadow: inset 0 0 0 1px #2c2e33, 0 14px 40px rgba(0,0,0,.7); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
   .pickpop header { display: flex; gap: 10px; align-items: baseline; } .pickpop .pick { padding: 0; } .pickpop .acts { display: flex; gap: 6px; justify-content: flex-end; }
   /* ==== broadcast skin (isti u svim formama) ==== */
@@ -537,7 +548,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "seqx"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -996,12 +1007,15 @@ function textSeg(s, k) {
     + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="edited()" onblur="offRewrap()" onpaste="pastePlain(event)">' + lnHTML(s.text) + "</div></div>"
     + seqHTML(s) + "</div></div>";
 }
-function seqHTML(s) {
-  if (!seqOpen(s)) return '<div class="seq"><div class="seqnote">Redoslijed pokrivalica slaže se kad tekst pošaljete uredniku: dok čekate odgovor, složite kadrove i njihove IN točke.</div></div>';
-  const rec = !!recPieces(s), n = (s.covers || []).length, m = spansOf(s).length;
+function seqToggle() { S.seqx = !S.seqx; save(); render(); }
+function seqHTML(s) { const n = (s.covers || []).length;
+  if (!S.seqx) return '<div class="seq"><button class="seqbar" title="Otvori redoslijed pokrivalica" onclick="seqToggle()">▸ Redoslijed pokrivalica <em>' + n + "</em></button></div>";
+  const head = '<button class="seqbar" title="Zatvori redoslijed pokrivalica" onclick="seqToggle()">▾ Redoslijed pokrivalica <em>' + n + "</em></button>";
+  if (!seqOpen(s)) return '<div class="seq"><header>' + head + '</header><div class="seqnote">Redoslijed pokrivalica slaže se kad tekst pošaljete uredniku: dok čekate odgovor, složite kadrove i njihove IN točke.</div></div>';
+  const rec = !!recPieces(s), m = spansOf(s).length;
   const note = !rec ? "Povucite kartice u redoslijed, ‹ › pomiču IN točku. Trajanje odrede markeri kad OFF bude pročitan."
     : m > n ? '<span class="warn">Markera je više nego pokrivalica: dodajte ' + (m - n) + " pokrivalicu ili obrišite marker.</span>" : "Preslušajte OFF i tipkom M postavite gdje počinje sljedeća pokrivalica (" + (m - 1) + " od " + Math.max(0, n - 1) + " markera).";
-  return '<div class="seq"><header><span class="cap">Redoslijed pokrivalica</span><span class="offnote" id="seqNote">' + note + '</span></header><div class="cards" id="cards">' + cardsHTML(s) + "</div></div>";
+  return '<div class="seq"><header>' + head + '<span class="offnote" id="seqNote">' + note + '</span></header><div class="cards" id="cards">' + cardsHTML(s) + "</div></div>";
 }
 function cardsHTML(s) { const sp = recPieces(s) ? spansOf(s) : [], now = sp.findIndex(x => OFF_PH >= x.from && OFF_PH < x.to);
   return (s.covers || []).map((c, i) => { const cl = clipOf(c.clip);
@@ -1057,14 +1071,19 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
   if (CUT_SEL != null) { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { done(); return cutMove((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1000 / FPS : 200)); }
     if (e.key === "Delete") { done(); return cutDelete(); } if (e.key === "Enter" || e.key === "Escape") { done(); CUT_SEL = null; say2(""); return offLayout(); } }
   if (e.code === "Space") { done(); offPlay(); } else if (e.key === "m" || e.key === "M") { done(); offCut(); } else if (e.key === "Backspace") { done(); offUndoCut(); } }, true);
-// Raspored: riječ stoji na vrhu retka, ispod nje val (kad je pročitan), crta TC-a, pokrivalice i A2.
+// Raspored retka: riječi na vrhu, ispod njih val (kad je pročitan), pa traka TC-a u koju novinar upisuje pojmove pokrivalica
+// (zarezom odvojeni, služe kao filter za pretragu pokrivalica); početni TC retka je u lijevom stupcu, završni iza trake.
+// Početni TC svakog sljedećeg retka je završni TC prethodnog. Ispod trake su, kad je OFF pročitan, pokrivalice i A2.
+function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
+function setRowAsk(i, v) { const s = openSeg(); s.rowAsk = s.rowAsk || []; s.rowAsk[i] = v; save(); }
 function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
-  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0;
-  const TXT = 26, WAVE = rec ? 24 : 0, TCH = 18, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + TCH + (showCov ? COV + 2 + A2 : 0), LH = TXT + below + 14;
-  box.style.lineHeight = LH + "px"; const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
+  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18;
+  const TXT = 26, WAVE = rec ? 24 : 0, STR = 22, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + STR + (showCov ? 4 + COV + 2 + A2 : 0), LH = TXT + below + 14;
+  box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; box.style.paddingRight = "96px";
+  const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [];
   const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { const r = document.createRange(); r.setStart(c, m.index); r.setEnd(c, m.index + m[0].length);
         const b = r.getBoundingClientRect(); words.push({ w: m[0], x: b.left + ox, r: b.right + ox, top: b.top + oy - (TXT - b.height) / 2 }); } } else if (c.nodeType === 1 && !(c.classList && c.classList.contains("mm"))) walk(c); });
@@ -1074,24 +1093,26 @@ function offLayout() {
   words.forEach((w, i) => { const n = words[i + 1]; w.end = n && n.line === w.line ? n.x : w.r + 10; });
   const W = tl.clientWidth, H = Math.max(tl.clientHeight, box.offsetHeight + 20), d = devicePixelRatio || 1;
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
-  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.font = "600 10px Cascadia Mono, Consolas, monospace"; x.textBaseline = "top";
+  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
   LINES = [...new Set(words.map(w => w.line))].map(ly => { const ws = words.filter(w => w.line === ly); return { ws, top: ly, h: TXT + below, x0: ws[0].x, x1: ws[ws.length - 1].end, t0: ws[0].t0, t1: ws[ws.length - 1].t1 }; });
-  let h = "";
-  LINES.forEach((L, li) => { const yW = L.top + TXT + 3, yT = yW + WAVE, yC = yT + TCH + 1;
+  let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>";
+  const ask = s.rowAsk || [];
+  LINES.forEach((L, li) => { const yW = L.top + TXT + 3, yS = yW + WAVE, yC = yS + STR + 4, xe = Math.min(W - 92, Math.max(L.x1, L.x0 + 260));
     if (lv) { x.fillStyle = "#151619"; x.fillRect(L.x0, yW, L.x1 - L.x0, WAVE - 2);
       for (const w of L.ws) { const b0 = Math.floor(w.t0 / 50), b1 = Math.max(b0 + 1, Math.ceil(w.t1 / 50)), n = b1 - b0, bw = (w.end - w.x) / n;
-        for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), hh = v * (WAVE - 4); x.fillStyle = "#8b8e94"; x.fillRect(w.x + b * bw, yW + WAVE - 2 - hh, Math.max(1, bw - .6), hh); } } }
-    // crta TC-a: to je timeline ovog retka
-    x.fillStyle = "#3a3d43"; x.fillRect(L.x0, yT + 2, L.x1 - L.x0, 1);
-    for (let q = Math.ceil(L.t0 / 500); q * 500 < L.t1; q++) { const ms = q * 500, w = L.ws.find(z => z.t0 <= ms && ms < z.t1); if (!w) continue; const px = w.x + (ms - w.t0) / (w.t1 - w.t0) * (w.end - w.x);
-      if (q % 2) { x.fillStyle = "#2c2e33"; x.fillRect(px, yT + 2, 1, 3); } else { x.fillStyle = "#6a6d73"; x.fillRect(px, yT + 2, 1, 6); x.fillStyle = "#8a8c92"; x.fillText(durF(ms).slice(3), px + 3, yT + 5); } }
-    h += '<div class="tcl" style="left:' + L.x0 + "px;top:" + (rec ? yW : yT) + "px;width:" + (L.x1 - L.x0) + "px;height:" + (WAVE + TCH) + 'px" title="' + (rec ? "Klik stavlja playhead" : "Crta TC-a: procjena po brzini čitanja") + '" onclick="offSeek(' + li + ',event)"></div>';
+        for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), hh = v * (WAVE - 4); x.fillStyle = "#8b8e94"; x.fillRect(w.x + b * bw, yW + WAVE - 2 - hh, Math.max(1, bw - .6), hh); } }
+      h += '<div class="tcl" style="left:' + L.x0 + "px;top:" + yW + "px;width:" + (L.x1 - L.x0) + "px;height:" + WAVE + 'px" title="Klik stavlja playhead" onclick="offSeek(' + li + ',event)"></div>'; }
+    // traka TC-a: tihe oznake sekundi ispod pojmova, brojevi samo na početku i kraju retka
+    for (let q = Math.ceil(L.t0 / 1000); q * 1000 < L.t1; q++) { const ms = q * 1000, w = L.ws.find(z => z.t0 <= ms && ms < z.t1); if (!w) continue; x.fillStyle = "#2e3035"; x.fillRect(w.x + (ms - w.t0) / (w.t1 - w.t0) * (w.end - w.x), yS + STR - 5, 1, 4); }
+    if (gOpen) h += '<div class="tcs" style="left:4px;top:' + yS + "px;width:" + (GUT - 14) + 'px" title="Početni TC retka">' + durF(L.t0) + "</div>";
+    h += '<input class="tci" style="left:' + L.x0 + "px;top:" + yS + "px;width:" + (xe - L.x0) + 'px" value="' + esc(ask[li] || "") + '" placeholder="' + (li === 0 ? "pokrivalice koje želim: pojam, pojam…" : "pojmovi pokrivalica…") + '" title="Pokrivalice koje želite uz ovaj redak, odvojene zarezom; služe kao filter za pretragu pokrivalica" oninput="setRowAsk(' + li + ',this.value)">';
+    h += '<div class="tce" style="left:' + (xe + 8) + "px;top:" + yS + 'px" title="Završni TC retka">' + durF(L.t1) + "</div>";
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, L.t0), b = Math.min(sp.to, L.t1); if (b <= a) continue; const xa = posOf(a).x, xb = b >= L.t1 ? L.x1 : posOf(b).x, wd = Math.max(6, xb - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let i = 0; i < n; i++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (i + .5) / n) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
       else h += '<div class="cvb none" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px">' + (a === sp.from ? "<span>nema pokrivalice " + (sp.k + 1) + "</span>" : "") + "</div>";
       h += '<div class="a2b" style="left:' + xa + "px;top:" + (yC + COV + 2) + "px;width:" + wd + "px;height:" + A2 + 'px" title="A2: ton pokrivalice"></div>'; } });
-  if (rec) { cutsOf(s).forEach((c, j) => { const p = posOf(c); if (!p) return; h += '<div class="mkr' + (CUT_SEL === j ? " tk" : "") + '" style="left:' + p.x + "px;top:" + (p.L.top + TXT + 3) + "px;height:" + (below - 2) + 'px" title="Marker ' + (j + 1) + ": " + durF(c) + ' · klik ga uzima" onclick="cutSel(' + j + ',event)"><i>M</i></div>'; });
+  if (rec) { cutsOf(s).forEach((c, j) => { const p = posOf(c); if (!p) return; h += '<div class="mkr' + (CUT_SEL === j ? " tk" : "") + '" style="left:' + p.x + "px;top:" + (p.L.top + TXT + 3) + "px;height:" + (WAVE + (showCov ? STR + 4 + COV : 0)) + 'px" title="Marker ' + (j + 1) + ": " + durF(c) + ' · klik ga uzima" onclick="cutSel(' + j + ',event)"><i>M</i></div>'; });
     h += '<div class="phd" id="offPhd"></div>'; }
   ob.innerHTML = h; offPhDraw();
 }
