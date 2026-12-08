@@ -304,7 +304,7 @@
   .layers { display: flex; gap: 4px; align-items: center; font-size: 10px; color: var(--ink-3); white-space: nowrap; }
   .layers b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 1px 6px; border: 1px solid #2c2e33; }
   .offph { font: 700 13px var(--mono); color: #f4f4f4; background: #040405; border: 1px solid #2a2c30; padding: 1px 7px; }
-  .tline { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden auto; background: #0b0c0d; }
+  .tline { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: scroll; background: #0b0c0d; }
   .tline .t2 { position: relative; z-index: 1; font-size: 17px; padding: 12px 22px 0; min-height: 100%; white-space: pre-wrap; outline: none; cursor: text; caret-color: #fff; }
   .tline .t2 .ln { line-height: 26px; vertical-align: top; }
   .tline .t2:empty::before { content: attr(data-hint); color: var(--ink-3); }
@@ -427,6 +427,7 @@
   .row .k { font-weight: 700; letter-spacing: .08em; } .row .du { font-weight: 600; }
   .chip, .tg { border-radius: 2px; font-weight: 600; }
   .chip.on { color: #0b0c0d; background: linear-gradient(#f2f2f2, #cfd1d4); border-color: #e6e6e6; }
+  button.on:hover:not(:disabled), .chip.on:hover:not(:disabled), .segctl button.on:hover, .seggrp button.on:hover, .seg2 button.on:hover { color: #0b0c0d; background: linear-gradient(#fff, #dcdee1); border-color: #fff; }
   .tg.on { background: rgba(255,255,255,.10); border-color: #55585e; color: var(--ink); }
   .segctl button, .seggrp button, .seg2 button { border-radius: 0; }
   .segctl button.on, .seggrp button.on, .seg2 button.on { background: linear-gradient(#f2f2f2, #cfd1d4); color: #0b0c0d; }
@@ -551,7 +552,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "cpl"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "rowSec"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -1005,7 +1006,7 @@ function textSeg(s, k) {
   return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>"
     + (rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
-    + '<label class="cplw" title="Širina retka u znakovima. U vijestima kadar rijetko traje kraće od 3 s, pa redak od oko 45 znakova traje otprilike jedan kadar.">redak <input type="number" min="20" max="120" step="1" value="' + (S.cpl || 45) + '" onchange="setCpl(this.value)"> zn. <span id="cplSec"></span></label>'
+    + '<label class="cplw" title="Trajanje retka u sekundama. U vijestima kadar rijetko traje kraće od 3 s, pa redak od 3 s traje otprilike jedan kadar. Redak završava na riječi, pa je njegovo trajanje približno.">redak <input type="number" min="1" max="10" step="0.5" value="' + rowSecOf() + '" onchange="setRowSec(this.value)"> s <span id="cplSec"></span></label>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
     + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="edited()" onblur="offRewrap()" onpaste="pastePlain(event)">' + lnHTML(s.text) + "</div></div>"
@@ -1078,21 +1079,25 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // Raspored retka: riječi na vrhu, ispod njih val (kad je pročitan), pa traka TC-a u koju novinar upisuje pojmove pokrivalica
 // (zarezom odvojeni, služe kao filter za pretragu pokrivalica); početni TC retka je u lijevom stupcu, završni iza trake.
 // Početni TC svakog sljedećeg retka je završni TC prethodnog. Ispod trake su, kad je OFF pročitan, pokrivalice i A2.
-function setCpl(v) { S.cpl = Math.max(20, Math.min(120, parseInt(v, 10) || 45)); save(); offLayout(); }
+const rowSecOf = () => S.rowSec || 3;
+function setRowSec(v) { S.rowSec = Math.max(1, Math.min(10, Math.round((parseFloat(String(v).replace(",", ".")) || 3) * 2) / 2)); COLF = 1; save(); offLayout(); }
+let COLF = 1, COLF_SEG = null;   // popravak širine stupca dok prosječni redak ne traje koliko je zadano
 function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
 function gutEndToggle() { S.tcge = S.tcge === false; save(); offLayout(); }
 function setRowAsk(i, v) { const s = openSeg(); s.rowAsk = s.rowAsk || []; s.rowAsk[i] = v; save(); }
-function offLayout() {
+function offLayout(again = 0) {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
   const TXT = 26, WAVE = rec ? 24 : 0, STR = 22, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + STR + (showCov ? 4 + COV + 2 + A2 : 0), LH = TXT + below + 14;
   box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; const W0 = tl.clientWidth, cs = getComputedStyle(box), mx = document.createElement("canvas").getContext("2d"); mx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
-  const sample = "U hladnjacima zavoda od jutros je više od sedam tisuća doza. Liječnici preuzimaju cjepivo", colPx = (S.cpl || 45) * mx.measureText(sample).width / sample.length;
+  if (COLF_SEG !== s.id) { COLF_SEG = s.id; COLF = 1; }
+  const sample = "U hladnjacima zavoda od jutros je više od sedam tisuća doza. Liječnici preuzimaju cjepivo", cps = Math.max(1, clean(s.text).length) / Math.max(.5, secOf(s)),
+        colPx = rowSecOf() * cps * COLF * mx.measureText(sample).width / sample.length;
   box.style.paddingRight = Math.max(RG + 16, W0 - (GUT + 16) - colPx) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
-  { const cps = Math.max(1, clean(s.text).length) / Math.max(.5, secOf(s)), e = document.getElementById("cplSec"); if (e) e.textContent = "≈ " + ((S.cpl || 45) / cps).toFixed(1).replace(".", ",") + " s"; }
+  { const e = document.getElementById("cplSec"); if (e) e.textContent = "≈ " + Math.round(rowSecOf() * cps * COLF) + " zn."; }
   const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [];
   const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { const r = document.createRange(); r.setStart(c, m.index); r.setEnd(c, m.index + m[0].length);
         const b = r.getBoundingClientRect(); words.push({ w: m[0], x: b.left + ox, r: b.right + ox, top: b.top + oy - (TXT - b.height) / 2 }); } } else if (c.nodeType === 1 && !(c.classList && c.classList.contains("mm"))) walk(c); });
@@ -1100,10 +1105,12 @@ function offLayout() {
   const total = secOf(s) * 1000, wt = words.map(w => w.w.length + 1 + (/[.!?]$/.test(w.w) ? 4 : /[,;:]$/.test(w.w) ? 2 : 0)), sum = wt.reduce((a, b) => a + b, 0) || 1; let acc = 0;
   words.forEach((w, i) => { w.t0 = acc / sum * total; acc += wt[i]; w.t1 = acc / sum * total; w.line = Math.round(w.top); });
   words.forEach((w, i) => { const n = words[i + 1]; w.end = n && n.line === w.line ? n.x : w.r + 10; });
-  const W = tl.clientWidth, H = Math.max(tl.clientHeight, box.offsetHeight + 20), d = devicePixelRatio || 1;
+  const W = tl.clientWidth, H = Math.max(tl.clientHeight, box.offsetHeight), d = devicePixelRatio || 1;
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
   const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
   LINES = [...new Set(words.map(w => w.line))].map(ly => { const ws = words.filter(w => w.line === ly); return { ws, top: ly, h: TXT + below, x0: ws[0].x, x1: ws[ws.length - 1].end, t0: ws[0].t0, t1: ws[ws.length - 1].t1 }; });
+  if (LINES.length > 1 && again < 4) { const full = LINES.slice(0, -1), avg = full.reduce((a, L) => a + L.t1 - L.t0, 0) / full.length / 1000, f = rowSecOf() / avg;
+    if (Math.abs(f - 1) > .04) { COLF = Math.max(.5, Math.min(2, COLF * f)); return offLayout(again + 1); } }
   let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>"
     + '<div class="tgut r" style="left:' + (W - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac završnih TC-ova" : "Otvori stupac završnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
   const ask = s.rowAsk || [];
