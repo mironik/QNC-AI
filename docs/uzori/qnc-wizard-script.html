@@ -1115,7 +1115,7 @@ function offLayout() {
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
   const WAVE = rec ? 24 : 0, STR = 22, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, band = 6 + WAVE + STR + (showCov ? 4 + COV + 2 + A2 : 0) + 16;
-  const W = tl.clientWidth, x0 = GUT + 16, x1 = Math.min(W - RG - 16 - 64, x0 + 900);
+  const W = tl.clientWidth, x0 = GUT + 16, x1 = W - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = "26px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), oy = tl.scrollTop - R.top, rows = rowTimes(s), els = [];
@@ -1129,7 +1129,7 @@ function offLayout() {
   const ask = s.slotAsk || {}, old = s.rowAsk || [], cont = s.rowCont || [], nSlots = i => Math.min(Math.max(1, (s.rowSlots || [])[i] || 1), maxSlots(i));
   const maxSlots = i => Math.max(1, Math.floor((rows[i].t1 - rows[i].t0) / SLOT_MS));
   const nextFull = i => { for (let j = i + 1; j < rows.length; j++) if (rows[j].words) return j; return -1; }, prevFull = i => { for (let j = i - 1; j >= 0; j--) if (rows[j].words) return j; return -1; };
-  const owner = (i, k) => { if (k === 0) { const pj = prevFull(i); if (pj >= 0 && cont[pj]) return owner(pj, nSlots(pj) - 1); } return i + ":" + k; };
+  const owner = (i, k) => i + ":" + k;
   LINES = []; const pps = (x1 - x0) / Math.max(1, ...rows.filter(r => r.words).map(r => r.t1 - r.t0));
   rows.forEach((row, i) => { const el = els[i]; if (!el || !row.words) return;
     // svi retci imaju isto mjerilo (najdulji redak ide do kraja stupca), pa je traka retka duga koliko redak traje
@@ -1148,10 +1148,10 @@ function offLayout() {
         + '<div class="sd" style="left:' + (b - 64) + "px;top:" + yS + 'px;width:58px">' + (dur / n / 1000).toFixed(1).replace(".", ",") + " s</div>";
       if (k) h += '<div class="slotsep" style="left:' + (a - 2) + "px;top:" + (yS + 2) + 'px;height:' + (STR - 2) + 'px"></div>'; }
     // ponuda mjesta za pokrivalice: aplikacija dopušta onoliko koliko redak traje (po jedno na svake 3 s)
-    const bx = x1 + 6, nj = nextFull(i);
+    const bx = xr + 6;
     h += (n < maxSlots(i) ? '<button class="tbtn" style="left:' + bx + "px;top:" + (yS + 2) + 'px" title="Još jedna pokrivalica u ovom retku (redak traje ' + (dur / 1000).toFixed(1).replace(".", ",") + ' s)" onmousedown="event.preventDefault()" onclick="setRowSlots(' + i + ',1)">+</button>' : "")
       + (n > 1 ? '<button class="tbtn" style="left:' + (bx + 20) + "px;top:" + (yS + 2) + 'px" title="Jedna pokrivalica manje u ovom retku" onmousedown="event.preventDefault()" onclick="setRowSlots(' + i + ',-1)">−</button>' : "")
-      + (nj >= 0 ? '<button class="tbtn' + (cont[i] ? " on" : "") + '" style="left:' + (bx + 40) + "px;top:" + (yS + 2) + 'px" title="' + (cont[i] ? "Pokrivalica se nastavlja u sljedeći redak (klik: ne nastavlja se)" : "Zadnja pokrivalica ovog retka nastavlja se u sljedeći redak") + '" onmousedown="event.preventDefault()" onclick="toggleCont(' + i + ')">↴</button>' : "");
+      ;
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, row.t0), b = Math.min(sp.to, row.t1); if (b <= a) continue; const xa = X(a), wd = Math.max(6, X(b) - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n2 = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let q = 0; q < n2; q++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (q + .5) / n2) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
