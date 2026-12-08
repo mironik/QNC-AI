@@ -353,6 +353,14 @@
   .tci:hover { background: #121315; } .tci:focus { background: #15171a; color: var(--ink); border-bottom-color: #8a8d93; }
   .tci::placeholder { color: #4a4d53; font-style: italic; }
   .fsz { display: inline-flex; align-items: center; gap: 4px; } .fsz button { height: 20px; padding: 0 6px; font-size: 11px; } .fsz b { font: 700 13px var(--sans); color: var(--ink); min-width: 14px; text-align: center; } .fsz button { min-width: 22px; font-weight: 700; }
+  .otabs { display: inline-flex; gap: 14px; margin: 0 4px; } .otabs .tab { height: 28px; }
+  .ttsv { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 28px; background: #0b0c0d; line-height: 2.2; user-select: none; }
+  .trow { margin-bottom: .4em; }
+  .tw2 { cursor: pointer; padding: 0 1px; border-bottom: 3px solid #3a3d43; } .tw2.sp1 { border-bottom-color: #7a7d83; } .tw2:hover { background: #1d1f22; }
+  .tw2.now { background: #d4d6da; color: #0b0c0d; } .tw2 sup { font: 700 10px var(--mono); color: var(--ink-3); margin-right: 3px; }
+  .tmk { display: inline-block; font: 700 10px/16px var(--mono); background: var(--mark); color: #14110a; padding: 0 3px; margin: 0 3px; vertical-align: 3px; cursor: pointer; }
+  .tmk:hover { background: var(--cut); color: #fff; }
+  .tspans { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid #000; background: var(--surface); font: 600 11px var(--mono); color: var(--ink-2); } .tspans b { color: var(--ink); }
   .seqbar { width: 100%; height: 26px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: var(--bar); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
   .seqbar em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); letter-spacing: 0; }
   .seq > header .seqbar { width: auto; height: 22px; padding: 0 6px; background: transparent; }
@@ -556,7 +564,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "rowSec", "offFont"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "rowSec", "offFont", "offTab"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -1000,7 +1008,7 @@ function textSegOld(s, k) {
 const offState = s => { const r = S.review || {}; if (recPieces(s)) return ["rec", "pročitan"]; if (r.ok) return ["ok", "odobreno · čita se"]; if (r.sent) return ["", "kod urednika"]; return ["", "piše se"]; };
 const seqOpen = s => { const r = S.review || {}; return !!(r.sent || r.ok || recPieces(s)); };
 const clipFor = term => CLIPS[[...term].reduce((q, z) => q + z.charCodeAt(0), 0) % CLIPS.length];
-const cutsOf = s => { const tot = secOf(s) * 1000; return [...new Set((s.cuts || []).map(Math.round))].filter(c => c > 150 && c < tot - 150).sort((a, b) => a - b); };
+const cutsOf = s => { const tot = secOf(s) * 1000; return [...new Set(((s.cuts && s.cuts.length) ? s.cuts : ttsMs(s)).map(Math.round))].filter(c => c > 150 && c < tot - 150).sort((a, b) => a - b); };
 function spansOf(s) { const tot = secOf(s) * 1000, b = [0, ...cutsOf(s), tot]; return b.slice(0, -1).map((a, i) => ({ from: a, to: b[i + 1], k: i, c: (s.covers || [])[i] })); }
 function layersHTML(s) { const rec = !!recPieces(s), cov = rec && (s.covers || []).length; return '<span class="cap">Slojevi</span><b>tekst</b>' + (rec ? "<b>A1 govor</b>" : "") + "<b>TC</b>" + (cov ? "<b>B-roll</b><b>A2</b>" : ""); }
 // Retke određuje novinar: Enter počinje novi redak, Backspace na početku retka ga spaja s prethodnim.
@@ -1035,13 +1043,13 @@ const lnHTML = t => { const x = esc(t.split(MK).join("")); return x ? '<span cla
 function textSeg(s, k) {
   if (k.studio) return textSegOld(s, k);
   const rec = !!recPieces(s), held = !!otherIn(s.id), [stc, stt] = offState(s);
-  return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>"
-    + (rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
+  return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>" + offTabsHTML()
+    + (S.offTab === "tts" ? ttsBar(s) : rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
     + '<span class="fsz" title="Veličina slova teksta OFF-a"><button onmousedown="event.preventDefault()" onclick="offFontStep(-1)" title="Manja slova">−</button><b id="offFontV" title="Veličina slova: ' + offFontOf() + '">A</b><button onmousedown="event.preventDefault()" onclick="offFontStep(1)" title="Veća slova">+</button></span>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
-    + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
-    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>"
+    + (S.offTab === "tts" ? ttsBody(s) : '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
+    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>")
     + seqHTML(s) + "</div></div>";
 }
 function seqToggle() { S.seqx = !S.seqx; save(); render(); }
@@ -1102,7 +1110,7 @@ function offPhDraw() { const e = document.getElementById("offPhd"), p = posOf(OF
   if (e && p) { e.style.left = p.x + "px"; e.style.top = p.L.top + "px"; e.style.height = p.L.h + "px"; } }
 addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
   if (e.key === "Escape" && PICK != null) { e.stopImmediatePropagation(); return closePick(); }
-  if (!s || kindOf(s).clip || kindOf(s).studio || !recPieces(s) || typing || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
+  if (!s || kindOf(s).clip || kindOf(s).studio || S.offTab === "tts" || !recPieces(s) || typing || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
   const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (CUT_SEL != null) { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { done(); return cutMove((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1000 / FPS : 200)); }
     if (e.key === "Delete") { done(); return cutDelete(); } if (e.key === "Enter" || e.key === "Escape") { done(); CUT_SEL = null; say2(""); return offLayout(); } }
@@ -1111,6 +1119,54 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // završnog TC-a. Aplikacija mjeri koliko redak traje i po tome nudi jedno ili više mjesta za pokrivalicu u retku (po jedno na
 // svake 3 s); novinar u mjesto upisuje pojmove odvojene zarezom. Pokrivalica se može nastaviti u sljedeći redak (↴).
 // Početni TC retka je u lijevom, završni u desnom sklopivom stupcu. Kad je OFF pročitan, iznad trake je val, ispod pokrivalice.
+// ------------------------------------------------------------------ OFF, tab TTS
+// Računalo čita tekst OFF-a brzinom novinara (izmjerenom u Snimanju, inače zadanom), za mjesta gdje novinar ne smije čitati
+// naglas. Dok sluša, novinar postavlja markere (Enter ili M, ili klik na riječ): marker kaže gdje počinje sljedeća pokrivalica,
+// pa su duljine budućih pokrivalica složene prije snimanja. Marker se pamti uz riječ, pa vrijedi i kad je OFF pročitan.
+const offTabsHTML = () => '<span class="otabs"><span class="tab' + (S.offTab !== "tts" ? " on" : "") + '" onclick="setOffTab(\'text\')" title="Pisanje teksta OFF-a">Tekst</span><span class="tab' + (S.offTab === "tts" ? " on" : "") + '" onclick="setOffTab(\'tts\')" title="Računalo čita tekst brzinom novinara; dok sluša, novinar markerima slaže duljine pokrivalica">TTS</span></span>';
+function setOffTab(v) { ttsStop(); S.offTab = v; save(); render(); }
+function wordTimes(s) { const ws = []; ROWS(s).forEach((r, ri) => (r.match(/\S+/g) || []).forEach(w => ws.push({ w, row: ri, wt: w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0) })));
+  const total = secOf(s) * 1000, sum = ws.reduce((a, b) => a + b.wt, 0) || 1; let acc = 0; ws.forEach(x => { x.t0 = acc / sum * total; acc += x.wt; x.t1 = acc / sum * total; }); return ws; }
+const tcMs = (c, W) => { const w = W[c.w]; return w ? w.t0 + c.f * (w.t1 - w.t0) : null; };
+function ttsMs(s) { const W = wordTimes(s); return (s.tcuts || []).map(c => tcMs(c, W)).filter(v => v != null); }
+const voiceHr = () => (window.speechSynthesis && speechSynthesis.getVoices().find(v => /^hr/i.test(v.lang))) || null;
+let TTS = null, TTS_PH = 0, TTS_NOW = -1;
+function ttsBar(s) { return '<button id="ttsPlay" title="Računalo čita OFF (Space)" onclick="ttsPlay()">' + (TTS ? "❚❚ Pauza" : "▶ Čitaj") + '</button>'
+  + '<button title="Marker na mjestu čitanja (Enter ili M): ovdje počinje sljedeća pokrivalica" onclick="ttsCut()"><span class="mm">M</span> Marker</button>'
+  + '<button title="Briše zadnji marker (Backspace)" onclick="ttsUndo()">Poništi marker</button><span class="offph" id="ttsPh">' + durF(TTS_PH) + "</span>"
+  + '<span class="offnote">' + WPM + " r/min " + (readSpeed() ? "(izmjereno)" : "(zadano)") + (voiceHr() ? "" : " · nema hrvatskog glasa: čita se samo oznakom") + "</span>"; }
+function ttsBody(s) { const W = wordTimes(s), tot = secOf(s) * 1000, cs = (s.tcuts || []).map((c, j) => ({ ...c, j, ms: tcMs(c, W) })).filter(c => c.ms != null).sort((a, b) => a.ms - b.ms);
+  const spanAt = ms => cs.filter(c => c.ms <= ms + .5).length, mk = c => '<span class="tmk" title="Marker: ' + durF(c.ms) + ' · klik ga briše" onclick="ttsDel(' + c.j + ',event)">M</span>';
+  let html = "", gi = 0, last = -1;
+  ROWS(s).forEach(r => { const ws = r.match(/\S+/g) || []; html += '<div class="trow">' + ws.map(() => { const i = gi++, w = W[i], sp = spanAt(w.t0), first = sp !== last; last = sp;
+      return cs.filter(c => c.w === i && c.f < .5).map(mk).join("") + '<span class="tw2 sp' + (sp % 2) + (i === TTS_NOW ? " now" : "") + '" data-i="' + i + '" title="' + durF(w.t0) + ' · klik: marker ispred ove riječi" onclick="ttsWord(' + i + ',event)">'
+        + (first ? "<sup>" + (sp + 1) + "</sup>" : "") + esc(w.w) + "</span>" + cs.filter(c => c.w === i && c.f >= .5).map(mk).join(""); }).join(" ") + "</div>"; });
+  const b = [0, ...cs.map(c => c.ms), tot];
+  return '<div class="ttsv" id="ttsv" style="font-size:' + offFontOf() + 'px">' + (html || '<div class="offnote">Napišite tekst OFF-a u tabu Tekst.</div>') + "</div>"
+    + '<div class="tspans"><span class="cap">Duljine pokrivalica</span>' + b.slice(0, -1).map((a, k) => "<span><b>" + (k + 1) + "</b> " + ((b[k + 1] - a) / 1000).toFixed(1).replace(".", ",") + " s</span>").join("") + "</div>"; }
+function ttsCut() { const s = openSeg(), W = wordTimes(s), k = W.findIndex(w => TTS_PH < w.t1); if (k < 0 || TTS_PH < 150) return;
+  s.tcuts = s.tcuts || []; s.tcuts.push({ w: k, f: Math.max(0, Math.min(1, (TTS_PH - W[k].t0) / (W[k].t1 - W[k].t0))) }); save(); ttsRedraw(); }
+function ttsWord(i, ev) { ev.stopPropagation(); if (!i) return; const s = openSeg(); s.tcuts = s.tcuts || []; if (s.tcuts.some(c => c.w === i && c.f === 0)) return; s.tcuts.push({ w: i, f: 0 }); save(); ttsRedraw(); }
+function ttsDel(j, ev) { ev.stopPropagation(); const s = openSeg(); s.tcuts.splice(j, 1); save(); ttsRedraw(); }
+function ttsUndo() { const s = openSeg(); if ((s.tcuts || []).length) { s.tcuts.pop(); save(); ttsRedraw(); } }
+function ttsRedraw() { const s = openSeg(), v = document.getElementById("ttsv"), sp = document.querySelector(".tspans"); if (!s || !v) return; const top = v.scrollTop, tmp = document.createElement("div"); tmp.innerHTML = ttsBody(s);
+  v.innerHTML = tmp.querySelector("#ttsv").innerHTML; v.scrollTop = top; if (sp) sp.innerHTML = tmp.querySelector(".tspans").innerHTML; }
+function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsStop(); const W = wordTimes(s), tot = secOf(s) * 1000; if (!W.length) return; if (TTS_PH >= tot - 40) TTS_PH = 0;
+  let k = W.findIndex(w => TTS_PH < w.t1); if (k < 0) k = 0; TTS = { t: performance.now(), from: TTS_PH, W, tot }; const v = voiceHr();
+  if (v) { const words = W.slice(k).map(x => x.w), at = []; let n = 0; words.forEach(w => { at.push(n); n += w.length + 1; });
+    const u = new SpeechSynthesisUtterance(words.join(" ")); u.lang = "hr-HR"; u.voice = v; u.rate = Math.max(.5, Math.min(2, WPM / 150));
+    u.onboundary = e => { if (!TTS) return; let q = 0; while (q + 1 < at.length && at[q + 1] <= e.charIndex) q++; TTS.from = W[k + q].t0; TTS.t = performance.now(); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  const b = document.getElementById("ttsPlay"); if (b) b.textContent = "❚❚ Pauza"; requestAnimationFrame(ttsTick); }
+function ttsStop() { if (!TTS) return; TTS = null; try { speechSynthesis.cancel(); } catch (e) {} const b = document.getElementById("ttsPlay"); if (b) b.textContent = "▶ Čitaj"; }
+function ttsTick(now) { if (!TTS) return; TTS_PH = Math.min(TTS.tot, TTS.from + now - TTS.t); const k = TTS.W.findIndex(w => TTS_PH < w.t1);
+  if (k !== TTS_NOW) { document.querySelectorAll(".tw2.now").forEach(e => e.classList.remove("now")); TTS_NOW = k; const e = document.querySelector('.tw2[data-i="' + k + '"]'); if (e) { e.classList.add("now"); e.scrollIntoView({ block: "nearest" }); } }
+  const p = document.getElementById("ttsPh"); if (p) p.textContent = durF(TTS_PH); if (TTS_PH >= TTS.tot) return ttsStop(); requestAnimationFrame(ttsTick); }
+addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  if (!s || kindOf(s).clip || kindOf(s).studio || S.offTab !== "tts" || typing || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
+  const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (e.code === "Space") { done(); ttsPlay(); } else if (e.key === "Enter" || e.key === "m" || e.key === "M") { done(); ttsCut(); } else if (e.key === "Backspace") { done(); ttsUndo(); } else if (e.key === "Escape" && TTS) { done(); ttsStop(); } }, true);
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (S && S.offTab === "tts") render(); };
 const SLOT_MS = 3000, FONT_SIZES = [15, 17, 19, 21, 24, 28, 32];
 const offFontOf = () => FONT_SIZES.includes(S.offFont) ? S.offFont : 19;
 function offFontStep(d) { const i = FONT_SIZES.indexOf(offFontOf()); S.offFont = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, i + d))]; save(); const v = document.getElementById("offFontV"); if (v) v.title = "Veličina slova: " + S.offFont; offLayout(); }
