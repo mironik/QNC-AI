@@ -298,7 +298,7 @@
   /* OFF: tekst teče u retcima (wrap); ispod svakog retka je crta TC-a, i ona je timeline. Kad je OFF pročitan, između teksta i
      TC-a je val A1, a ispod TC-a pokrivalice redom kako ih je novinar složio, s trajanjem koje odrede markeri. */
   .pane.off2 { flex: 1 1 auto; min-height: 0; }
-  .off2 > header { gap: 12px; }
+  .off2 > header { gap: 12px; } .off2 > header .r { font: 500 11px var(--sans); color: var(--ink-3); } .off2 > header .r .tc, .off2 > header .r span { font: inherit; }
   .st { font: 700 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border: 1px solid var(--rule-strong); color: var(--ink-2); white-space: nowrap; }
   .st.ok { color: #0b0c0d; background: #d4d6da; border-color: #d4d6da; } .st.rec { color: #fff; background: #2c2e32; border-color: #55585e; }
   .off2 > header .st, .off2 > header .st.ok, .off2 > header .st.rec { background: none; border: 0; padding: 0; color: var(--ink-3); font-weight: 600; }
@@ -335,6 +335,7 @@
   .card { flex: none; width: 184px; background: #101113; border: 1px solid #2a2c30; display: flex; flex-direction: column; cursor: grab; position: relative; }
   .card.drag { opacity: .35; } .card.over { box-shadow: inset 3px 0 0 #fff; } .card.now { border-color: #d4d6da; }
   .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-bottom: 1px solid #000; pointer-events: none; }
+  .card.byrow { cursor: default; } .card .rw { position: absolute; left: 4px; bottom: 44px; font: 600 10px var(--mono); background: rgba(0,0,0,.75); color: var(--ink-2); padding: 0 4px; }
   .card .n { position: absolute; left: 4px; top: 4px; font: 700 10px var(--mono); background: #000; color: #fff; padding: 0 4px; }
   .card .x { position: absolute; right: 3px; top: 3px; height: 18px; padding: 0 5px; font-size: 11px; }
   .card .t { padding: 4px 6px 2px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -371,16 +372,16 @@
   .dwrap { flex: 1 1 auto; min-height: 0; display: flex; } .dwrap > .tline { flex: 1 1 auto; min-width: 0; }
   .dc1 { pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 3px 6px; border-left: 2px solid transparent; }
   .dc1.on { border-left-color: var(--ink); background: #141517; }
-  .dc1r { display: flex; gap: 6px; align-items: center; } .dfil { flex: 1; min-width: 0; height: 24px; font-size: 12px; } .dc1r button { height: 24px; }
-  .dsum { font: 600 10.5px var(--mono); color: var(--ink-3); white-space: nowrap; }
+  .dc1r { display: flex; gap: 6px; align-items: center; } .dfil { flex: 1; min-width: 0; height: 20px; font-size: 11px; padding: 0 5px; } .dc1r button { height: 20px; padding: 0 7px; font-size: 11px; }
+  .dsum { font: 600 10px var(--mono); color: var(--ink-3); white-space: nowrap; }
   .dsum.over { color: var(--cut); }
   .dchips { display: flex; flex-wrap: wrap; gap: 4px; } .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding-right: 4px; background: #1a1b1e; border: 1px solid #2c2e33; font-size: 11px; color: var(--ink-2); }
   .dchip img { height: 20px; aspect-ratio: 16/9; object-fit: cover; } .dchip em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); } .dchip b { cursor: pointer; color: var(--ink-3); padding: 0 2px; } .dchip b:hover { color: var(--cut); }
-  .dcol { flex: none; width: 200px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 330px; }
+  .dcol { flex: none; width: 170px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 280px; }
   .dcol > header { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; }
-  .dscroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; } .dterms { display: flex; flex-direction: column; gap: 4px; align-items: stretch; } .dterms .tg { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; } .dterms .tg em { margin-left: 8px; }
-  .dposters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
-  .dpos { cursor: pointer; background: #101113; border: 1px solid #2a2c30; } .dpos:hover { border-color: #6a6d73; } .dpos.on { border-color: var(--ink); }
+  .dscroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; } .dterms { display: flex; flex-direction: column; gap: 4px; align-items: stretch; } .dterms .tg { font-size: 11px;  display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; } .dterms .tg em { margin-left: 8px; }
+  .dposters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; align-content: start; }
+  .dpos { min-width: 0; cursor: pointer; background: #101113; border: 1px solid #2a2c30; } .dpos:hover { border-color: #6a6d73; } .dpos.on { border-color: var(--ink); }
   .dpos img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; } .dpos span { display: block; padding: 3px 5px; font: 600 10px var(--mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dsrc { flex: none; border-top: 1px solid #000; background: var(--surface); }
   .dsrc > header { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; } .dsrc .grow { flex: 1; }
@@ -1041,6 +1042,13 @@ const ROWS = s => String(s.text || "").split(MK).join("").split("\n");
 const allWords = s => clean(s.text).match(/\S+/g) || [];
 function writeBreaks(s) { const out = []; let n = 0; ROWS(s).forEach((r, i) => { const k = (r.match(/\S+/g) || []).length; if (i && k && n) out.push(n); n += k; }); return out; }
 function draftBreaks(s) { const n = allWords(s).length; return [...new Set(s.draft == null ? writeBreaks(s) : s.draft)].filter(i => i > 0 && i < n).sort((a, b) => a - b); }
+// Pokrivalice dodane u Draft montaži slažu redoslijed same: po retku teksta kojem pripadaju, u retku redom dodavanja.
+const byRows = s => !!(s.dcov && Object.values(s.dcov).some(l => l.length));
+function dcovList(s) { const cov = s.dcov || {}, b = [0, ...draftBreaks(s)], out = [];
+  Object.keys(cov).map(Number).sort((x, y) => x - y).forEach(key => { let r = 0; b.forEach((x, k) => { if (x <= key) r = k; }); (cov[key] || []).forEach((c, j) => out.push({ key, j, c, row: r })); }); return out; }
+function syncCovers(s) { if (s.dcov) s.covers = dcovList(s).map(x => ({ clip: x.c.clip, inMs: x.c.in, term: x.c.term })); }
+function dNudge(key, j, d, e) { const s = openSeg(), c = (s.dcov[key] || [])[j]; if (!c) return; const cl = clipOf(c.clip), st = d * (e && e.shiftKey ? 1000 / FPS : 500), len = c.out != null ? c.out - c.in : 0;
+  c.in = Math.max(0, Math.min(cl.dur - Math.max(500, len), c.in + st)); if (c.out != null) c.out = c.in + len; save(); render(); }
 function draftRows(s) { const w = allWords(s), b = [0, ...draftBreaks(s), w.length]; return b.slice(0, -1).map((a, k) => w.slice(a, b[k + 1]).join(" ")).filter(Boolean); }
 const isDraft = () => S.offTab === "tts";
 const viewRows = s => isDraft() ? draftRows(s) : ROWS(s);
@@ -1127,16 +1135,19 @@ function textSeg(s, k) {
     + (isDraft() ? spansHTML(s) + dsrcHTML(s) : "") + seqHTML(s) + "</div></div>";
 }
 function seqToggle() { S.seqx = !S.seqx; save(); render(); }
-function seqHTML(s) { const n = (s.covers || []).length;
+function seqHTML(s) { syncCovers(s); const n = (s.covers || []).length, rows = byRows(s);
   if (!S.seqx) return '<div class="seq"><button class="seqbar" title="Otvori redoslijed pokrivalica" onclick="seqToggle()">▸ Redoslijed pokrivalica <em>' + n + "</em></button></div>";
   const head = '<button class="seqbar" title="Zatvori redoslijed pokrivalica" onclick="seqToggle()">▾ Redoslijed pokrivalica <em>' + n + "</em></button>";
-  if (!seqOpen(s)) return '<div class="seq"><header>' + head + '</header><div class="seqnote">Redoslijed pokrivalica slaže se kad tekst pošaljete uredniku: dok čekate odgovor, složite kadrove i njihove IN točke.</div></div>';
+  if (!seqOpen(s) && !rows) return '<div class="seq"><header>' + head + '</header><div class="seqnote">Redoslijed pokrivalica slaže se kad tekst pošaljete uredniku: dok čekate odgovor, složite kadrove i njihove IN točke.</div></div>';
   const rec = !!recPieces(s), m = spansOf(s).length;
-  const note = !rec ? "Povucite kartice u redoslijed, ‹ › pomiču IN točku. Trajanje odrede markeri kad OFF bude pročitan."
+  const note = rows && !rec ? "Pokrivalice su složene po retcima teksta (Draft montaža), u retku redom kako su dodane; ‹ › pomiču IN točku." : !rec ? "Povucite kartice u redoslijed, ‹ › pomiču IN točku. Trajanje odrede markeri kad OFF bude pročitan."
     : m > n ? '<span class="warn">Markera je više nego pokrivalica: dodajte ' + (m - n) + " pokrivalicu ili obrišite marker.</span>" : "Preslušajte OFF i tipkom M postavite gdje počinje sljedeća pokrivalica (" + (m - 1) + " od " + Math.max(0, n - 1) + " markera).";
   return '<div class="seq"><header>' + head + '<span class="offnote" id="seqNote">' + note + '</span></header><div class="cards" id="cards">' + cardsHTML(s) + "</div></div>";
 }
 function cardsHTML(s) { const sp = recPieces(s) ? spansOf(s) : [], now = sp.findIndex(x => OFF_PH >= x.from && OFF_PH < x.to);
+  if (byRows(s)) return dcovList(s).map((x, i) => { const c = x.c, cl = clipOf(c.clip);
+    return '<div class="card byrow' + (now === i && recPieces(s) ? " now" : "") + '"><img alt="" src="' + frame(cl, c.in) + '"><span class="n">' + (i + 1) + '</span><span class="rw" title="Redak teksta kojem pripada">R' + (x.row + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="dDel(' + x.key + "," + x.j + ')">×</button>'
+      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',-1,event)">‹</button><span title="IN točka u klipu">' + tcOf(cl, c.in) + '</span><button title="IN kasnije (Shift: jedna slika)" onclick="dNudge(' + x.key + "," + x.j + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : c.out != null ? durF(c.out - c.in) : "IN") + "</span></div></div>"; }).join(""); 
   return (s.covers || []).map((c, i) => { const cl = clipOf(c.clip);
     return '<div class="card' + (now === i && recPieces(s) ? " now" : "") + '" draggable="true" ondragstart="cardDrag(' + i + ',event)" ondragover="cardOver(' + i + ',event)" ondragleave="this.classList.remove(\'over\')" ondrop="cardDrop(' + i + ',event)" ondragend="cardEnd()">'
       + '<img alt="" src="' + frame(cl, c.inMs) + '"><span class="n">' + (i + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="removeCover(' + i + ')">×</button>'
@@ -1294,7 +1305,7 @@ function offLayout() {
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = offFontOf(), TCH = Math.round(TCF * 1.8), GUT = gOpen ? Math.round(TCF * 5.2) + 26 : 18, eOpen = S.tcge !== false, RG = eOpen ? Math.round(TCF * 5.2) + 26 : 18;
   const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : isDraft() ? 44 : 14;
-  const C1 = isDraft() ? 300 : 0, W = tl.clientWidth, WT = W - C1, x0 = GUT + 16, x1 = WT - RG - 16 - 46;
+  const C1 = isDraft() ? 196 : 0, W = tl.clientWidth, WT = W - C1, x0 = GUT + 16, x1 = WT - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), oy = tl.scrollTop - R.top, rows = rowTimes(s), els = [];
