@@ -372,6 +372,7 @@
   .dc1.on { border-left-color: var(--ink); background: #141517; }
   .dc1r { display: flex; gap: 6px; align-items: center; } .dfil { flex: 1; min-width: 0; height: 24px; font-size: 12px; } .dc1r button { height: 24px; }
   .dsum { font: 600 10.5px var(--mono); color: var(--ink-3); white-space: nowrap; }
+  .dsum.over { color: var(--cut); }
   .dchips { display: flex; flex-wrap: wrap; gap: 4px; } .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding-right: 4px; background: #1a1b1e; border: 1px solid #2c2e33; font-size: 11px; color: var(--ink-2); }
   .dchip img { height: 20px; aspect-ratio: 16/9; object-fit: cover; } .dchip em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); } .dchip b { cursor: pointer; color: var(--ink-3); padding: 0 2px; } .dchip b:hover { color: var(--cut); }
   .dcol { flex: none; width: 200px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 330px; }
@@ -1330,7 +1331,7 @@ function offLayout() {
     dr.forEach((r, i) => { const el = els[i], key = gi, n = (r.match(/\S+/g) || []).length, row = rows[i]; gi += n; if (!el || !row) return; const list = cov[key] || [], used = list.reduce((a, c) => a + (c.out != null ? c.out - c.in : 0), 0);
       h += '<div class="dc1' + (DPICK && DPICK.key === key ? " on" : "") + '" style="left:' + (WT + 8) + "px;top:" + (el.top + 2) + "px;width:" + (C1 - 16) + 'px">'
         + '<div class="dc1r"><input class="dfil" placeholder="kao…" value="' + esc(fil[key] || "") + '" title="Filter pojmova za ovaj redak" oninput="setDFil(' + key + ',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();dAdd(' + key + ',' + i + ')}">'
-        + '<button onmousedown="event.preventDefault()" onclick="dAdd(' + key + "," + i + ')" title="Traži pokrivalicu za ovaj redak">Dodaj</button><span class="dsum" title="Zbroj pokrivalica / trajanje retka">' + (used / 1000).toFixed(1).replace(".", ",") + " / " + ((row.t1 - row.t0) / 1000).toFixed(1).replace(".", ",") + " s</span></div>"
+        + '<button onmousedown="event.preventDefault()" onclick="dAdd(' + key + "," + i + ')" title="Traži pokrivalicu za ovaj redak">Dodaj</button>' + (used ? '<span class="dsum' + (used > row.t1 - row.t0 ? " over" : "") + '" title="Zbroj pokrivalica u retku' + (used > row.t1 - row.t0 ? ": dulje od retka" : "") + '">Σ ' + durF(used) + "</span>" : "") + "</div>"
         + '<div class="dchips">' + list.map((c, j) => { const cl = clipOf(c.clip); return '<span class="dchip" title="' + esc(c.term) + " · " + esc(cl.name) + " · IN " + tcOf(cl, c.in) + (c.out != null ? " · OUT " + tcOf(cl, c.out) : " · samo IN") + '"><img alt="" src="' + frame(cl, c.in) + '">' + esc(c.term) + " <em>" + (c.out != null ? ((c.out - c.in) / 1000).toFixed(1).replace(".", ",") + " s" : "IN") + '</em><b onclick="dDel(' + key + "," + j + ')" title="Ukloni">×</b></span>'; }).join("") + "</div></div>"; }); }
   ob.innerHTML = h; offPhDraw(); if (TTS_NOW >= 0) ttsHi();
 }
