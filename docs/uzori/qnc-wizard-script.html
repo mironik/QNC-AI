@@ -1019,7 +1019,13 @@ function spansOf(s) { const tot = secOf(s) * 1000, b = [0, ...cutsOf(s), tot]; r
 function layersHTML(s) { const rec = !!recPieces(s), cov = rec && (s.covers || []).length; return '<span class="cap">Slojevi</span><b>tekst</b>' + (rec ? "<b>A1 govor</b>" : "") + "<b>TC</b>" + (cov ? "<b>B-roll</b><b>A2</b>" : ""); }
 // Retke određuje novinar: Enter počinje novi redak, Backspace na početku retka ga spaja s prethodnim.
 const ROWS = s => String(s.text || "").split(MK).join("").split("\n");
-const rowsHTML = s => clean(s.text) ? ROWS(s).map(r => "<div>" + (esc(r) || "<br>") + "</div>").join("") : "";
+const allWords = s => clean(s.text).match(/\S+/g) || [];
+function writeBreaks(s) { const out = []; let n = 0; ROWS(s).forEach((r, i) => { const k = (r.match(/\S+/g) || []).length; if (i && k && n) out.push(n); n += k; }); return out; }
+function draftBreaks(s) { const n = allWords(s).length; return [...new Set(s.draft == null ? writeBreaks(s) : s.draft)].filter(i => i > 0 && i < n).sort((a, b) => a - b); }
+function draftRows(s) { const w = allWords(s), b = [0, ...draftBreaks(s), w.length]; return b.slice(0, -1).map((a, k) => w.slice(a, b[k + 1]).join(" ")).filter(Boolean); }
+const isDraft = () => S.offTab === "tts";
+const viewRows = s => isDraft() ? draftRows(s) : ROWS(s);
+const rowsHTML = s => clean(s.text) ? viewRows(s).map(r => "<div>" + (esc(r) || "<br>") + "</div>").join("") : "";
 function offRead(box) { const out = []; let cur = null; box.childNodes.forEach(n => { if (n.nodeType === 3) cur = (cur ?? "") + n.nodeValue;
     else if (n.nodeName === "BR") { if (cur != null) { out.push(cur); cur = null; } } else { if (cur != null) { out.push(cur); cur = null; } out.push(n.innerText.replace(/\n+$/, "")); } });
   if (cur != null) out.push(cur); return out.join("\n"); }
@@ -1034,9 +1040,17 @@ function offJoin(ev) { const box = ev.currentTarget, sel = getSelection(); if (!
   box.innerHTML = rows.map(x => "<div>" + (esc(x) || "<br>") + "</div>").join(""); typed(rows.join("\n"));
   const d = box.children[a], tn = d && d.firstChild; if (tn) { const c = document.createRange(); c.setStart(tn.nodeType === 3 ? tn : d, tn.nodeType === 3 ? left.length : 0); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); } return true; }
 let MK_TAKE = null;
-function takeMarker(i, ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } const s = openSeg(); if (!s || i <= 0 || recPieces(s)) return; MK_TAKE = { row: i, was: s.text };
+function takeMarker(i, ev) { if (ev) { ev.preventDefault(); ev.stopPropagation(); } const s = openSeg(); if (!s || i <= 0 || recPieces(s)) return; MK_TAKE = { row: i, was: isDraft() ? draftBreaks(s) : s.text };
   say2("Marker uzet: ← → seli riječ · Enter sprema · Esc vraća · Delete briše"); offLayout(); }
-function markerKey(ev) { const s = openSeg(), i = MK_TAKE.row, rows = ROWS(s), p = (rows[i - 1] || "").match(/\S+/g) || [], c = (rows[i] || "").match(/\S+/g) || [];
+function markerKey(ev) { if (isDraft()) return draftMarkerKey(ev); return writeMarkerKey(ev); }
+function draftMarkerKey(ev) { const s = openSeg(), b = draftBreaks(s), k = MK_TAKE.row - 1, v = b[k], n = allWords(s).length; ev.preventDefault(); ev.stopImmediatePropagation(); if (v == null) { MK_TAKE = null; return offLayout(); }
+  const lo = (b[k - 1] ?? 0) + 1, hi = (b[k + 1] ?? n) - 1;
+  if (ev.key === "ArrowLeft" && v > lo) b[k] = v - 1; else if (ev.key === "ArrowRight" && v < hi) b[k] = v + 1;
+  else if (ev.key === "Enter") { if (JSON.stringify(MK_TAKE.was) !== JSON.stringify(b)) TTS_HIST.push(MK_TAKE.was); MK_TAKE = null; say2(""); return offLayout(); }
+  else if (ev.key === "Escape") { s.draft = MK_TAKE.was; MK_TAKE = null; say2(""); save(); times(); return ttsRedraw(); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") { TTS_HIST.push(MK_TAKE.was); b.splice(k, 1); s.draft = b; MK_TAKE = null; say2(""); save(); times(); return ttsRedraw(); } else return;
+  s.draft = b; save(); times(); ttsRedraw(); }
+function writeMarkerKey(ev) { const s = openSeg(), i = MK_TAKE.row, rows = ROWS(s), p = (rows[i - 1] || "").match(/\S+/g) || [], c = (rows[i] || "").match(/\S+/g) || [];
   ev.preventDefault(); ev.stopImmediatePropagation();
   if (ev.key === "ArrowLeft" && p.length > 1) c.unshift(p.pop()); else if (ev.key === "ArrowRight" && c.length > 1) p.push(c.shift());
   else if (ev.key === "Enter") { MK_TAKE = null; say2(""); return offLayout(); }
@@ -1045,7 +1059,17 @@ function markerKey(ev) { const s = openSeg(), i = MK_TAKE.row, rows = ROWS(s), p
   else return;
   rows[i - 1] = p.join(" "); rows[i] = c.join(" "); s.text = rows.join("\n"); save(); times(); ttsRedraw(); }
 function caretRow(box) { const sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return -1; let r = sel.anchorNode; while (r && r.parentNode !== box) r = r.parentNode; return r ? [...box.children].indexOf(r) : -1; }
+function caretWord(box) { const sel = getSelection(), r = caretRow(box); if (r < 0) return null; const row = box.children[r], rg = document.createRange(); rg.selectNodeContents(row); rg.setEnd(sel.anchorNode, sel.anchorOffset);
+  const off = rg.toString().length, txt = row.textContent, start = draftRows(openSeg()).slice(0, r).reduce((a, x) => a + (x.match(/\S+/g) || []).length, 0); let j = 0; const re = /\S+/g; let m;
+  while ((m = re.exec(txt))) { if (m.index + m[0].length <= off) j++; else break; } return { r, j, n: (txt.match(/\S+/g) || []).length, start, off }; }
+function draftKey(ev) { const box = ev.currentTarget, s = openSeg();
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Tab"].includes(ev.key) || ev.ctrlKey && ["c", "a"].includes(ev.key.toLowerCase())) return;
+  ev.preventDefault(); const c = caretWord(box); if (!c) return; const b = draftBreaks(s);
+  if (ev.key === "Enter") { if (c.j > 0 && c.j < c.n) ttsBreak(c.start + c.j); return; }
+  if (ev.key === "Backspace" && c.off === 0 && c.r > 0) { TTS_HIST.push(b); s.draft = b.filter(x => x !== c.start); save(); times(); return ttsRedraw(); }
+  if (ev.key === "Delete" && c.j >= c.n) { const nx = c.start + c.n; if (b.includes(nx)) { TTS_HIST.push(b); s.draft = b.filter(x => x !== nx); save(); times(); ttsRedraw(); } } }
 function offKey(ev) { if (MK_TAKE) return markerKey(ev);
+  if (isDraft() && !(ev.ctrlKey && !ev.shiftKey && (ev.key === "m" || ev.key === "M"))) return draftKey(ev);
   if (ev.ctrlKey && !ev.shiftKey && (ev.key === "m" || ev.key === "M")) { ev.preventDefault(); return takeMarker(caretRow(ev.currentTarget)); } if ((ev.key === "Backspace" || ev.key === "Delete") && !ev.ctrlKey && !ev.altKey) { offJoin(ev); return; } if (ev.key !== "Enter" || ev.ctrlKey || ev.altKey) return; const box = ev.currentTarget, sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return;
   let row = sel.anchorNode; while (row && row.parentNode !== box) row = row.parentNode; if (!row || row.nodeName !== "DIV") return;
   const divs = [...box.children], i = divs.indexOf(row), r = document.createRange(); r.selectNodeContents(row); r.setEnd(sel.anchorNode, sel.anchorOffset);
@@ -1055,7 +1079,7 @@ function offKey(ev) { if (MK_TAKE) return markerKey(ev);
   else { rows.splice(i + 1, 0, tail); rows[i] = head; at = [i + 1, 0]; }
   box.innerHTML = rows.map(x => "<div>" + (esc(x) || "<br>") + "</div>").join(""); typed(rows.join("\n"));
   const d = box.children[at[0]]; if (d) { const c = document.createRange(); c.setStart(d, 0); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); } }
-function offEdited() { typed(offRead(document.getElementById("txt"))); }
+function offEdited() { if (isDraft()) return ttsRedraw(); typed(offRead(document.getElementById("txt"))); }
 function offPaste(ev) { ev.preventDefault(); document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "").replace(/[ \t]+/g, " ")); }
 try { document.execCommand("defaultParagraphSeparator", false, "div"); } catch (e) {}
 const lnHTML = t => { const x = esc(t.split(MK).join("")); return x ? '<span class="ln">' + x + "</span>" : ""; };
@@ -1068,7 +1092,7 @@ function textSeg(s, k) {
     + '<span class="fsz" title="Veličina slova teksta OFF-a"><button onmousedown="event.preventDefault()" onclick="offFontStep(-1)" title="Manja slova">−</button><b id="offFontV" title="Veličina slova: ' + offFontOf() + '">A</b><button onmousedown="event.preventDefault()" onclick="offFontStep(1)" title="Veća slova">+</button></span>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + ('<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
-    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>")
+    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onbeforeinput="if (isDraft()) event.preventDefault()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>")
     + (S.offTab === "tts" ? spansHTML(s) : "") + seqHTML(s) + "</div></div>";
 }
 function seqToggle() { S.seqx = !S.seqx; save(); render(); }
@@ -1142,12 +1166,12 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // Računalo čita tekst OFF-a brzinom novinara (izmjerenom u Snimanju, inače zadanom), za mjesta gdje novinar ne smije čitati
 // naglas. Dok sluša, novinar postavlja markere (Enter ili M, ili klik na riječ): marker kaže gdje počinje sljedeća pokrivalica,
 // pa su duljine budućih pokrivalica složene prije snimanja. Marker se pamti uz riječ, pa vrijedi i kad je OFF pročitan.
-const offTabsHTML = () => '<span class="otabs"><span class="tab' + (S.offTab !== "tts" ? " on" : "") + '" onclick="setOffTab(\'text\')" title="Pisanje teksta OFF-a">Tekst</span><span class="tab' + (S.offTab === "tts" ? " on" : "") + '" onclick="setOffTab(\'tts\')" title="Računalo čita tekst brzinom novinara; dok sluša, novinar markerima slaže duljine pokrivalica">TTS</span></span>';
+const offTabsHTML = () => '<span class="otabs"><span class="tab' + (S.offTab !== "tts" ? " on" : "") + '" onclick="setOffTab(\'text\')" title="Tekst OFF-a kako ga novinar piše; retci su njegovi">Pisanje</span><span class="tab' + (S.offTab === "tts" ? " on" : "") + '" onclick="setOffTab(\'tts\')" title="Isti tekst složen po pokrivalicama (redak je pokrivalica). Računalo ga čita brzinom novinara (TTS); markeri i Enter mijenjaju samo prijelome, ne tekst">Draft montaža</span></span>';
 function setOffTab(v) { ttsStop(); S.offTab = v; save(); render(); }
 function wordTimes(s) { const ws = []; ROWS(s).forEach((r, ri) => (r.match(/\S+/g) || []).forEach(w => ws.push({ w, row: ri, wt: w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0) })));
   const total = secOf(s) * 1000, sum = ws.reduce((a, b) => a + b.wt, 0) || 1; let acc = 0; ws.forEach(x => { x.t0 = acc / sum * total; acc += x.wt; x.t1 = acc / sum * total; }); return ws; }
 const tcMs = (c, W) => { const w = W[c.w]; return w ? w.t0 + c.f * (w.t1 - w.t0) : null; };
-function ttsMs(s) { return rowTimes(s).filter(r => r.words).slice(1).map(r => r.t0); }
+function ttsMs(s) { const W = wordTimes(s); return draftBreaks(s).map(i => W[i] && W[i].t0).filter(v => v != null); }
 const voiceHr = () => (window.speechSynthesis && speechSynthesis.getVoices().find(v => /^hr/i.test(v.lang))) || null;
 let TTS = null, TTS_PH = 0, TTS_NOW = -1;
 function ttsBar(s) { return '<button id="ttsPlay" title="Računalo čita OFF (Space)" onclick="ttsPlay()">' + (TTS ? "❚❚ Pauza" : "▶ Čitaj") + '</button>'
@@ -1158,13 +1182,10 @@ function spansHTML(s) { const rows = rowTimes(s).filter(r => r.words);
   return '<div class="tspans" id="tspans"><span class="cap">Duljine pokrivalica</span>' + rows.map((r, k) => "<span><b>" + (k + 1) + "</b> " + ((r.t1 - r.t0) / 1000).toFixed(1).replace(".", ",") + " s</span>").join("") + "</div>"; }
 // Prijelom ispred riječi i: ostatak retka prelazi na početak retka ispod (kao Enter u tabu Tekst); u zadnjem retku nastaje novi.
 const TTS_HIST = [];
-function ttsBreak(i) { const s = openSeg(), rows = ROWS(s); let gi = 0, r = -1, j = -1;
-  for (let q = 0; q < rows.length && r < 0; q++) { const n = (rows[q].match(/\S+/g) || []).length; if (i < gi + n) { r = q; j = i - gi; } gi += n; }
-  if (r < 0 || j <= 0) return; const ws = rows[r].match(/\S+/g), head = ws.slice(0, j).join(" "), tail = ws.slice(j).join(" ");
-  TTS_HIST.push(s.text); if (r + 1 < rows.length) rows.splice(r, 2, head, tail + (rows[r + 1].trim() ? " " + rows[r + 1].trim() : "")); else rows.splice(r, 1, head, tail);
-  s.text = rows.join("\n"); save(); times(); ttsRedraw(); }
+function ttsBreak(i) { const s = openSeg(), n = allWords(s).length; if (i <= 0 || i >= n) return; const b = draftBreaks(s); if (b.includes(i)) return;
+  TTS_HIST.push(b); s.draft = [...b, i].sort((x, y) => x - y); save(); times(); ttsRedraw(); }
 function ttsCut() { const s = openSeg(), W = wordTimes(s), k = W.findIndex(w => TTS_PH < w.t1); if (k < 0) return; ttsBreak((TTS_PH - W[k].t0) / (W[k].t1 - W[k].t0) >= .5 ? k + 1 : k); }
-function ttsUndo() { const s = openSeg(); if (!TTS_HIST.length) return; s.text = TTS_HIST.pop(); save(); times(); ttsRedraw(); }
+function ttsUndo() { const s = openSeg(); if (!TTS_HIST.length) return; s.draft = TTS_HIST.pop(); save(); times(); ttsRedraw(); }
 function ttsRedraw() { const s = openSeg(), b = document.getElementById("txt"), sp = document.getElementById("tspans"); if (!s || !b) return; b.innerHTML = rowsHTML(s); offLayout();
   if (sp) { const tmp = document.createElement("div"); tmp.innerHTML = spansHTML(s); sp.innerHTML = tmp.firstChild.innerHTML; } }
 function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsStop(); const W = wordTimes(s), tot = secOf(s) * 1000; if (!W.length) return; if (TTS_PH >= tot - 40) TTS_PH = 0;
@@ -1195,7 +1216,7 @@ const offFontOf = () => FONT_SIZES.includes(S.offFont) ? S.offFont : 19;
 function offFontStep(d) { const i = FONT_SIZES.indexOf(offFontOf()); S.offFont = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, i + d))]; save(); const v = document.getElementById("offFontV"); if (v) v.title = "Veličina slova: " + S.offFont; offLayout(); }
 function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
 function gutEndToggle() { S.tcge = S.tcge === false; save(); offLayout(); }
-function rowTimes(s) { const rows = ROWS(s), total = secOf(s) * 1000, ws = rows.map(r => (r.match(/\S+/g) || []).map(w => w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0)));
+function rowTimes(s) { const rows = viewRows(s), total = secOf(s) * 1000, ws = rows.map(r => (r.match(/\S+/g) || []).map(w => w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0)));
   const sum = ws.flat().reduce((a, b) => a + b, 0) || 1; let acc = 0; return rows.map((r, i) => { const t0 = acc / sum * total; acc += ws[i].reduce((a, b) => a + b, 0); return { text: r, words: ws[i].length, t0, t1: acc / sum * total }; }); }
 function setRowSlots(i, d) { const s = openSeg(); s.rowSlots = s.rowSlots || []; s.rowSlots[i] = Math.max(1, (s.rowSlots[i] || 1) + d); save(); offLayout(); }
 function toggleCont(i) { const s = openSeg(); s.rowCont = s.rowCont || []; s.rowCont[i] = !s.rowCont[i]; save(); offLayout(); }
