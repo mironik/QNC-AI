@@ -1204,7 +1204,7 @@ function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
-  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = Math.max(10, Math.round(offFontOf() * .6)), TCH = TCF * 2, GUT = gOpen ? Math.round(TCF * 8.4) : 18, eOpen = S.tcge !== false, RG = eOpen ? Math.round(TCF * 8.4) : 18;
+  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = offFontOf(), TCH = Math.round(TCF * 1.8), GUT = gOpen ? Math.round(TCF * 5.2) + 26 : 18, eOpen = S.tcge !== false, RG = eOpen ? Math.round(TCF * 5.2) + 26 : 18;
   const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : 14;
   const W = tl.clientWidth, x0 = GUT + 16, x1 = W - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
