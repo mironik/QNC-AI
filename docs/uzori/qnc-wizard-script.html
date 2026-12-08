@@ -358,6 +358,9 @@
   .trow { margin-bottom: .4em; }
   .tw2 { cursor: pointer; padding: 0 1px; border-bottom: 3px solid #3a3d43; } .tw2.sp1 { border-bottom-color: #7a7d83; } .tw2:hover { background: #1d1f22; }
   .tw2.now { background: #d4d6da; color: #0b0c0d; } .tw2 sup { font: 700 10px var(--mono); color: var(--ink-3); margin-right: 3px; }
+  .trn { display: inline-block; min-width: 22px; margin-right: 10px; font: 700 11px var(--mono); color: #0b0c0d; background: var(--mark); text-align: center; vertical-align: 3px; line-height: 16px; }
+  .trd { margin-left: 12px; font: 600 11px var(--mono); color: var(--ink-3); }
+  .ttsv .trow { padding: 2px 0 6px; border-bottom: 1px solid #1d1f22; }
   .tmk { display: inline-block; font: 700 10px/16px var(--mono); background: var(--mark); color: #14110a; padding: 0 3px; margin: 0 3px; vertical-align: 3px; cursor: pointer; }
   .tmk:hover { background: var(--cut); color: #fff; }
   .tspans { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid #000; background: var(--surface); font: 600 11px var(--mono); color: var(--ink-2); } .tspans b { color: var(--ink); }
@@ -1128,27 +1131,31 @@ function setOffTab(v) { ttsStop(); S.offTab = v; save(); render(); }
 function wordTimes(s) { const ws = []; ROWS(s).forEach((r, ri) => (r.match(/\S+/g) || []).forEach(w => ws.push({ w, row: ri, wt: w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0) })));
   const total = secOf(s) * 1000, sum = ws.reduce((a, b) => a + b.wt, 0) || 1; let acc = 0; ws.forEach(x => { x.t0 = acc / sum * total; acc += x.wt; x.t1 = acc / sum * total; }); return ws; }
 const tcMs = (c, W) => { const w = W[c.w]; return w ? w.t0 + c.f * (w.t1 - w.t0) : null; };
-function ttsMs(s) { const W = wordTimes(s); return (s.tcuts || []).map(c => tcMs(c, W)).filter(v => v != null); }
+function ttsMs(s) { return rowTimes(s).filter(r => r.words).slice(1).map(r => r.t0); }
 const voiceHr = () => (window.speechSynthesis && speechSynthesis.getVoices().find(v => /^hr/i.test(v.lang))) || null;
 let TTS = null, TTS_PH = 0, TTS_NOW = -1;
 function ttsBar(s) { return '<button id="ttsPlay" title="Računalo čita OFF (Space)" onclick="ttsPlay()">' + (TTS ? "❚❚ Pauza" : "▶ Čitaj") + '</button>'
-  + '<button title="Marker na mjestu čitanja (Enter ili M): ovdje počinje sljedeća pokrivalica" onclick="ttsCut()"><span class="mm">M</span> Marker</button>'
-  + '<button title="Briše zadnji marker (Backspace)" onclick="ttsUndo()">Poništi marker</button><span class="offph" id="ttsPh">' + durF(TTS_PH) + "</span>"
+  + '<button title="Marker na mjestu čitanja (Enter ili M): tekst od te riječi prelazi u sljedeći redak, tu počinje sljedeća pokrivalica" onclick="ttsCut()"><span class="mm">M</span> Marker</button>'
+  + '<button title="Vraća tekst kakav je bio prije zadnjeg markera (Backspace)" onclick="ttsUndo()">Poništi marker</button><span class="offph" id="ttsPh">' + durF(TTS_PH) + "</span>"
   + '<span class="offnote">' + WPM + " r/min " + (readSpeed() ? "(izmjereno)" : "(zadano)") + (voiceHr() ? "" : " · nema hrvatskog glasa: čita se samo oznakom") + "</span>"; }
-function ttsBody(s) { const W = wordTimes(s), tot = secOf(s) * 1000, cs = (s.tcuts || []).map((c, j) => ({ ...c, j, ms: tcMs(c, W) })).filter(c => c.ms != null).sort((a, b) => a.ms - b.ms);
-  const spanAt = ms => cs.filter(c => c.ms <= ms + .5).length, mk = c => '<span class="tmk" title="Marker: ' + durF(c.ms) + ' · klik ga briše" onclick="ttsDel(' + c.j + ',event)">M</span>';
-  let html = "", gi = 0, last = -1;
-  ROWS(s).forEach(r => { const ws = r.match(/\S+/g) || []; html += '<div class="trow">' + ws.map(() => { const i = gi++, w = W[i], sp = spanAt(w.t0), first = sp !== last; last = sp;
-      return cs.filter(c => c.w === i && c.f < .5).map(mk).join("") + '<span class="tw2 sp' + (sp % 2) + (i === TTS_NOW ? " now" : "") + '" data-i="' + i + '" title="' + durF(w.t0) + ' · klik: marker ispred ove riječi" onclick="ttsWord(' + i + ',event)">'
-        + (first ? "<sup>" + (sp + 1) + "</sup>" : "") + esc(w.w) + "</span>" + cs.filter(c => c.w === i && c.f >= .5).map(mk).join(""); }).join(" ") + "</div>"; });
-  const b = [0, ...cs.map(c => c.ms), tot];
+function ttsBody(s) { const W = wordTimes(s); let html = "", gi = 0, n = 0;
+  ROWS(s).forEach(r => { const ws = r.match(/\S+/g) || []; if (!ws.length) return; const a = W[gi], b = W[gi + ws.length - 1]; n++;
+    html += '<div class="trow"><span class="trn" title="Pokrivalica ' + n + " · počinje na " + durF(a.t0) + '">' + n + "</span>" + ws.map(() => { const i = gi++, w = W[i];
+      return '<span class="tw2' + (i === TTS_NOW ? " now" : "") + '" data-i="' + i + '" title="' + durF(w.t0) + ' · klik: ovdje počinje sljedeća pokrivalica" onclick="ttsWord(' + i + ',event)">' + esc(w.w) + "</span>"; }).join(" ")
+      + '<span class="trd" title="Trajanje pokrivalice">' + ((b.t1 - a.t0) / 1000).toFixed(1).replace(".", ",") + " s</span></div>"; });
+  const rows = rowTimes(s).filter(r => r.words);
   return '<div class="ttsv" id="ttsv" style="font-size:' + offFontOf() + 'px">' + (html || '<div class="offnote">Napišite tekst OFF-a u tabu Tekst.</div>') + "</div>"
-    + '<div class="tspans"><span class="cap">Duljine pokrivalica</span>' + b.slice(0, -1).map((a, k) => "<span><b>" + (k + 1) + "</b> " + ((b[k + 1] - a) / 1000).toFixed(1).replace(".", ",") + " s</span>").join("") + "</div>"; }
-function ttsCut() { const s = openSeg(), W = wordTimes(s), k = W.findIndex(w => TTS_PH < w.t1); if (k < 0 || TTS_PH < 150) return;
-  s.tcuts = s.tcuts || []; s.tcuts.push({ w: k, f: Math.max(0, Math.min(1, (TTS_PH - W[k].t0) / (W[k].t1 - W[k].t0))) }); save(); ttsRedraw(); }
-function ttsWord(i, ev) { ev.stopPropagation(); if (!i) return; const s = openSeg(); s.tcuts = s.tcuts || []; if (s.tcuts.some(c => c.w === i && c.f === 0)) return; s.tcuts.push({ w: i, f: 0 }); save(); ttsRedraw(); }
-function ttsDel(j, ev) { ev.stopPropagation(); const s = openSeg(); s.tcuts.splice(j, 1); save(); ttsRedraw(); }
-function ttsUndo() { const s = openSeg(); if ((s.tcuts || []).length) { s.tcuts.pop(); save(); ttsRedraw(); } }
+    + '<div class="tspans"><span class="cap">Duljine pokrivalica</span>' + rows.map((r, k) => "<span><b>" + (k + 1) + "</b> " + ((r.t1 - r.t0) / 1000).toFixed(1).replace(".", ",") + " s</span>").join("") + "</div>"; }
+// Prijelom ispred riječi i: ostatak retka prelazi na početak retka ispod (kao Enter u tabu Tekst); u zadnjem retku nastaje novi.
+const TTS_HIST = [];
+function ttsBreak(i) { const s = openSeg(), rows = ROWS(s); let gi = 0, r = -1, j = -1;
+  for (let q = 0; q < rows.length && r < 0; q++) { const n = (rows[q].match(/\S+/g) || []).length; if (i < gi + n) { r = q; j = i - gi; } gi += n; }
+  if (r < 0 || j <= 0) return; const ws = rows[r].match(/\S+/g), head = ws.slice(0, j).join(" "), tail = ws.slice(j).join(" ");
+  TTS_HIST.push(s.text); if (r + 1 < rows.length) rows.splice(r, 2, head, tail + (rows[r + 1].trim() ? " " + rows[r + 1].trim() : "")); else rows.splice(r, 1, head, tail);
+  s.text = rows.join("\n"); save(); times(); ttsRedraw(); }
+function ttsCut() { const s = openSeg(), W = wordTimes(s), k = W.findIndex(w => TTS_PH < w.t1); if (k < 0) return; ttsBreak((TTS_PH - W[k].t0) / (W[k].t1 - W[k].t0) >= .5 ? k + 1 : k); }
+function ttsWord(i, ev) { ev.stopPropagation(); ttsBreak(i); }
+function ttsUndo() { const s = openSeg(); if (!TTS_HIST.length) return; s.text = TTS_HIST.pop(); save(); times(); ttsRedraw(); }
 function ttsRedraw() { const s = openSeg(), v = document.getElementById("ttsv"), sp = document.querySelector(".tspans"); if (!s || !v) return; const top = v.scrollTop, tmp = document.createElement("div"); tmp.innerHTML = ttsBody(s);
   v.innerHTML = tmp.querySelector("#ttsv").innerHTML; v.scrollTop = top; if (sp) sp.innerHTML = tmp.querySelector(".tspans").innerHTML; }
 function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsStop(); const W = wordTimes(s), tot = secOf(s) * 1000; if (!W.length) return; if (TTS_PH >= tot - 40) TTS_PH = 0;
