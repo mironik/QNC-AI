@@ -352,6 +352,7 @@
   .tci { pointer-events: auto; height: 22px; padding: 0 48px 0 8px; font: 12px var(--sans); color: var(--ink-2); background: transparent; border: 0; border-bottom: 1px solid #3a3d43; border-radius: 0; box-shadow: none; outline: none; }
   .tci:hover { background: #121315; } .tci:focus { background: #15171a; color: var(--ink); border-bottom-color: #8a8d93; }
   .tci::placeholder { color: #4a4d53; font-style: italic; }
+  .fsz { display: inline-flex; align-items: center; gap: 4px; } .fsz button { height: 20px; padding: 0 6px; font-size: 11px; } .fsz b { font: 600 11px var(--mono); color: var(--ink-2); min-width: 18px; text-align: center; }
   .seqbar { width: 100%; height: 26px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: var(--bar); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
   .seqbar em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); letter-spacing: 0; }
   .seq > header .seqbar { width: auto; height: 22px; padding: 0 6px; background: transparent; }
@@ -555,7 +556,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "rowSec"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx", "rowSec", "offFont"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -1037,6 +1038,7 @@ function textSeg(s, k) {
   return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>"
     + (rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
+    + '<span class="fsz" title="Veličina slova teksta OFF-a"><button onmousedown="event.preventDefault()" onclick="offFontStep(-1)" title="Manja slova">A−</button><b id="offFontV">' + offFontOf() + '</b><button onmousedown="event.preventDefault()" onclick="offFontStep(1)" title="Veća slova">A+</button></span>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
     + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>"
@@ -1109,7 +1111,9 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // završnog TC-a. Aplikacija mjeri koliko redak traje i po tome nudi jedno ili više mjesta za pokrivalicu u retku (po jedno na
 // svake 3 s); novinar u mjesto upisuje pojmove odvojene zarezom. Pokrivalica se može nastaviti u sljedeći redak (↴).
 // Početni TC retka je u lijevom, završni u desnom sklopivom stupcu. Kad je OFF pročitan, iznad trake je val, ispod pokrivalice.
-const SLOT_MS = 3000;
+const SLOT_MS = 3000, FONT_SIZES = [15, 17, 19, 21, 24, 28, 32];
+const offFontOf = () => FONT_SIZES.includes(S.offFont) ? S.offFont : 19;
+function offFontStep(d) { const i = FONT_SIZES.indexOf(offFontOf()); S.offFont = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, i + d))]; save(); const v = document.getElementById("offFontV"); if (v) v.textContent = S.offFont; offLayout(); }
 function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
 function gutEndToggle() { S.tcge = S.tcge === false; save(); offLayout(); }
 function rowTimes(s) { const rows = ROWS(s), total = secOf(s) * 1000, ws = rows.map(r => (r.match(/\S+/g) || []).map(w => w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0)));
@@ -1122,9 +1126,9 @@ function offLayout() {
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
-  const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = 34, band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : 14;
+  const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : 14;
   const W = tl.clientWidth, x0 = GUT + 16, x1 = W - RG - 16 - 46;
-  box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
+  box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), oy = tl.scrollTop - R.top, rows = rowTimes(s), els = [];
   box.childNodes.forEach(n => { if (n.nodeType === 3) { const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); els.push({ top: b.top + oy, bottom: b.bottom + oy + band }); }
