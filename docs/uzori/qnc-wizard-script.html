@@ -295,35 +295,51 @@
   .splith { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; z-index: 3; cursor: col-resize; display: flex; align-items: center; justify-content: center; }
   .splith i { width: 3px; height: 44px; border-radius: 2px; background: var(--rule-strong); opacity: 0; } .splith:hover i, body.splitting-x .splith i { opacity: 1; background: var(--accent); }
   body.splitting-x, body.splitting-x * { cursor: col-resize !important; user-select: none; }
-  /* OFF: tekst je ujedno timeline. Retci teksta su retci vremena; iznad riječi vrijeme i (kad je pročitan) val A1,
-     ispod riječi prijedlog pokrivalice, a kad prijedlog postoji i traka B-roll i A2. Slojevi se dodaju kako prilog napreduje. */
+  /* OFF: tekst teče u retcima (wrap); ispod svakog retka je crta TC-a, i ona je timeline. Kad je OFF pročitan, između teksta i
+     TC-a je val A1, a ispod TC-a pokrivalice redom kako ih je novinar složio, s trajanjem koje odrede markeri. */
   .pane.off2 { flex: 1 1 auto; min-height: 0; }
-  .off2 > header { gap: 14px; }
+  .off2 > header { gap: 12px; }
   .st { font: 700 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border: 1px solid var(--rule-strong); color: var(--ink-2); white-space: nowrap; }
   .st.ok { color: #0b0c0d; background: #d4d6da; border-color: #d4d6da; } .st.rec { color: #fff; background: #2c2e32; border-color: #55585e; }
   .layers { display: flex; gap: 4px; align-items: center; font-size: 10px; color: var(--ink-3); white-space: nowrap; }
   .layers b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 1px 6px; border: 1px solid #2c2e33; }
-  .tline { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; background: #0b0c0d; }
-  .tline .t2 { position: relative; z-index: 1; font-size: 17px; padding: 0 22px; min-height: 100%; white-space: pre-wrap; outline: none; cursor: text; caret-color: #fff; }
+  .offph { font: 700 13px var(--mono); color: #f4f4f4; background: #040405; border: 1px solid #2a2c30; padding: 1px 7px; }
+  .tline { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden auto; background: #0b0c0d; }
+  .tline .t2 { position: relative; z-index: 1; font-size: 17px; padding: 12px 22px 0; min-height: 100%; white-space: pre-wrap; outline: none; cursor: text; caret-color: #fff; }
+  .tline .t2 .ln { line-height: 26px; vertical-align: top; }
   .tline .t2:empty::before { content: attr(data-hint); color: var(--ink-3); }
   .tline .t2.est { color: #c9cbcf; } .tline .t2[contenteditable="false"] { cursor: default; }
   .tline canvas.ovw { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
   .ovb { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
   .ovb > * { position: absolute; box-sizing: border-box; }
-  .sg { pointer-events: auto; border: 1px dashed #3a3d43; color: var(--ink-3); font-size: 11px; line-height: 18px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-  .sg:hover { border-color: #7a7d83; color: var(--ink); background: #17181b; }
-  .sg.on { border: 1px solid #6a6d73; background: #222428; color: var(--ink); } .sg.ask { border-style: solid; font-style: italic; color: var(--ink-2); }
-  .sg b { font: 700 9.5px var(--mono); font-style: normal; color: var(--ink-3); margin-right: 6px; }
-  .cv { background: #141517; border: 1px solid #2a2c30; overflow: hidden; display: flex; align-items: center; }
-  .cv img { height: 100%; flex: 1; min-width: 0; object-fit: cover; opacity: .92; border-right: 1px solid #000; }
-  .cv span { font-size: 10px; color: var(--ink-3); padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcl { pointer-events: auto; cursor: pointer; } .tcl:hover { background: rgba(255,255,255,.04); }
+  .cvb { background: #141517; border: 1px solid #2a2c30; overflow: hidden; display: flex; align-items: center; }
+  .cvb img { height: 100%; flex: 1; min-width: 0; object-fit: cover; opacity: .92; border-right: 1px solid #000; }
+  .cvb b { position: absolute; left: 3px; top: 3px; font: 700 9.5px var(--mono); background: #000; color: #fff; padding: 0 4px; }
+  .cvb.none { border-style: dashed; } .cvb span { font-size: 10px; color: var(--ink-3); padding: 0 6px; white-space: nowrap; }
   .a2b { background: repeating-linear-gradient(90deg, #34363b 0 1px, transparent 1px 4px); border: 1px solid #1d1f22; }
-  .mkl { width: 1px; background: var(--mark); opacity: .55; }
-  .lab { font: 700 8.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #55585e; }
-  .offnote { font-size: 11px; color: var(--ink-3); }
+  .mkr { width: 11px; margin-left: -5px; pointer-events: auto; cursor: pointer; }
+  .mkr::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 1px; background: var(--mark); }
+  .mkr i { position: absolute; top: 0; left: 0; font: 700 8.5px/11px var(--mono); font-style: normal; background: var(--mark); color: #14110a; padding: 0 2px; }
+  .mkr.tk::before { background: var(--cut); width: 2px; } .mkr.tk i { background: var(--cut); color: #fff; }
+  .phd { width: 1px; background: #fff; pointer-events: none; z-index: 3; } .phd::before { content: ""; position: absolute; top: 0; left: -4px; border: 4px solid transparent; border-top: 6px solid #fff; }
+  .seq { flex: none; border-top: 1px solid #000; background: var(--surface); }
+  .seq > header { height: 28px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--bar); border-bottom: 1px solid #000; }
+  .seq .cards { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; align-items: stretch; }
+  .card { flex: none; width: 184px; background: #101113; border: 1px solid #2a2c30; display: flex; flex-direction: column; cursor: grab; position: relative; }
+  .card.drag { opacity: .35; } .card.over { box-shadow: inset 3px 0 0 #fff; } .card.now { border-color: #d4d6da; }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; border-bottom: 1px solid #000; pointer-events: none; }
+  .card .n { position: absolute; left: 4px; top: 4px; font: 700 10px var(--mono); background: #000; color: #fff; padding: 0 4px; }
+  .card .x { position: absolute; right: 3px; top: 3px; height: 18px; padding: 0 5px; font-size: 11px; }
+  .card .t { padding: 4px 6px 2px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .in { display: flex; align-items: center; gap: 4px; padding: 0 4px 5px 6px; font: 600 10.5px var(--mono); color: var(--ink-2); }
+  .card .in button { height: 18px; padding: 0 5px; font-size: 11px; } .card .du { margin-left: auto; color: var(--ink); }
+  .card.add { width: 110px; align-items: center; justify-content: center; color: var(--ink-3); border-style: dashed; cursor: pointer; font-size: 12px; }
+  .card.add:hover { color: var(--ink); border-color: #6a6d73; }
+  .seqnote { padding: 9px 12px; font-size: 11.5px; color: var(--ink-3); } .seq .warn { color: var(--cut); }
+  .offnote { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pickpop { position: fixed; z-index: 30; width: 440px; max-width: calc(100% - 24px); background: var(--surface); border: 1px solid #000; box-shadow: inset 0 0 0 1px #2c2e33, 0 14px 40px rgba(0,0,0,.7); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .pickpop header { display: flex; gap: 10px; align-items: baseline; } .pickpop .ex { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
-  .pickpop .pick { padding: 0; } .pickpop .acts { display: flex; gap: 6px; justify-content: flex-end; } .pickpop input { width: 100%; }
+  .pickpop header { display: flex; gap: 10px; align-items: baseline; } .pickpop .pick { padding: 0; } .pickpop .acts { display: flex; gap: 6px; justify-content: flex-end; }
   /* ==== broadcast skin (isti u svim formama) ==== */
   /* Izgled QNC-AI-ja: grafitna paleta, tvrdi rubovi, paneli s trakom naslova, tamni razmaci izmedu panela,
      timecode u crnim poljima kao na studijskoj opremi, gusti gumbi s reljefom. Jedina boja je crvena (IN/OUT, snimanje). */
@@ -958,97 +974,127 @@ function textSegOld(s, k) {
     ${k.studio ? "" : `<div class="splitv" onpointerdown="offDrag(event)" ondblclick="S.offh=null;save();fit()" title="Povuci: odnos teksta i timelinea. Dvoklik: zadano."><i></i></div><div id="axis">${timeline(s)}</div>`}</div>`;
 }
 // ------------------------------------------------------------------ OFF: tekst je timeline
-// Novinar piše tekst; riječi odmah dobivaju vrijeme po brzini čitanja (procjena), a kad je OFF pročitan, po snimci
-// koja je izabrana u Snimanju (snimka sama legne na timeline). Ispod riječi novinar dodaje prijedloge pokrivalica,
-// za svaki dio između M markera; prvi prijedlog dodaje traku B-roll i kanal A2. Kad su svi OFF-ovi pročitani,
-// ispod se otvara timeline za stvarno postavljanje pokrivalica.
-const offKinds = () => S.segs.filter(s => !kindOf(s).clip && !kindOf(s).studio);
-const allRead = () => offKinds().length > 0 && offKinds().every(s => recPieces(s));
-const askOf = (s, i) => (s.plan && s.plan[i] && s.plan[i][0]) || (s.ask && s.ask[i]) || "";
-const anyAsk = s => stretches(s).some((x, i) => askOf(s, i));
-function offState(s) { const r = S.review || {}; if (recPieces(s)) return ["rec", "pročitan"]; if (r.ok) return ["ok", "odobreno · čita se"]; if (r.sent) return ["", "kod urednika"]; return ["", "piše se"]; }
-function layersHTML(s) { const rec = !!recPieces(s), a = anyAsk(s); return '<span class="cap">Slojevi</span><b>vrijeme</b>' + (rec ? "<b>A1 govor</b>" : "") + "<b>tekst</b><b>prijedlog</b>" + (a ? "<b>B-roll</b><b>A2</b>" : ""); }
+// 1) Novinar piše tekst; tekst teče u retcima, a ispod svakog retka je crta TC-a (vrijeme po brzini čitanja, procjena).
+// 2) Kad pošalje tekst uredniku, dok čeka odgovor slaže redoslijed pokrivalica i njihove IN točke (kao Sync/B-roll u QNC-u).
+// 3) Kad je OFF pročitan, izabrana snimka legne na timeline (val A1 između teksta i TC-a). Dok preslušava OFF, novinar
+//    tipkom M postavlja markere: pokrivalice se slažu redom kako ih je složio, a markeri određuju koliko koja traje.
+const offState = s => { const r = S.review || {}; if (recPieces(s)) return ["rec", "pročitan"]; if (r.ok) return ["ok", "odobreno · čita se"]; if (r.sent) return ["", "kod urednika"]; return ["", "piše se"]; };
+const seqOpen = s => { const r = S.review || {}; return !!(r.sent || r.ok || recPieces(s)); };
+const clipFor = term => CLIPS[[...term].reduce((q, z) => q + z.charCodeAt(0), 0) % CLIPS.length];
+const cutsOf = s => { const tot = secOf(s) * 1000; return [...new Set((s.cuts || []).map(Math.round))].filter(c => c > 150 && c < tot - 150).sort((a, b) => a - b); };
+function spansOf(s) { const tot = secOf(s) * 1000, b = [0, ...cutsOf(s), tot]; return b.slice(0, -1).map((a, i) => ({ from: a, to: b[i + 1], k: i, c: (s.covers || [])[i] })); }
+function layersHTML(s) { const rec = !!recPieces(s), cov = rec && (s.covers || []).length; return '<span class="cap">Slojevi</span><b>tekst</b>' + (rec ? "<b>A1 govor</b>" : "") + "<b>TC</b>" + (cov ? "<b>B-roll</b><b>A2</b>" : ""); }
+const lnHTML = t => { const x = esc(t.split(MK).join("")); return x ? '<span class="ln">' + x + "</span>" : ""; };
 function textSeg(s, k) {
   if (k.studio) return textSegOld(s, k);
-  const rec = !!recPieces(s), ready = allRead(), [stc, stt] = offState(s), held = !!otherIn(s.id);
-  return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '" id="offSt">' + stt + '</span>'
-    + (rec ? "" : '<button class="ghost" title="Dodaje M marker na mjesto kursora, i usred riječi. Mišem: Shift + klik u tekst. Ctrl+M ili desni klik uzima marker." onmousedown="event.preventDefault()" onclick="addMarker()"><span class="mm">M</span> marker</button>')
-    + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + '</span>'
-    + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + '</span> riječi · ' + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
+  const rec = !!recPieces(s), held = !!otherIn(s.id), [stc, stt] = offState(s);
+  return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>"
+    + (rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
+    + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
+    + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
     + '<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
-    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="edited()" onpaste="pastePlain(event)" onmousedown="textDown(event)" oncontextmenu="textMenu(event)">' + textHTML(s.text) + "</div></div></div>"
-    + (ready ? SPLITTER + '<div id="axis">' + timeline(s) + "</div>" : "") + "</div>";
+    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="edited()" onblur="offRewrap()" onpaste="pastePlain(event)">' + lnHTML(s.text) + "</div></div>"
+    + seqHTML(s) + "</div></div>";
 }
-// Raspored slojeva: retci su visoki koliko slojeva ima; riječ stoji u sredini retka, iznad i ispod su pojasi slojeva.
+function seqHTML(s) {
+  if (!seqOpen(s)) return '<div class="seq"><div class="seqnote">Redoslijed pokrivalica slaže se kad tekst pošaljete uredniku: dok čekate odgovor, složite kadrove i njihove IN točke.</div></div>';
+  const rec = !!recPieces(s), n = (s.covers || []).length, m = spansOf(s).length;
+  const note = !rec ? "Povucite kartice u redoslijed, ‹ › pomiču IN točku. Trajanje odrede markeri kad OFF bude pročitan."
+    : m > n ? '<span class="warn">Markera je više nego pokrivalica: dodajte ' + (m - n) + " pokrivalicu ili obrišite marker.</span>" : "Preslušajte OFF i tipkom M postavite gdje počinje sljedeća pokrivalica (" + (m - 1) + " od " + Math.max(0, n - 1) + " markera).";
+  return '<div class="seq"><header><span class="cap">Redoslijed pokrivalica</span><span class="offnote" id="seqNote">' + note + '</span></header><div class="cards" id="cards">' + cardsHTML(s) + "</div></div>";
+}
+function cardsHTML(s) { const sp = recPieces(s) ? spansOf(s) : [], now = sp.findIndex(x => OFF_PH >= x.from && OFF_PH < x.to);
+  return (s.covers || []).map((c, i) => { const cl = clipOf(c.clip);
+    return '<div class="card' + (now === i && recPieces(s) ? " now" : "") + '" draggable="true" ondragstart="cardDrag(' + i + ',event)" ondragover="cardOver(' + i + ',event)" ondragleave="this.classList.remove(\'over\')" ondrop="cardDrop(' + i + ',event)" ondragend="cardEnd()">'
+      + '<img alt="" src="' + frame(cl, c.inMs) + '"><span class="n">' + (i + 1) + '</span><button class="x" title="Ukloni pokrivalicu" onclick="removeCover(' + i + ')">×</button>'
+      + '<div class="t" title="' + esc(c.term) + " · " + esc(cl.name) + '">' + esc(c.term) + '</div><div class="in"><button title="IN ranije (Shift: jedna slika)" onclick="nudge(' + i + ',-1,event)">‹</button><span title="IN točka u klipu">' + tcOf(cl, c.inMs) + '</span><button title="IN kasnije (Shift: jedna slika)" onclick="nudge(' + i + ',1,event)">›</button><span class="du">' + (sp[i] ? durF(sp[i].to - sp[i].from) : "—") + "</span></div></div>"; }).join("")
+    + '<div class="card add" onclick="openCoverPick(event)">+ Pokrivalica</div>'; }
+function redrawSeq() { const s = openSeg(), c = document.getElementById("cards"), n = document.getElementById("seqNote"); if (!s || !c) return; c.innerHTML = cardsHTML(s);
+  if (n) { const tmp = document.createElement("div"); tmp.innerHTML = seqHTML(s); const nn = tmp.querySelector("#seqNote"); if (nn) n.innerHTML = nn.innerHTML; } }
+let DRAG = null;
+function cardDrag(i, e) { DRAG = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); e.currentTarget.classList.add("drag"); }
+function cardOver(i, e) { if (DRAG == null) return; e.preventDefault(); e.currentTarget.classList.add("over"); }
+function cardDrop(i, e) { e.preventDefault(); const s = openSeg(); if (DRAG == null || DRAG === i) return cardEnd(); const [c] = s.covers.splice(DRAG, 1); s.covers.splice(i, 0, c); DRAG = null; save(); redrawSeq(); offLayout(); }
+function cardEnd() { DRAG = null; document.querySelectorAll(".card").forEach(c => c.classList.remove("drag", "over")); }
+function removeCover(i) { const s = openSeg(); s.covers.splice(i, 1); save(); redrawSeq(); offLayout(); }
+function nudge(i, d, e) { const s = openSeg(), c = s.covers[i], cl = clipOf(c.clip); c.inMs = Math.max(0, Math.min(cl.dur - 500, c.inMs + d * (e && e.shiftKey ? 1000 / FPS : 500))); save(); redrawSeq(); offLayout(); }
+let PICK = null;
+function openCoverPick(ev) { ev.stopPropagation(); PICK = "cov"; let m = document.getElementById("pickpop");
+  if (!m) { m = document.createElement("div"); m.id = "pickpop"; m.className = "pickpop"; m.onmousedown = e => e.stopPropagation(); document.body.appendChild(m); }
+  m.innerHTML = '<header><span class="cap">Dodaj pokrivalicu</span><span class="offnote">pojmovi iz analize kadrova · broj kadrova u materijalu</span></header><div class="pick">'
+    + KEYWORDS.map(([w, n]) => '<button class="tg" onclick="addCover(\'' + w + '\')">' + esc(w) + "<em>" + n + "</em></button>").join("") + '</div><div class="acts"><button onclick="closePick()">Zatvori</button></div>';
+  m.hidden = false; const r = m.getBoundingClientRect(); m.style.left = Math.max(12, Math.min(innerWidth - r.width - 12, ev.clientX - 40)) + "px"; m.style.top = Math.max(12, ev.clientY - r.height - 14) + "px"; }
+function addCover(term) { const s = openSeg(), c = clipFor(term); s.covers = s.covers || []; s.covers.push({ term, clip: c.id, inMs: Math.round(c.dur * .2) }); save(); redrawSeq(); offLayout(); }
+function closePick() { const m = document.getElementById("pickpop"); if (m) m.hidden = true; PICK = null; }
+addEventListener("mousedown", () => { if (PICK != null) closePick(); });
+// Tekst se ureduje u retku; kad korisnik izađe iz teksta, retci se ponovno slažu.
+function offRewrap() { const s = openSeg(), b = document.getElementById("txt"); if (!s || !b) return; if ([...b.childNodes].some(n => n.nodeType === 3 || (n.classList && !n.classList.contains("ln")))) { b.innerHTML = lnHTML(s.text); offLayout(); } }
+// Preslušavanje pročitanog OFF-a i markeri (u skici: playhead teče u stvarnom vremenu, zvuka nema)
+let OFF_PH = 0, OFF_PLAY = null, OFF_SEG = null, CUT_SEL = null, LINES = [];
+function offPlay() { const s = openSeg(); if (!s || !recPieces(s)) return; if (OFF_PLAY) return offStop(); const tot = secOf(s) * 1000; if (OFF_PH >= tot - 40) OFF_PH = 0;
+  OFF_PLAY = { t: performance.now(), from: OFF_PH }; const b = document.getElementById("offPlay"); if (b) b.textContent = "❚❚ Pauza"; requestAnimationFrame(offTick); }
+function offStop() { OFF_PLAY = null; const b = document.getElementById("offPlay"); if (b) b.textContent = "▶ Preslušaj"; redrawSeq(); }
+function offTick(now) { if (!OFF_PLAY) return; const s = openSeg(); if (!s || s.id !== OFF_SEG) return offStop(); const tot = secOf(s) * 1000;
+  OFF_PH = Math.min(tot, OFF_PLAY.from + now - OFF_PLAY.t); offPhDraw(); if (OFF_PH >= tot) return offStop(); requestAnimationFrame(offTick); }
+function offCut() { const s = openSeg(); if (!s || !recPieces(s)) return; s.cuts = s.cuts || []; s.cutAdds = s.cutAdds || []; const v = Math.round(OFF_PH);
+  if (cutsOf({ ...s, cuts: [v] }).length === 0) return say2("Marker ne može stajati na samom početku ni kraju OFF-a.");
+  s.cuts.push(v); s.cutAdds.push(v); save(); offLayout(); redrawSeq(); say2("Marker " + cutsOf(s).length + " na " + durF(v) + "."); }
+function offUndoCut() { const s = openSeg(); if (!s || !(s.cutAdds || []).length) return; const v = s.cutAdds.pop(), i = s.cuts.lastIndexOf(v); if (i >= 0) s.cuts.splice(i, 1); CUT_SEL = null; save(); offLayout(); redrawSeq(); say2("Zadnji marker je obrisan."); }
+function cutSel(j, ev) { ev.stopPropagation(); CUT_SEL = CUT_SEL === j ? null : j; offLayout(); say2(CUT_SEL == null ? "" : "Marker je uzet: ← → ga miču (Shift: jedna slika), Delete ga briše, Enter ili Esc ga puštaju."); }
+function cutMove(d) { const s = openSeg(), c = cutsOf(s), v = c[CUT_SEL]; if (v == null) return; const nv = Math.max(c[CUT_SEL - 1] ?? 0, Math.min(c[CUT_SEL + 1] ?? secOf(s) * 1000, v + d));
+  s.cuts = s.cuts.map(x => Math.round(x) === v ? nv : x); s.cutAdds = (s.cutAdds || []).map(x => x === v ? nv : x); OFF_PH = nv; save(); offLayout(); redrawSeq(); }
+function cutDelete() { const s = openSeg(), v = cutsOf(s)[CUT_SEL]; s.cuts = s.cuts.filter(x => Math.round(x) !== v); s.cutAdds = (s.cutAdds || []).filter(x => x !== v); CUT_SEL = null; save(); offLayout(); redrawSeq(); say2(""); }
+function offSeek(li, ev) { const L = LINES[li], s = openSeg(); if (!L || !s || !recPieces(s)) return; const R = document.getElementById("tline").getBoundingClientRect(), x = ev.clientX - R.left + document.getElementById("tline").scrollLeft;
+  const w = L.ws.find(q => x >= q.x && x < q.end) || (x < L.ws[0].x ? L.ws[0] : L.ws[L.ws.length - 1]); OFF_PH = Math.max(w.t0, Math.min(w.t1, w.t0 + (x - w.x) / (w.end - w.x) * (w.t1 - w.t0))); offPhDraw(); redrawSeq(); }
+function posOf(ms) { for (let i = 0; i < LINES.length; i++) { const L = LINES[i]; if (ms < L.t1 || i === LINES.length - 1) { const w = L.ws.find(q => ms < q.t1) || L.ws[L.ws.length - 1];
+      return { L, x: w.x + Math.max(0, Math.min(1, (ms - w.t0) / (w.t1 - w.t0))) * (w.end - w.x) }; } } return null; }
+function offPhDraw() { const e = document.getElementById("offPhd"), p = posOf(OFF_PH), t = document.getElementById("offPh"); if (t) t.textContent = durF(OFF_PH);
+  if (e && p) { e.style.left = p.x + "px"; e.style.top = p.L.top + "px"; e.style.height = p.L.h + "px"; } }
+addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  if (e.key === "Escape" && PICK != null) { e.stopImmediatePropagation(); return closePick(); }
+  if (!s || kindOf(s).clip || kindOf(s).studio || !recPieces(s) || typing || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
+  const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (CUT_SEL != null) { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { done(); return cutMove((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1000 / FPS : 200)); }
+    if (e.key === "Delete") { done(); return cutDelete(); } if (e.key === "Enter" || e.key === "Escape") { done(); CUT_SEL = null; say2(""); return offLayout(); } }
+  if (e.code === "Space") { done(); offPlay(); } else if (e.key === "m" || e.key === "M") { done(); offCut(); } else if (e.key === "Backspace") { done(); offUndoCut(); } }, true);
+// Raspored: riječ stoji na vrhu retka, ispod nje val (kad je pročitan), crta TC-a, pokrivalice i A2.
 function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
-  if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) return;
-  const rec = recPieces(s), lv = rec ? recLevels(s) : null, ask = anyAsk(s), ready = allRead(), TXT = 26;
-  const UP = rec ? 42 : 18, DOWN = 24 + (ask ? (ready ? 40 : 22) + 14 : 0), half = Math.max(UP, DOWN), LH = TXT + 2 * half;
-  box.style.lineHeight = LH + "px"; const L = document.getElementById("layers"); if (L) L.innerHTML = layersHTML(s);
-  // riječi i markeri, redom kako stoje u tekstu
-  const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [], marks = []; let raw = 0;
+  if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
+  if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
+  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0;
+  const TXT = 26, WAVE = rec ? 24 : 0, TCH = 18, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + TCH + (showCov ? COV + 2 + A2 : 0), LH = TXT + below + 14;
+  box.style.lineHeight = LH + "px"; const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
+  const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [];
   const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { const r = document.createRange(); r.setStart(c, m.index); r.setEnd(c, m.index + m[0].length);
-        const b = r.getBoundingClientRect(); words.push({ w: m[0], raw, x: b.left + ox, r: b.right + ox, cy: b.top + oy + b.height / 2 }); } }
-      else if (c.classList && c.classList.contains("mm")) { const b = c.getBoundingClientRect(); marks.push({ x: b.left + ox + b.width / 2, cy: b.top + oy + b.height / 2 }); raw++; }
-      else if (c.nodeType === 1) walk(c); });
+        const b = r.getBoundingClientRect(); words.push({ w: m[0], x: b.left + ox, r: b.right + ox, top: b.top + oy - (TXT - b.height) / 2 }); } } else if (c.nodeType === 1 && !(c.classList && c.classList.contains("mm"))) walk(c); });
   walk(box);
-  // vrijeme riječi: dio trajanja po broju slova (i stanka iza točke ili zareza)
   const total = secOf(s) * 1000, wt = words.map(w => w.w.length + 1 + (/[.!?]$/.test(w.w) ? 4 : /[,;:]$/.test(w.w) ? 2 : 0)), sum = wt.reduce((a, b) => a + b, 0) || 1; let acc = 0;
-  words.forEach((w, i) => { w.t0 = acc / sum * total; acc += wt[i]; w.t1 = acc / sum * total; });
-  // retci i raspon svake riječi u retku (do sljedeće riječi istog retka)
-  words.forEach((w, i) => { const n = words[i + 1]; w.line = Math.round(w.cy); w.end = n && Math.abs(n.cy - w.cy) < 4 ? n.x : w.r + 8; });
-  const fiOf = new Map(); [...new Set(words.map(w => w.raw))].forEach((r, i) => fiOf.set(r, i)); words.forEach(w => w.fi = fiOf.get(w.raw));
-  // platno vala i vremena
-  const W = Math.max(tl.clientWidth, box.scrollWidth), H = Math.max(tl.clientHeight, box.offsetHeight), d = devicePixelRatio || 1;
+  words.forEach((w, i) => { w.t0 = acc / sum * total; acc += wt[i]; w.t1 = acc / sum * total; w.line = Math.round(w.top); });
+  words.forEach((w, i) => { const n = words[i + 1]; w.end = n && n.line === w.line ? n.x : w.r + 10; });
+  const W = tl.clientWidth, H = Math.max(tl.clientHeight, box.offsetHeight + 20), d = devicePixelRatio || 1;
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
-  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
-  const lines = [...new Set(words.map(w => w.line))];
-  x.font = "600 10px Cascadia Mono, Consolas, monospace"; x.textBaseline = "top";
-  for (const ly of lines) { const lw = words.filter(w => w.line === ly), top = ly - LH / 2, x0 = lw[0].x, x1 = lw[lw.length - 1].end;
-    // crta vremena iznad riječi
-    x.fillStyle = "#1a1b1e"; x.fillRect(x0, top + 3, x1 - x0, 1);
-    for (let sec = Math.ceil(lw[0].t0 / 1000); sec * 1000 < lw[lw.length - 1].t1; sec++) { const w = lw.find(q => q.t0 <= sec * 1000 && sec * 1000 < q.t1); if (!w) continue;
-      const px = w.x + (sec * 1000 - w.t0) / (w.t1 - w.t0) * (w.end - w.x); x.fillStyle = "#4a4d53"; x.fillRect(px, top + 3, 1, 6); x.fillStyle = "#8a8c92"; x.fillText("0:" + p2(sec), px + 3, top + 4); }
-    // val A1 pročitanog OFF-a, riječ po riječ
-    if (lv) { const wb = ly - TXT / 2 - 3, wh = 26; x.fillStyle = "#16171a"; x.fillRect(x0, wb - wh, x1 - x0, wh);
-      for (const w of lw) { const b0 = Math.floor(w.t0 / 50), b1 = Math.max(b0 + 1, Math.ceil(w.t1 / 50)), n = b1 - b0, bw = (w.end - w.x) / n;
-        for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), h = v * wh; x.fillStyle = v > .82 ? "#a89a5c" : "#8b8e94"; x.fillRect(w.x + b * bw, wb - h, Math.max(1, bw - .6), h); } } } }
-  // pojasi ispod riječi: prijedlog, B-roll, A2 (DOM, da se mogu kliknuti)
-  let h = ""; const segOn = (fi, ly) => { const lw = words.filter(w => w.fi === fi && w.line === ly); return lw.length ? [lw[0].x, lw[lw.length - 1].end] : null; };
-  const st = stretches(s);
-  for (const ly of lines) { const below = ly + TXT / 2 + 3, fis = [...new Set(words.filter(w => w.line === ly).map(w => w.fi))];
-    for (const fi of fis) { const [a, b] = segOn(fi, ly), term = (s.plan && s.plan[fi] && s.plan[fi][0]) || "", wish = (s.ask && s.ask[fi]) || "", first = words.find(w => w.fi === fi).line === ly;
-      const label = term ? esc(term) : wish ? esc(wish) : (first ? "+ prijedlog pokrivalice" : "");
-      h += '<div class="sg' + (term ? " on" : wish ? " ask" : "") + '" style="left:' + a + "px;top:" + below + "px;width:" + Math.max(18, b - a - 2) + 'px;height:20px" onmousedown="event.preventDefault()" onclick="openPick(' + fi + ',event)" title="Prijedlog pokrivalice za dio ' + (fi + 1) + (st[fi] ? " (" + durF(st[fi].dur) + ")" : "") + '">' + (first ? "<b>" + (fi + 1) + "</b>" : "") + label + "</div>";
-      if (ask && (term || wish)) { const ch = ready ? 38 : 20, ctop = below + 22;
-        h += '<div class="cv" style="left:' + a + "px;top:" + ctop + "px;width:" + Math.max(18, b - a - 2) + "px;height:" + ch + 'px">'
-          + (ready ? coverStrip(term || wish, a, b, ch) : (first ? "<span>B-roll · postavlja se kad su pročitani svi OFF-ovi</span>" : "")) + "</div>"
-          + '<div class="a2b" style="left:' + a + "px;top:" + (ctop + ch + 2) + "px;width:" + Math.max(18, b - a - 2) + 'px;height:10px" title="A2: ton pokrivalice"></div>'; } } }
-  for (const m of marks) h += '<div class="mkl" style="left:' + m.x + "px;top:" + (m.cy - LH / 2 + 12) + "px;height:" + (LH - 14) + 'px"></div>';
-  ob.innerHTML = h;
-  const S2 = document.getElementById("offSt"); if (S2) { const [c, tx] = offState(s); S2.className = "st " + c; S2.textContent = tx; }
+  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); x.font = "600 10px Cascadia Mono, Consolas, monospace"; x.textBaseline = "top";
+  LINES = [...new Set(words.map(w => w.line))].map(ly => { const ws = words.filter(w => w.line === ly); return { ws, top: ly, h: TXT + below, x0: ws[0].x, x1: ws[ws.length - 1].end, t0: ws[0].t0, t1: ws[ws.length - 1].t1 }; });
+  let h = "";
+  LINES.forEach((L, li) => { const yW = L.top + TXT + 3, yT = yW + WAVE, yC = yT + TCH + 1;
+    if (lv) { x.fillStyle = "#151619"; x.fillRect(L.x0, yW, L.x1 - L.x0, WAVE - 2);
+      for (const w of L.ws) { const b0 = Math.floor(w.t0 / 50), b1 = Math.max(b0 + 1, Math.ceil(w.t1 / 50)), n = b1 - b0, bw = (w.end - w.x) / n;
+        for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), hh = v * (WAVE - 4); x.fillStyle = "#8b8e94"; x.fillRect(w.x + b * bw, yW + WAVE - 2 - hh, Math.max(1, bw - .6), hh); } } }
+    // crta TC-a: to je timeline ovog retka
+    x.fillStyle = "#3a3d43"; x.fillRect(L.x0, yT + 2, L.x1 - L.x0, 1);
+    for (let q = Math.ceil(L.t0 / 500); q * 500 < L.t1; q++) { const ms = q * 500, w = L.ws.find(z => z.t0 <= ms && ms < z.t1); if (!w) continue; const px = w.x + (ms - w.t0) / (w.t1 - w.t0) * (w.end - w.x);
+      if (q % 2) { x.fillStyle = "#2c2e33"; x.fillRect(px, yT + 2, 1, 3); } else { x.fillStyle = "#6a6d73"; x.fillRect(px, yT + 2, 1, 6); x.fillStyle = "#8a8c92"; x.fillText(durF(ms).slice(3), px + 3, yT + 5); } }
+    h += '<div class="tcl" style="left:' + L.x0 + "px;top:" + (rec ? yW : yT) + "px;width:" + (L.x1 - L.x0) + "px;height:" + (WAVE + TCH) + 'px" title="' + (rec ? "Klik stavlja playhead" : "Crta TC-a: procjena po brzini čitanja") + '" onclick="offSeek(' + li + ',event)"></div>';
+    if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, L.t0), b = Math.min(sp.to, L.t1); if (b <= a) continue; const xa = posOf(a).x, xb = b >= L.t1 ? L.x1 : posOf(b).x, wd = Math.max(6, xb - xa - 1);
+      if (sp.c) { const cl = clipOf(sp.c.clip), n = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let i = 0; i < n; i++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (i + .5) / n) + '">';
+        h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
+      else h += '<div class="cvb none" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px">' + (a === sp.from ? "<span>nema pokrivalice " + (sp.k + 1) + "</span>" : "") + "</div>";
+      h += '<div class="a2b" style="left:' + xa + "px;top:" + (yC + COV + 2) + "px;width:" + wd + "px;height:" + A2 + 'px" title="A2: ton pokrivalice"></div>'; } });
+  if (rec) { cutsOf(s).forEach((c, j) => { const p = posOf(c); if (!p) return; h += '<div class="mkr' + (CUT_SEL === j ? " tk" : "") + '" style="left:' + p.x + "px;top:" + (p.L.top + TXT + 3) + "px;height:" + (below - 2) + 'px" title="Marker ' + (j + 1) + ": " + durF(c) + ' · klik ga uzima" onclick="cutSel(' + j + ',event)"><i>M</i></div>'; });
+    h += '<div class="phd" id="offPhd"></div>'; }
+  ob.innerHTML = h; offPhDraw();
 }
-// Kadrovi pokrivalice za postavljanje (primjer): slike iz klipa koji odgovara pojmu.
-function coverStrip(term, a, b, ch) { const c = CLIPS[[...term].reduce((q, z) => q + z.charCodeAt(0), 0) % CLIPS.length], n = Math.max(1, Math.round((b - a) / (ch * 16 / 9)));
-  let o = ""; for (let i = 0; i < n; i++) o += '<img alt="" src="' + frame(c, c.dur * (i + .5) / n) + '">'; return o; }
-// Izbor prijedloga za dio OFF-a: pojmovi iz analize kadrova ili slobodna želja.
-let PICK = null;
-function openPick(fi, ev) { ev.stopPropagation(); PICK = fi; let m = document.getElementById("pickpop");
-  if (!m) { m = document.createElement("div"); m.id = "pickpop"; m.className = "pickpop"; m.onmousedown = e => e.stopPropagation(); document.body.appendChild(m); }
-  drawPick(fi); m.hidden = false; const r = m.getBoundingClientRect(); m.style.left = Math.max(12, Math.min(innerWidth - r.width - 12, ev.clientX - 40)) + "px"; m.style.top = Math.max(12, Math.min(innerHeight - r.height - 12, ev.clientY + 14)) + "px"; }
-function drawPick(fi) { const s = openSeg(), st = stretches(s)[fi], m = document.getElementById("pickpop");
-  const term = (s.plan && s.plan[fi] && s.plan[fi][0]) || "", wish = (s.ask && s.ask[fi]) || "";
-  m.innerHTML = '<header><span class="cap">Prijedlog pokrivalice · dio ' + (fi + 1) + '</span><span class="tc">' + (st ? durF(st.dur) : "") + '</span><span class="ex">' + esc(st ? st.text : "") + "</span></header>"
-    + '<div class="pick">' + KEYWORDS.map(([w, n]) => '<button class="tg' + (term === w ? " on" : "") + '" title="' + n + ' kadrova u materijalu" onclick="setPlan(' + fi + ",'" + w + "')\">" + esc(w) + "<em>" + n + "</em></button>").join("") + "</div>"
-    + '<input id="pickWish" placeholder="Drugo što želim (kadar kojeg nema na popisu)" value="' + esc(wish) + '" oninput="setAsk(' + fi + ',this.value)">'
-    + '<div class="acts"><button onclick="setPlan(' + fi + ',null);setAsk(' + fi + ",'');closePick()\">Ukloni prijedlog</button><button class=\"primary\" onclick=\"closePick()\">Gotovo</button></div>"; }
-function closePick() { const m = document.getElementById("pickpop"); if (m) m.hidden = true; PICK = null; }
-function setPlan(fi, term) { const s = openSeg(); s.plan = s.plan || {}; s.plan[fi] = term && !(s.plan[fi] || []).includes(term) ? [term] : [];
-  if (term) { s.tags = s.tags || []; if (!s.tags.includes(term)) s.tags.push(term); } save(); offLayout(); if (PICK === fi) drawPick(fi); }
-function setAsk(fi, v) { const s = openSeg(); s.ask = s.ask || {}; s.ask[fi] = v; save(); offLayout(); }
-addEventListener("mousedown", () => { if (PICK != null) closePick(); });
-addEventListener("keydown", e => { if (e.key === "Escape" && PICK != null) { e.stopPropagation(); closePick(); } }, true);
 addEventListener("resize", () => offLayout());
 document.fonts && document.fonts.ready.then(() => offLayout());
 const numOf = s => kindOf(s).studio ? "" : S.segs.filter(x => !kindOf(x).studio).indexOf(s) + 1;
