@@ -340,6 +340,7 @@
   .offnote { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* lijevi stupac s početnim TC-om redaka (sklopiv), traka TC-a ispod retka u koju novinar upisuje pojmove pokrivalica, završni TC iza trake */
   .tgut { background: #111214; border-right: 1px solid #000; box-shadow: inset -1px 0 0 #1e2023; }
+  .tgut.r { border-right: 0; border-left: 1px solid #000; box-shadow: inset 1px 0 0 #1e2023; } .tgut.r .tgt { right: auto; left: 3px; }
   .tgt { position: absolute; top: 4px; right: 3px; height: 18px; min-width: 18px; padding: 0 4px; font-size: 11px; pointer-events: auto; }
   .tcs, .tce { font: 600 11px var(--mono); color: #8a8c92; line-height: 22px; white-space: nowrap; pointer-events: none; }
   .tcs { text-align: right; }
@@ -548,7 +549,7 @@ function sot(id, name, role, parts) {
 // Sve forme čitaju isti prilog (zapis Skripta). Svaka forma svoj raspored (otvoreni segment, trake) pamti zasebno.
 let S; const KEY = "qnc-wizard-script-1", UI_KEY = "qnc-wizard-script-ui-1";
 // Otvoreni segment je zajednički: prelazak u drugu formu ostaje na istom mjestu priloga.
-const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "seqx"];
+const UI = ["lanes", "op", "lvl", "narrow", "ord", "size", "lock", "sel", "v1shut", "fold", "vlev", "alev", "tlh", "offh", "mwu", "sidew", "tcg", "tcge", "seqx"];
 // Prisutnost na prilogu: novinar i montažer rade istodobno, svaki na svom računalu i sa svojim otvorenim segmentom.
 // U skici: Skript i Snimanje su novinarovi, Edit montažerov. Tuđi segment se vidi (boja korisnika), a uređuje ga onaj tko je u njemu.
 const PRES_KEY = "qnc-wizard-presence-1", PEOPLE = { novinar: { name: "Novinar", color: "#6fb3a8" }, montazer: { name: "Montažer", color: "#a993d6" } };
@@ -1075,14 +1076,15 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // (zarezom odvojeni, služe kao filter za pretragu pokrivalica); početni TC retka je u lijevom stupcu, završni iza trake.
 // Početni TC svakog sljedećeg retka je završni TC prethodnog. Ispod trake su, kad je OFF pročitan, pokrivalice i A2.
 function gutToggle() { S.tcg = S.tcg === false; save(); offLayout(); }
+function gutEndToggle() { S.tcge = S.tcge === false; save(); offLayout(); }
 function setRowAsk(i, v) { const s = openSeg(); s.rowAsk = s.rowAsk || []; s.rowAsk[i] = v; save(); }
 function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
-  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18;
+  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
   const TXT = 26, WAVE = rec ? 24 : 0, STR = 22, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, below = 3 + WAVE + STR + (showCov ? 4 + COV + 2 + A2 : 0), LH = TXT + below + 14;
-  box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; box.style.paddingRight = "96px";
+  box.style.lineHeight = LH + "px"; box.style.paddingLeft = (GUT + 16) + "px"; box.style.paddingRight = (RG + 16) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), ox = tl.scrollLeft - R.left, oy = tl.scrollTop - R.top, words = [];
   const walk = n => n.childNodes.forEach(c => { if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { const r = document.createRange(); r.setStart(c, m.index); r.setEnd(c, m.index + m[0].length);
@@ -1095,9 +1097,10 @@ function offLayout() {
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
   const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
   LINES = [...new Set(words.map(w => w.line))].map(ly => { const ws = words.filter(w => w.line === ly); return { ws, top: ly, h: TXT + below, x0: ws[0].x, x1: ws[ws.length - 1].end, t0: ws[0].t0, t1: ws[ws.length - 1].t1 }; });
-  let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>";
+  let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>"
+    + '<div class="tgut r" style="left:' + (W - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac završnih TC-ova" : "Otvori stupac završnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
   const ask = s.rowAsk || [];
-  LINES.forEach((L, li) => { const yW = L.top + TXT + 3, yS = yW + WAVE, yC = yS + STR + 4, xe = Math.min(W - 92, Math.max(L.x1, L.x0 + 260));
+  LINES.forEach((L, li) => { const yW = L.top + TXT + 3, yS = yW + WAVE, yC = yS + STR + 4, xe = Math.min(W - RG - 10, Math.max(L.x1, L.x0 + 260));
     if (lv) { x.fillStyle = "#151619"; x.fillRect(L.x0, yW, L.x1 - L.x0, WAVE - 2);
       for (const w of L.ws) { const b0 = Math.floor(w.t0 / 50), b1 = Math.max(b0 + 1, Math.ceil(w.t1 / 50)), n = b1 - b0, bw = (w.end - w.x) / n;
         for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), hh = v * (WAVE - 4); x.fillStyle = "#8b8e94"; x.fillRect(w.x + b * bw, yW + WAVE - 2 - hh, Math.max(1, bw - .6), hh); } }
@@ -1106,7 +1109,7 @@ function offLayout() {
     for (let q = Math.ceil(L.t0 / 1000); q * 1000 < L.t1; q++) { const ms = q * 1000, w = L.ws.find(z => z.t0 <= ms && ms < z.t1); if (!w) continue; x.fillStyle = "#2e3035"; x.fillRect(w.x + (ms - w.t0) / (w.t1 - w.t0) * (w.end - w.x), yS + STR - 5, 1, 4); }
     if (gOpen) h += '<div class="tcs" style="left:4px;top:' + yS + "px;width:" + (GUT - 14) + 'px" title="Početni TC retka">' + durF(L.t0) + "</div>";
     h += '<input class="tci" style="left:' + L.x0 + "px;top:" + yS + "px;width:" + (xe - L.x0) + 'px" value="' + esc(ask[li] || "") + '" placeholder="' + (li === 0 ? "pokrivalice koje želim: pojam, pojam…" : "pojmovi pokrivalica…") + '" title="Pokrivalice koje želite uz ovaj redak, odvojene zarezom; služe kao filter za pretragu pokrivalica" oninput="setRowAsk(' + li + ',this.value)">';
-    h += '<div class="tce" style="left:' + (xe + 8) + "px;top:" + yS + 'px" title="Završni TC retka">' + durF(L.t1) + "</div>";
+    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + yS + "px;width:" + (RG - 14) + 'px" title="Završni TC retka">' + durF(L.t1) + "</div>";
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, L.t0), b = Math.min(sp.to, L.t1); if (b <= a) continue; const xa = posOf(a).x, xb = b >= L.t1 ? L.x1 : posOf(b).x, wd = Math.max(6, xb - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let i = 0; i < n; i++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (i + .5) / n) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
