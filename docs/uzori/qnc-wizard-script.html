@@ -1204,7 +1204,7 @@ function offLayout() {
   const s = openSeg(), box = document.getElementById("txt"), tl = document.getElementById("tline"), cv = document.getElementById("ovw"), ob = document.getElementById("ovb");
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
-  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, GUT = gOpen ? 92 : 18, eOpen = S.tcge !== false, RG = eOpen ? 92 : 18;
+  const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = Math.max(10, Math.round(offFontOf() * .6)), TCH = TCF * 2, GUT = gOpen ? Math.round(TCF * 8.4) : 18, eOpen = S.tcge !== false, RG = eOpen ? Math.round(TCF * 8.4) : 18;
   const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : 14;
   const W = tl.clientWidth, x0 = GUT + 16, x1 = W - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
@@ -1230,9 +1230,9 @@ function offLayout() {
     if (lv) { x.fillStyle = "#151619"; x.fillRect(x0, yW, xr - x0, WAVE - 2); const n = Math.max(1, Math.ceil((row.t1 - row.t0) / 50)), bw = (xr - x0) / n, b0 = Math.floor(row.t0 / 50);
       for (let b = 0; b < n; b++) { const v = Math.max(.04, Math.min(1, lv[b0 + b] ?? 0)), hh = v * (WAVE - 4); x.fillStyle = "#8b8e94"; x.fillRect(x0 + b * bw, yW + WAVE - 2 - hh, Math.max(1, bw - .6), hh); }
       h += '<div class="tcl" style="left:' + x0 + "px;top:" + yW + "px;width:" + (xr - x0) + "px;height:" + WAVE + 'px" title="Klik stavlja playhead" onclick="offSeek(' + li + ',event)"></div>'; }
-    if (gOpen) h += '<div class="tcs' + (MK_TAKE && MK_TAKE.row === i ? " tk" : "") + '" style="left:4px;top:' + (el.top + (LHT - 22) / 2) + "px;width:" + (GUT - 14) + 'px" title="Početni TC retka' + (i ? " · desni klik uzima marker (granicu s retkom iznad)" : "") + '" oncontextmenu="takeMarker(' + i + ',event)">' + durF(row.t0) + "</div>";
+    if (gOpen) h += '<div class="tcs' + (MK_TAKE && MK_TAKE.row === i ? " tk" : "") + '" style="left:4px;top:' + (el.top + (LHT - TCH) / 2) + "px;width:" + (GUT - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Početni TC retka' + (i ? " · desni klik uzima marker (granicu s retkom iznad)" : "") + '" oncontextmenu="takeMarker(' + i + ',event)">' + durF(row.t0) + "</div>";
     if (MK_TAKE && MK_TAKE.row === i) h += '<div class="mkt" style="left:' + (x0 - 12) + "px;top:" + (el.top - 6) + 'px;height:' + (LHT + 4) + 'px" title="Uzeti marker"></div>';
-    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - 22) / 2) + "px;width:" + (RG - 14) + 'px" title="Završni TC retka">' + durF(row.t1) + "</div>";
+    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - TCH) / 2) + "px;width:" + (RG - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Završni TC retka">' + durF(row.t1) + "</div>";
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, row.t0), b = Math.min(sp.to, row.t1); if (b <= a) continue; const xa = X(a), wd = Math.max(6, X(b) - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n2 = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let q = 0; q < n2; q++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (q + .5) / n2) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
