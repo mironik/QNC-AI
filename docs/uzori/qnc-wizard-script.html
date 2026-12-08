@@ -383,7 +383,7 @@
   .dposters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; align-content: start; }
   .dpos { min-width: 0; cursor: pointer; background: #101113; border: 1px solid #2a2c30; } .dpos:hover { border-color: #6a6d73; } .dpos.on { border-color: var(--ink); }
   .dpos img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; } .dpos span { display: block; padding: 3px 5px; font: 600 10px var(--mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sec { position: absolute; width: 1px; pointer-events: none; opacity: .75; }
+  .sec { position: absolute; width: 1px; pointer-events: none; opacity: .3; transform: scaleX(.5); transform-origin: left; }
   .dsrc { flex: none; border-top: 1px solid #000; background: var(--surface); } .dsrc.empty .dstrip { background: #0d0e10; cursor: default; }
   .dsrc > header { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; } .dsrc .grow { flex: 1; }
   .dstrip { position: relative; height: 62px; display: flex; cursor: text; background: #000; } .dstrip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid #000; }
