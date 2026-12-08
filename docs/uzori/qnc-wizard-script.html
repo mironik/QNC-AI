@@ -367,6 +367,23 @@
   .tmk { display: inline-block; font: 700 10px/16px var(--mono); background: var(--mark); color: #14110a; padding: 0 3px; margin: 0 3px; vertical-align: 3px; cursor: pointer; }
   .tmk:hover { background: var(--cut); color: #fff; }
   .tspans { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid #000; background: var(--surface); font: 600 11px var(--mono); color: var(--ink-2); } .tspans b { color: var(--ink); }
+  .dwrap { flex: 1 1 auto; min-height: 0; display: flex; } .dwrap > .tline { flex: 1 1 auto; min-width: 0; }
+  .dc1 { pointer-events: auto; display: flex; flex-direction: column; gap: 4px; padding: 3px 6px; border-left: 2px solid transparent; }
+  .dc1.on { border-left-color: var(--ink); background: #141517; }
+  .dc1r { display: flex; gap: 6px; align-items: center; } .dfil { flex: 1; min-width: 0; height: 24px; font-size: 12px; } .dc1r button { height: 24px; }
+  .dsum { font: 600 10.5px var(--mono); color: var(--ink-3); white-space: nowrap; }
+  .dchips { display: flex; flex-wrap: wrap; gap: 4px; } .dchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding-right: 4px; background: #1a1b1e; border: 1px solid #2c2e33; font-size: 11px; color: var(--ink-2); }
+  .dchip img { height: 20px; aspect-ratio: 16/9; object-fit: cover; } .dchip em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); } .dchip b { cursor: pointer; color: var(--ink-3); padding: 0 2px; } .dchip b:hover { color: var(--cut); }
+  .dcol { flex: none; width: 200px; display: flex; flex-direction: column; border-left: 1px solid #000; background: var(--surface); } .dcol.w { width: 330px; }
+  .dcol > header { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; }
+  .dscroll { flex: 1; min-height: 0; overflow: auto; padding: 8px; } .dterms { display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; }
+  .dposters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+  .dpos { cursor: pointer; background: #101113; border: 1px solid #2a2c30; } .dpos:hover { border-color: #6a6d73; } .dpos.on { border-color: var(--ink); }
+  .dpos img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; } .dpos span { display: block; padding: 3px 5px; font: 600 10px var(--mono); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dsrc { flex: none; border-top: 1px solid #000; background: var(--surface); }
+  .dsrc > header { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bar); border-bottom: 1px solid #000; } .dsrc .grow { flex: 1; }
+  .dstrip { position: relative; height: 62px; display: flex; cursor: text; background: #000; } .dstrip img { flex: 1; min-width: 0; height: 100%; object-fit: cover; border-right: 1px solid #000; }
+  .dstrip .dsh { position: absolute; top: 0; bottom: 0; background: rgba(8,9,10,.62); } .dstrip .mk, .dstrip .ph { position: absolute; top: 0; bottom: 0; }
   .seqbar { width: 100%; height: 26px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 0 12px; border: 0; border-radius: 0; box-shadow: none; background: var(--bar); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
   .seqbar em { font: 600 10px var(--mono); font-style: normal; color: var(--ink-3); letter-spacing: 0; }
   .seq > header .seqbar { width: auto; height: 22px; padding: 0 6px; background: transparent; }
@@ -1025,9 +1042,19 @@ function draftBreaks(s) { const n = allWords(s).length; return [...new Set(s.dra
 function draftRows(s) { const w = allWords(s), b = [0, ...draftBreaks(s), w.length]; return b.slice(0, -1).map((a, k) => w.slice(a, b[k + 1]).join(" ")).filter(Boolean); }
 const isDraft = () => S.offTab === "tts";
 const viewRows = s => isDraft() ? draftRows(s) : ROWS(s);
-const rowsHTML = s => clean(s.text) ? viewRows(s).map(r => "<div>" + (esc(r) || "<br>") + "</div>").join("") : "";
+const markHTML2 = i => '<span class="mm" contenteditable="false" data-w="' + i + '" title="Marker: ovdje počinje sljedeća pokrivalica · klik ga briše" onmousedown="event.preventDefault()" onclick="dropMark(' + i + ',event)">M</span>';
+function rowsHTML(s) { if (!clean(s.text)) return ""; if (isDraft() || s.draft == null) return viewRows(s).map(r => "<div>" + (esc(r) || "<br>") + "</div>").join("");
+  const b = new Set(draftBreaks(s)); let gi = 0;
+  return ROWS(s).map(r => { const ws = r.match(/\S+/g) || []; return "<div>" + (ws.length ? ws.map(w => { const i = gi++; return (b.has(i) ? markHTML2(i) : "") + esc(w); }).join(" ") : "<br>") + "</div>"; }).join(""); }
+const noMarks = n => { const c = n.cloneNode(true); c.querySelectorAll(".mm").forEach(m => m.remove()); return c.textContent; };
+function offReadMarks(box) { const out = []; let n = 0; const walk = node => node.childNodes.forEach(c => { if (c.nodeType === 3) n += (c.nodeValue.match(/\S+/g) || []).length; else if (c.classList && c.classList.contains("mm")) out.push(n); else walk(c); }); walk(box); return out; }
+function dropMark(i, ev) { ev.stopPropagation(); const s = openSeg(); TTS_HIST.push(s.draft == null ? null : draftBreaks(s)); s.draft = draftBreaks(s).filter(x => x !== i); save(); times(); ttsRedraw(); }
+function caretWordW(box) { const sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return -1; let n = 0, found = -1;
+  const walk = node => { for (const c of node.childNodes) { if (found >= 0) return; if (c === sel.anchorNode && c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue)) && m.index + m[0].length <= sel.anchorOffset) n++; found = n; return; }
+      if (c.nodeType === 3) n += (c.nodeValue.match(/\S+/g) || []).length; else if (!(c.classList && c.classList.contains("mm"))) walk(c); } };
+  walk(box); return found; }
 function offRead(box) { const out = []; let cur = null; box.childNodes.forEach(n => { if (n.nodeType === 3) cur = (cur ?? "") + n.nodeValue;
-    else if (n.nodeName === "BR") { if (cur != null) { out.push(cur); cur = null; } } else { if (cur != null) { out.push(cur); cur = null; } out.push(n.innerText.replace(/\n+$/, "")); } });
+    else if (n.nodeName === "BR") { if (cur != null) { out.push(cur); cur = null; } } else { if (cur != null) { out.push(cur); cur = null; } out.push(noMarks(n).replace(/\n+$/, "")); } });
   if (cur != null) out.push(cur); return out.join("\n"); }
 // Enter usred retka ne pravi novi redak: tekst iza kursora prelazi na početak retka ispod. Enter na kraju retka (ili u
 // zadnjem retku) i Shift+Enter prave novi redak.
@@ -1070,6 +1097,8 @@ function draftKey(ev) { const box = ev.currentTarget, s = openSeg();
   if (ev.key === "Delete" && c.j >= c.n) { const nx = c.start + c.n; if (b.includes(nx)) { TTS_HIST.push(b); s.draft = b.filter(x => x !== nx); save(); times(); ttsRedraw(); } } }
 function offKey(ev) { if (MK_TAKE) return markerKey(ev);
   if (isDraft() && !(ev.ctrlKey && !ev.shiftKey && (ev.key === "m" || ev.key === "M"))) return draftKey(ev);
+  if (!isDraft() && ev.ctrlKey && !ev.shiftKey && (ev.key === "m" || ev.key === "M")) { ev.preventDefault(); const s = openSeg(), i = caretWordW(ev.currentTarget); if (i <= 0) return;
+    const b = s.draft == null ? [] : draftBreaks(s); TTS_HIST.push(s.draft == null ? null : b); s.draft = b.includes(i) ? b.filter(x => x !== i) : [...b, i].sort((x, y) => x - y); save(); times(); return ttsRedraw(); }
   if (ev.ctrlKey && !ev.shiftKey && (ev.key === "m" || ev.key === "M")) { ev.preventDefault(); return takeMarker(caretRow(ev.currentTarget)); } if ((ev.key === "Backspace" || ev.key === "Delete") && !ev.ctrlKey && !ev.altKey) { offJoin(ev); return; } if (ev.key !== "Enter" || ev.ctrlKey || ev.altKey) return; const box = ev.currentTarget, sel = getSelection(); if (!sel.rangeCount || !box.contains(sel.anchorNode)) return;
   let row = sel.anchorNode; while (row && row.parentNode !== box) row = row.parentNode; if (!row || row.nodeName !== "DIV") return;
   const divs = [...box.children], i = divs.indexOf(row), r = document.createRange(); r.selectNodeContents(row); r.setEnd(sel.anchorNode, sel.anchorOffset);
@@ -1079,7 +1108,7 @@ function offKey(ev) { if (MK_TAKE) return markerKey(ev);
   else { rows.splice(i + 1, 0, tail); rows[i] = head; at = [i + 1, 0]; }
   box.innerHTML = rows.map(x => "<div>" + (esc(x) || "<br>") + "</div>").join(""); typed(rows.join("\n"));
   const d = box.children[at[0]]; if (d) { const c = document.createRange(); c.setStart(d, 0); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); } }
-function offEdited() { if (isDraft()) return ttsRedraw(); typed(offRead(document.getElementById("txt"))); }
+function offEdited() { if (isDraft()) return ttsRedraw(); const box = document.getElementById("txt"), s = openSeg(); if (s.draft != null) s.draft = offReadMarks(box); typed(offRead(box)); }
 function offPaste(ev) { ev.preventDefault(); document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "").replace(/[ \t]+/g, " ")); }
 try { document.execCommand("defaultParagraphSeparator", false, "div"); } catch (e) {}
 const lnHTML = t => { const x = esc(t.split(MK).join("")); return x ? '<span class="ln">' + x + "</span>" : ""; };
@@ -1087,13 +1116,13 @@ function textSeg(s, k) {
   if (k.studio) return textSegOld(s, k);
   const rec = !!recPieces(s), held = !!otherIn(s.id), [stc, stt] = offState(s);
   return '<div class="seg"><div class="pane off2"><header><span class="cap">OFF ' + numOf(s) + '</span><span class="st ' + stc + '">' + stt + "</span>" + offTabsHTML()
-    + (S.offTab === "tts" ? ttsBar(s) : rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
+    + (isDraft() || !rec ? ttsBar(s) : rec ? '<button id="offPlay" title="Preslušaj OFF (Space)" onclick="offPlay()">' + (OFF_PLAY ? "❚❚ Pauza" : "▶ Preslušaj") + '</button><button title="Marker na mjestu playheada (tipka M): ovdje počinje sljedeća pokrivalica" onclick="offCut()"><span class="mm">M</span> Marker</button><button title="Briše zadnji postavljeni marker (Backspace)" onclick="offUndoCut()">Poništi marker</button><span class="offph" id="offPh">' + durF(OFF_PH) + "</span>" : "")
     + '<span class="tmsg" id="tmsg"></span><span class="layers" id="layers">' + layersHTML(s) + "</span>"
     + '<span class="fsz" title="Veličina slova teksta OFF-a"><button onmousedown="event.preventDefault()" onclick="offFontStep(-1)" title="Manja slova">−</button><b id="offFontV" title="Veličina slova: ' + offFontOf() + '">A</b><button onmousedown="event.preventDefault()" onclick="offFontStep(1)" title="Veća slova">+</button></span>'
     + '<span class="r tc"><span id="wc">' + wordsIn(s.text) + "</span> riječi · " + (rec ? "snimljeno" : '<span title="' + (readSpeed() ? "brzina čitanja izmjerena u Snimanju OFF-a" : "zadana brzina; izmjerite svoju u Snimanju OFF-a") + '">' + WPM + " r/min</span> · procjena") + ' <span id="rt">' + mmss(secOf(s)) + "</span></span></header>"
-    + ('<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
-    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onbeforeinput="if (isDraft()) event.preventDefault()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>")
-    + (S.offTab === "tts" ? spansHTML(s) : "") + seqHTML(s) + "</div></div>";
+    + (isDraft() ? '<div class="dwrap">' : "") + ('<div class="tline" id="tline"><canvas class="ovw" id="ovw"></canvas><div class="ovb" id="ovb"></div>'
+    + '<div class="t2' + (rec ? "" : " est") + '" id="txt" contenteditable="' + (held || rec ? "false" : "true") + '" spellcheck="false" data-hint="' + k.hint + '" oninput="offEdited()" onbeforeinput="if (isDraft()) event.preventDefault()" onkeydown="offKey(event)" onblur="offRewrap()" onpaste="offPaste(event)">' + rowsHTML(s) + "</div></div>") + (isDraft() ? dcolsHTML(s) + "</div>" : "")
+    + (isDraft() ? spansHTML(s) + dsrcHTML(s) : "") + seqHTML(s) + "</div></div>";
 }
 function seqToggle() { S.seqx = !S.seqx; save(); render(); }
 function seqHTML(s) { const n = (s.covers || []).length;
@@ -1167,7 +1196,7 @@ addEventListener("keydown", e => { const s = openSeg(), el = document.activeElem
 // naglas. Dok sluša, novinar postavlja markere (Enter ili M, ili klik na riječ): marker kaže gdje počinje sljedeća pokrivalica,
 // pa su duljine budućih pokrivalica složene prije snimanja. Marker se pamti uz riječ, pa vrijedi i kad je OFF pročitan.
 const offTabsHTML = () => '<span class="otabs"><span class="tab' + (S.offTab !== "tts" ? " on" : "") + '" onclick="setOffTab(\'text\')" title="Tekst OFF-a kako ga novinar piše; retci su njegovi">Pisanje</span><span class="tab' + (S.offTab === "tts" ? " on" : "") + '" onclick="setOffTab(\'tts\')" title="Isti tekst složen po pokrivalicama (redak je pokrivalica). Računalo ga čita brzinom novinara (TTS); markeri i Enter mijenjaju samo prijelome, ne tekst">Draft montaža</span></span>';
-function setOffTab(v) { ttsStop(); S.offTab = v; save(); render(); }
+function setOffTab(v) { ttsStop(); DPICK = null; DSRC = null; S.offTab = v; save(); render(); }
 function wordTimes(s) { const ws = []; ROWS(s).forEach((r, ri) => (r.match(/\S+/g) || []).forEach(w => ws.push({ w, row: ri, wt: w.length + 1 + (/[.!?]$/.test(w) ? 4 : /[,;:]$/.test(w) ? 2 : 0) })));
   const total = secOf(s) * 1000, sum = ws.reduce((a, b) => a + b.wt, 0) || 1; let acc = 0; ws.forEach(x => { x.t0 = acc / sum * total; acc += x.wt; x.t1 = acc / sum * total; }); return ws; }
 const tcMs = (c, W) => { const w = W[c.w]; return w ? w.t0 + c.f * (w.t1 - w.t0) : null; };
@@ -1183,9 +1212,9 @@ function spansHTML(s) { const rows = rowTimes(s).filter(r => r.words);
 // Prijelom ispred riječi i: ostatak retka prelazi na početak retka ispod (kao Enter u tabu Tekst); u zadnjem retku nastaje novi.
 const TTS_HIST = [];
 function ttsBreak(i) { const s = openSeg(), n = allWords(s).length; if (i <= 0 || i >= n) return; const b = draftBreaks(s); if (b.includes(i)) return;
-  TTS_HIST.push(b); s.draft = [...b, i].sort((x, y) => x - y); save(); times(); ttsRedraw(); }
+  TTS_HIST.push(s.draft == null ? null : b); s.draft = [...(s.draft == null && !isDraft() ? [] : b), i].sort((x, y) => x - y); save(); times(); ttsRedraw(); }
 function ttsCut() { const s = openSeg(), W = wordTimes(s), k = W.findIndex(w => TTS_PH < w.t1); if (k < 0) return; ttsBreak((TTS_PH - W[k].t0) / (W[k].t1 - W[k].t0) >= .5 ? k + 1 : k); }
-function ttsUndo() { const s = openSeg(); if (!TTS_HIST.length) return; s.draft = TTS_HIST.pop(); save(); times(); ttsRedraw(); }
+function ttsUndo() { const s = openSeg(); if (!TTS_HIST.length) return; const v = TTS_HIST.pop(); if (v == null) delete s.draft; else s.draft = v; save(); times(); ttsRedraw(); }
 function ttsRedraw() { const s = openSeg(), b = document.getElementById("txt"), sp = document.getElementById("tspans"); if (!s || !b) return; b.innerHTML = rowsHTML(s); offLayout();
   if (sp) { const tmp = document.createElement("div"); tmp.innerHTML = spansHTML(s); sp.innerHTML = tmp.firstChild.innerHTML; } }
 function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsStop(); const W = wordTimes(s), tot = secOf(s) * 1000; if (!W.length) return; if (TTS_PH >= tot - 40) TTS_PH = 0;
@@ -1198,7 +1227,7 @@ function ttsPlay() { const s = openSeg(); if (!s) return; if (TTS) return ttsSto
 function ttsStop() { if (!TTS) return; TTS = null; TTS_NOW = -1; ttsHi(); try { speechSynthesis.cancel(); } catch (e) {} const b = document.getElementById("ttsPlay"); if (b) b.textContent = "▶ Čitaj"; }
 function ttsHi(scroll) { const ob = document.getElementById("ovb"), box = document.getElementById("txt"), tl = document.getElementById("tline"); if (!ob || !box) return;
   let e = document.getElementById("ttsHi"); if (TTS_NOW < 0) { if (e) e.remove(); return; } if (!e) { e = document.createElement("div"); e.id = "ttsHi"; e.className = "ttshi"; ob.appendChild(e); }
-  let n = 0, rg = null; const walk = node => { for (const c of node.childNodes) { if (rg) return; if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { if (n++ === TTS_NOW) { rg = document.createRange(); rg.setStart(c, m.index); rg.setEnd(c, m.index + m[0].length); return; } } } else walk(c); } };
+  let n = 0, rg = null; const walk = node => { for (const c of node.childNodes) { if (rg) return; if (c.nodeType === 3) { const re = /\S+/g; let m; while ((m = re.exec(c.nodeValue))) { if (n++ === TTS_NOW) { rg = document.createRange(); rg.setStart(c, m.index); rg.setEnd(c, m.index + m[0].length); return; } } } else if (!(c.classList && c.classList.contains("mm"))) walk(c); } };
   walk(box); if (!rg) { e.remove(); return; } const b = rg.getBoundingClientRect(), R = tl.getBoundingClientRect();
   e.style.left = (b.left - R.left + tl.scrollLeft - 3) + "px"; e.style.top = (b.top - R.top + tl.scrollTop - 2) + "px"; e.style.width = (b.width + 6) + "px"; e.style.height = (b.height + 4) + "px";
   if (scroll) { const y = b.top - R.top; if (y < 0 || y > tl.clientHeight - 40) tl.scrollTop += y - tl.clientHeight / 3; } }
@@ -1207,10 +1236,46 @@ function ttsTick(now) { if (!TTS) return; TTS_PH = Math.min(TTS.tot, TTS.from + 
   if (k !== TTS_NOW) { TTS_NOW = k; ttsHi(true); }
   const p = document.getElementById("ttsPh"); if (p) p.textContent = durF(TTS_PH); if (TTS_PH >= TTS.tot) return ttsStop(); requestAnimationFrame(ttsTick); }
 addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
-  if (!s || kindOf(s).clip || kindOf(s).studio || S.offTab !== "tts" || (typing && !TTS) || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
+  if (!s || kindOf(s).clip || kindOf(s).studio || (!isDraft() && recPieces(s)) || (typing && !TTS) || !document.getElementById("ask").hidden || e.ctrlKey || e.altKey) return;
   const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (e.code === "Space") { done(); ttsPlay(); } else if (e.key === "Enter" || (!typing && (e.key === "m" || e.key === "M"))) { done(); ttsCut(); } else if (!typing && e.key === "Backspace") { done(); ttsUndo(); } else if (e.key === "Escape" && TTS) { done(); ttsStop(); } }, true);
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (S && S.offTab === "tts") render(); };
+// ------------------------------------------------------------------ Draft montaža: biranje pokrivalica za redak
+// Dodaj uz redak otvara pojmove iz prepoznavanja sadržaja kadrova (stupac 2, filtrirani upisom "kao…"); pojam izlista postere (stupac 3);
+// poster otvara klip u source timelineu na dnu: Space pušta, I i O postavljaju IN i OUT (OUT nije obavezan), Enter ili
+// "Dodaj pokrivalicu" je dodaje u redak u kojem je počelo traženje. U isti redak može ih biti više.
+let DPICK = null, DSRC = null;   // DPICK: { key, row, term }, DSRC: { clip, ph, in, out, play }
+function setDFil(key, v) { const s = openSeg(); s.dfil = s.dfil || {}; s.dfil[key] = v; save(); if (DPICK && DPICK.key === key) { const c2 = document.getElementById("dcol2"); if (c2) c2.innerHTML = dterms(s); } }
+function dAdd(key, row) { DPICK = { key, row, term: null }; DSRC = null; render(); }
+function dTerm(term) { DPICK.term = term; DSRC = null; render(); }
+function dPoster(id, t) { const c = clipOf(id); DSRC = { clip: id, ph: t, in: t, out: null, play: null }; render(); }
+function dDel(key, j) { const s = openSeg(); (s.dcov[key] || []).splice(j, 1); save(); render(); }
+function dterms(s) { if (!DPICK) return '<div class="offnote">Kliknite Dodaj uz redak. Upis "kao…" suzi pojmove.</div>'; const f = ((s.dfil || {})[DPICK.key] || "").toLowerCase().trim();
+  const l = KEYWORDS.filter(([w]) => !f || w.toLowerCase().includes(f)); return (l.length ? l : KEYWORDS).map(([w, n]) => '<button class="tg' + (DPICK.term === w ? " on" : "") + '" onclick="dTerm(\'' + w + '\')">' + esc(w) + "<em>" + n + "</em></button>").join(""); }
+function dcolsHTML(s) { const posters = !DPICK || !DPICK.term ? '<div class="offnote">Izaberite pojam.</div>' : (() => { let o = "", hsh = [...DPICK.term].reduce((q, z) => q + z.charCodeAt(0), 0);
+    for (let k = 0; k < 8; k++) { const c = CLIPS[(hsh + k) % CLIPS.length], tt = Math.round(c.dur * (k + 1) / 9); o += '<div class="dpos' + (DSRC && DSRC.clip === c.id && Math.abs(DSRC.in - tt) < 1 ? " on" : "") + '" onclick="dPoster(\'' + c.id + '\',' + tt + ')"><img alt="" src="' + frame(c, tt) + '"><span>' + esc(c.name) + " · " + tcOf(c, tt) + "</span></div>"; } return o; })();
+  return '<div class="dcol"><header><span class="cap">Pojmovi</span><span class="offnote">' + (DPICK ? "redak " + (DPICK.row + 1) : "") + '</span></header><div class="dscroll dterms" id="dcol2">' + dterms(s) + "</div></div>"
+    + '<div class="dcol w"><header><span class="cap">Kadrovi</span><span class="offnote">' + (DPICK && DPICK.term ? esc(DPICK.term) : "") + '</span></header><div class="dscroll dposters">' + posters + "</div></div>"; }
+function dsrcHTML(s) { if (!DSRC || !DPICK) return ""; const c = clipOf(DSRC.clip), v = [0, c.dur], pc = ms => (ms / c.dur * 100) + "%";
+  let strip = ""; for (let i = 0; i < 16; i++) strip += '<img alt="" src="' + frame(c, c.dur * (i + .5) / 16) + '">';
+  return '<div class="dsrc"><header><span class="cap">Source</span><b>' + esc(c.name) + '</b><span class="offph" id="dsrcTc">' + tcOf(c, DSRC.ph) + "</span>"
+    + '<button id="dsrcPlay" onclick="dPlay()" title="Pusti ili stani (Space)">' + (DSRC.play ? "❚❚" : "▶") + '</button><button onclick="dMark(\'in\')" title="IN na playheadu (I)">IN</button><button onclick="dMark(\'out\')" title="OUT na playheadu (O)">OUT</button>'
+    + '<span class="offnote">IN ' + tcOf(c, DSRC.in) + " · OUT " + (DSRC.out != null ? tcOf(c, DSRC.out) + " · " + durF(DSRC.out - DSRC.in) : "nije postavljen (do kraja retka)") + '</span><span class="grow"></span>'
+    + '<button onclick="DSRC=null;render()">Odustani</button><button class="primary" onclick="dCommit()" title="Dodaje kadar u redak ' + (DPICK.row + 1) + ' (Enter)">Dodaj pokrivalicu</button></header>'
+    + '<div class="dstrip" onclick="dSeek(event)">' + strip + '<div class="dsh" style="left:0;width:' + pc(DSRC.in) + '"></div>' + (DSRC.out != null ? '<div class="dsh" style="left:' + pc(DSRC.out) + ';right:0"></div>' : "")
+    + '<div class="mk" style="left:' + pc(DSRC.in) + '"><i>IN</i></div>' + (DSRC.out != null ? '<div class="mk o" style="left:' + pc(DSRC.out) + '"><i>OUT</i></div>' : "") + '<div class="ph" id="dsrcPh" style="left:' + pc(DSRC.ph) + '"></div></div></div>'; }
+function dSeek(ev) { const r = ev.currentTarget.getBoundingClientRect(), c = clipOf(DSRC.clip); DSRC.ph = Math.max(0, Math.min(c.dur, (ev.clientX - r.left) / r.width * c.dur)); dDraw(); }
+function dDraw() { const c = clipOf(DSRC.clip), e = document.getElementById("dsrcPh"), tc = document.getElementById("dsrcTc"); if (e) e.style.left = (DSRC.ph / c.dur * 100) + "%"; if (tc) tc.textContent = tcOf(c, DSRC.ph); }
+function dPlay() { if (!DSRC) return; if (DSRC.play) { DSRC.play = null; return render(); } const c = clipOf(DSRC.clip); if (DSRC.ph >= c.dur - 40) DSRC.ph = DSRC.in; DSRC.play = { t: performance.now(), from: DSRC.ph }; render(); requestAnimationFrame(dTick); }
+function dTick(now) { if (!DSRC || !DSRC.play) return; const c = clipOf(DSRC.clip); DSRC.ph = Math.min(c.dur, DSRC.play.from + now - DSRC.play.t); if (DSRC.out != null && DSRC.ph >= DSRC.out) DSRC.ph = DSRC.out;
+  dDraw(); if (DSRC.ph >= c.dur || (DSRC.out != null && DSRC.ph >= DSRC.out)) { DSRC.play = null; return render(); } requestAnimationFrame(dTick); }
+function dMark(w) { if (!DSRC) return; if (w === "in") { DSRC.in = Math.round(DSRC.ph); if (DSRC.out != null && DSRC.out <= DSRC.in) DSRC.out = null; } else if (DSRC.ph > DSRC.in) DSRC.out = Math.round(DSRC.ph); render(); }
+function dCommit() { const s = openSeg(); if (!DSRC || !DPICK) return; s.dcov = s.dcov || {}; (s.dcov[DPICK.key] = s.dcov[DPICK.key] || []).push({ term: DPICK.term, clip: DSRC.clip, in: DSRC.in, out: DSRC.out }); DSRC = null; save(); render(); }
+addEventListener("keydown", e => { const s = openSeg(), el = document.activeElement, typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  if (!DSRC || !s || !isDraft() || typing || e.ctrlKey || e.altKey || !document.getElementById("ask").hidden) return; const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (e.code === "Space") { done(); dPlay(); } else if (e.key === "i" || e.key === "I") { done(); dMark("in"); } else if (e.key === "o" || e.key === "O") { done(); dMark("out"); }
+  else if (e.key === "Enter") { done(); dCommit(); } else if (e.key === "Escape") { done(); DSRC = null; render(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { done(); const c = clipOf(DSRC.clip); DSRC.ph = Math.max(0, Math.min(c.dur, DSRC.ph + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1000 : 40))); dDraw(); } }, true);
 const SLOT_MS = 3000, FONT_SIZES = [15, 17, 19, 21, 24, 28, 32];
 const offFontOf = () => FONT_SIZES.includes(S.offFont) ? S.offFont : 19;
 function offFontStep(d) { const i = FONT_SIZES.indexOf(offFontOf()); S.offFont = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, i + d))]; save(); const v = document.getElementById("offFontV"); if (v) v.title = "Veličina slova: " + S.offFont; offLayout(); }
@@ -1226,8 +1291,8 @@ function offLayout() {
   if (!s || !box || !tl || !cv || kindOf(s).clip || kindOf(s).studio) { OFF_PLAY = null; return; }
   if (OFF_SEG !== s.id) { OFF_SEG = s.id; OFF_PH = 0; OFF_PLAY = null; CUT_SEL = null; }
   const rec = recPieces(s), lv = rec ? recLevels(s) : null, covs = s.covers || [], showCov = !!rec && covs.length > 0, gOpen = S.tcg !== false, TCF = offFontOf(), TCH = Math.round(TCF * 1.8), GUT = gOpen ? Math.round(TCF * 5.2) + 26 : 18, eOpen = S.tcge !== false, RG = eOpen ? Math.round(TCF * 5.2) + 26 : 18;
-  const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : 14;
-  const W = tl.clientWidth, x0 = GUT + 16, x1 = W - RG - 16 - 46;
+  const WAVE = rec ? 24 : 0, STR = 0, COV = showCov ? 34 : 0, A2 = showCov ? 8 : 0, LHT = Math.round(offFontOf() * 1.8), band = rec ? 6 + WAVE + (showCov ? 4 + COV + 2 + A2 : 0) + 16 : isDraft() ? 44 : 14;
+  const C1 = isDraft() ? 300 : 0, W = tl.clientWidth, WT = W - C1, x0 = GUT + 16, x1 = WT - RG - 16 - 46;
   box.style.setProperty("--band", band + "px"); box.style.lineHeight = LHT + "px"; box.style.fontSize = offFontOf() + "px"; box.style.paddingLeft = x0 + "px"; box.style.paddingRight = Math.max(RG + 16, W - x1) + "px";
   const Ly = document.getElementById("layers"); if (Ly) Ly.innerHTML = layersHTML(s);
   const R = tl.getBoundingClientRect(), oy = tl.scrollTop - R.top, rows = rowTimes(s), els = [];
@@ -1237,7 +1302,7 @@ function offLayout() {
   cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ob.style.width = W + "px"; ob.style.height = H + "px";
   const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
   let h = '<div class="tgut" style="left:0;top:0;width:' + GUT + "px;height:" + H + 'px"><button class="tgt" title="' + (gOpen ? "Sklopi stupac početnih TC-ova" : "Otvori stupac početnih TC-ova") + '" onmousedown="event.preventDefault()" onclick="gutToggle()">' + (gOpen ? "‹" : "›") + "</button></div>"
-    + '<div class="tgut r" style="left:' + (W - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac trajanja redaka" : "Otvori stupac trajanja redaka") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
+    + '<div class="tgut r" style="left:' + (WT - RG) + "px;top:0;width:" + RG + "px;height:" + H + 'px"><button class="tgt" title="' + (eOpen ? "Sklopi stupac trajanja redaka" : "Otvori stupac trajanja redaka") + '" onmousedown="event.preventDefault()" onclick="gutEndToggle()">' + (eOpen ? "›" : "‹") + "</button></div>";
   const ask = s.slotAsk || {}, old = s.rowAsk || [], cont = s.rowCont || [], nSlots = i => Math.min(Math.max(1, (s.rowSlots || [])[i] || 1), maxSlots(i));
   const maxSlots = i => Math.max(1, Math.floor((rows[i].t1 - rows[i].t0) / SLOT_MS));
   const nextFull = i => { for (let j = i + 1; j < rows.length; j++) if (rows[j].words) return j; return -1; }, prevFull = i => { for (let j = i - 1; j >= 0; j--) if (rows[j].words) return j; return -1; };
@@ -1253,7 +1318,7 @@ function offLayout() {
       h += '<div class="tcl" style="left:' + x0 + "px;top:" + yW + "px;width:" + (xr - x0) + "px;height:" + WAVE + 'px" title="Klik stavlja playhead" onclick="offSeek(' + li + ',event)"></div>'; }
     if (gOpen) h += '<div class="tcs' + (MK_TAKE && MK_TAKE.row === i ? " tk" : "") + '" style="left:4px;top:' + (el.top + (LHT - TCH) / 2) + "px;width:" + (GUT - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Početni TC retka' + (i ? " · desni klik uzima marker (granicu s retkom iznad)" : "") + '" oncontextmenu="takeMarker(' + i + ',event)">' + durF(row.t0) + "</div>";
     if (MK_TAKE && MK_TAKE.row === i) h += '<div class="mkt" style="left:' + (x0 - 12) + "px;top:" + (el.top - 6) + 'px;height:' + (LHT + 4) + 'px" title="Uzeti marker"></div>';
-    if (eOpen) h += '<div class="tce" style="left:' + (W - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - TCH) / 2) + "px;width:" + (RG - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Trajanje retka">' + durF(row.t1 - row.t0) + "</div>";
+    if (eOpen) h += '<div class="tce" style="left:' + (WT - RG + 10) + "px;top:" + (el.bottom - band - LHT + (LHT - TCH) / 2) + "px;width:" + (RG - 14) + "px;font-size:" + TCF + "px;line-height:" + TCH + 'px" title="Trajanje retka">' + durF(row.t1 - row.t0) + "</div>";
     if (showCov) for (const sp of spansOf(s)) { const a = Math.max(sp.from, row.t0), b = Math.min(sp.to, row.t1); if (b <= a) continue; const xa = X(a), wd = Math.max(6, X(b) - xa - 1);
       if (sp.c) { const cl = clipOf(sp.c.clip), n2 = Math.max(1, Math.round(wd / (COV * 16 / 9))); let im = ""; for (let q = 0; q < n2; q++) im += '<img alt="" src="' + frame(cl, sp.c.inMs + (a - sp.from) + (b - a) * (q + .5) / n2) + '">';
         h += '<div class="cvb" style="left:' + xa + "px;top:" + yC + "px;width:" + wd + "px;height:" + COV + 'px" title="' + (sp.k + 1) + ". " + esc(sp.c.term) + " · " + durF(sp.to - sp.from) + '">' + im + (a === sp.from ? "<b>" + (sp.k + 1) + "</b>" : "") + "</div>"; }
@@ -1261,6 +1326,12 @@ function offLayout() {
       h += '<div class="a2b" style="left:' + xa + "px;top:" + (yC + COV + 2) + "px;width:" + wd + "px;height:" + A2 + 'px" title="A2: ton pokrivalice"></div>'; } });
   if (rec) { cutsOf(s).forEach((c, j) => { const p = posOf(c); if (!p) return; const yW = p.L.top + p.L.h - band + 20; h += '<div class="mkr' + (CUT_SEL === j ? " tk" : "") + '" style="left:' + p.x + "px;top:" + yW + "px;height:" + (WAVE + (showCov ? STR + 4 + COV : 0)) + 'px" title="Marker ' + (j + 1) + ": " + durF(c) + ' · klik ga uzima" onclick="cutSel(' + j + ',event)"><i>M</i></div>'; });
     h += '<div class="phd" id="offPhd"></div>'; }
+  if (C1) { let gi = 0; const dr = draftRows(s), cov = s.dcov || {}, fil = s.dfil || {};
+    dr.forEach((r, i) => { const el = els[i], key = gi, n = (r.match(/\S+/g) || []).length, row = rows[i]; gi += n; if (!el || !row) return; const list = cov[key] || [], used = list.reduce((a, c) => a + (c.out != null ? c.out - c.in : 0), 0);
+      h += '<div class="dc1' + (DPICK && DPICK.key === key ? " on" : "") + '" style="left:' + (WT + 8) + "px;top:" + (el.top + 2) + "px;width:" + (C1 - 16) + 'px">'
+        + '<div class="dc1r"><input class="dfil" placeholder="kao…" value="' + esc(fil[key] || "") + '" title="Filter pojmova za ovaj redak" oninput="setDFil(' + key + ',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();dAdd(' + key + ',' + i + ')}">'
+        + '<button onmousedown="event.preventDefault()" onclick="dAdd(' + key + "," + i + ')" title="Traži pokrivalicu za ovaj redak">Dodaj</button><span class="dsum" title="Zbroj pokrivalica / trajanje retka">' + (used / 1000).toFixed(1).replace(".", ",") + " / " + ((row.t1 - row.t0) / 1000).toFixed(1).replace(".", ",") + " s</span></div>"
+        + '<div class="dchips">' + list.map((c, j) => { const cl = clipOf(c.clip); return '<span class="dchip" title="' + esc(c.term) + " · " + esc(cl.name) + " · IN " + tcOf(cl, c.in) + (c.out != null ? " · OUT " + tcOf(cl, c.out) : " · samo IN") + '"><img alt="" src="' + frame(cl, c.in) + '">' + esc(c.term) + " <em>" + (c.out != null ? ((c.out - c.in) / 1000).toFixed(1).replace(".", ",") + " s" : "IN") + '</em><b onclick="dDel(' + key + "," + j + ')" title="Ukloni">×</b></span>'; }).join("") + "</div></div>"; }); }
   ob.innerHTML = h; offPhDraw(); if (TTS_NOW >= 0) ttsHi();
 }
 addEventListener("resize", () => offLayout());
