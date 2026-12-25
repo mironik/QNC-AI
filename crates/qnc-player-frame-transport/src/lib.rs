@@ -140,6 +140,9 @@ impl LatestFrameWriter {
         let slot = (generation as usize) % SLOT_COUNT;
         let offset = slot_offset(self.capacity, slot);
         write_u64(&mut self.mmap[offset..offset + 8], 0);
+        // The slot is marked as being written before anything of it changes, and marked as
+        // written only once all of it is (audit C-6: a reader copying it meanwhile sees it).
+        std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
         write_u32(
             &mut self.mmap[offset + 8..offset + 12],
             metadata.len() as u32,
@@ -151,6 +154,7 @@ impl LatestFrameWriter {
         self.mmap[metadata_offset..metadata_offset + METADATA_BYTES].fill(0);
         self.mmap[metadata_offset..metadata_offset + metadata.len()].copy_from_slice(&metadata);
         self.mmap[payload_offset..payload_offset + rgba.len()].copy_from_slice(rgba);
+        std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
         write_u64(&mut self.mmap[offset..offset + 8], generation);
         write_u64(
             &mut self.mmap[PUBLISHED_OFFSET..PUBLISHED_OFFSET + 8],
@@ -257,6 +261,9 @@ impl LatestFrameReader {
         let rgba: Arc<[u8]> = self.mmap[payload_offset..payload_offset + payload_len]
             .to_vec()
             .into();
+        if !self.still_written(offset, generation) {
+            return Ok(None);
+        }
         let query = SessionQuery {
             contract_version: header.contract_version.clone(),
             session_id: header.session_id.clone(),
@@ -267,6 +274,14 @@ impl LatestFrameReader {
             header,
             rgba,
         })))
+    }
+
+    /// The slot at `offset` still holds `generation` after its picture was copied (audit C-6): a
+    /// writer that came round the slots meanwhile marks the slot before it writes, and a picture
+    /// copied while it wrote (half of two) is dropped.
+    fn still_written(&self, offset: usize, generation: u64) -> bool {
+        std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
+        read_u64(&self.mmap[offset..offset + 8]) == generation && read_u64(&self.mmap[offset + 16..offset + 24]) == generation
     }
 
     /// How many published records this reader has not taken yet (a reader that shows
@@ -308,6 +323,9 @@ impl LatestFrameReader {
         let rgba: Arc<[u8]> = self.mmap[payload_offset..payload_offset + payload_len]
             .to_vec()
             .into();
+        if !self.still_written(offset, generation) {
+            return Ok(None);
+        }
         let query = SessionQuery {
             contract_version: header.contract_version.clone(),
             session_id: header.session_id.clone(),
@@ -433,6 +451,42 @@ mod tests {
         assert_eq!(&*second.rgba, &[2; 8]);
         drop(reader);
         drop(writer);
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// Audit C-6: a writer going round the slots while a reader copies never gives the reader a
+    /// picture made of two.
+    #[test]
+    fn a_picture_read_while_the_writer_goes_round_is_never_two_pictures() {
+        let path = path("torn");
+        let (width, height) = (256usize, 256usize);
+        let size = width * height * 4;
+        let mut writer = LatestFrameWriter::create(&path, size).unwrap();
+        let mut reader = LatestFrameReader::open(&path).unwrap();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let writing = {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                let mut sequence = 1u64;
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    let header = MonitorHeader { width: width as u32, height: height as u32, ..header(sequence, sequence) };
+                    writer.publish(&header, &vec![(sequence % 250) as u8 + 1; size]).unwrap();
+                    sequence += 1;
+                }
+            })
+        };
+        let started = std::time::Instant::now();
+        let mut read = 0;
+        while started.elapsed() < std::time::Duration::from_millis(1500) {
+            if let Some(LatestFrameUpdate::Picture(picture)) = reader.read_newest().unwrap() {
+                let first = picture.rgba[0];
+                assert!(picture.rgba.iter().all(|byte| *byte == first), "a picture made of two");
+                read += 1;
+            }
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        writing.join().unwrap();
+        assert!(read > 0);
         let _ = std::fs::remove_file(path);
     }
 

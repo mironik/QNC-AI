@@ -43,6 +43,7 @@ fn the_history_of_a_clip_is_its_rows_writes_in_the_journal() {
     let a = wait(&mut history, &target, "a", 4);
     assert_eq!(a.iter().map(|entry| (entry.in_frame, entry.out_frame, entry.back)).collect::<Vec<_>>(), [(0, 100, false), (10, 100, false), (12, 90, false), (0, 100, true)]);
     assert!(a.iter().all(|entry| !entry.author.is_empty() && !entry.made_at_utc.is_empty()), "who and when, from the journal");
+    assert!(a.iter().all(|entry| entry.made_at_local.len() == 19), "when, on this computer's clock (audit R-10)");
     assert_eq!(read(&target, "b").unwrap().len(), 2, "another clip has its own history");
 }
 

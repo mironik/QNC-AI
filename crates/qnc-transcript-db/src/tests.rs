@@ -319,3 +319,19 @@ fn a_number_spelled_in_several_words_two_words_run_together_and_a_word_inside_an
     // share the time of "zasada" by their letters.
     assert_eq!(times, [(2143, 2152), (2152, 2171)], "'za' before 'sada', neither inside the other");
 }
+
+/// Audit R-11: the copy that carries Parakeet's writing stays even when the fine copy comes first,
+/// and an echo across two lines is read once.
+#[test]
+fn of_a_word_heard_twice_the_one_with_its_punctuation_and_capital_stays() {
+    let word = |from: u64, to: u64, text: &str| Word { from, to, text: text.into() };
+    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: String::new(), words };
+    let read = without_echoes(&[line(vec![word(0, 10, "danas"), word(9, 20, "radimo"), word(10, 21, "radimo.")]), line(vec![word(30, 40, "sutra"), word(32, 41, "Sutra,"), word(45, 60, "ne")])]);
+    let said: Vec<&str> = read.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(said, ["danas radimo.", "Sutra, ne"]);
+    let across = without_echoes(&[line(vec![word(0, 10, "kraj"), word(11, 20, "priče")]), line(vec![word(12, 20, "Priče."), word(25, 30, "Dalje")])]);
+    let said: Vec<&str> = across.iter().map(|line| line.text.as_str()).collect();
+    assert_eq!(said, ["kraj Priče.", "Dalje"], "the first word of a line against the last one of the line before");
+    let only = without_echoes(&[line(vec![word(0, 10, "Da.")]), line(vec![word(2, 9, "da")])]);
+    assert_eq!(only.len(), 1, "a line that was only an echo goes");
+}

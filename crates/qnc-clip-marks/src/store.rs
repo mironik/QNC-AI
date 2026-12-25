@@ -76,6 +76,7 @@ impl Store {
                     back: commit.action == "back",
                     author: commit.author.clone(),
                     made_at_utc: commit.made_at_utc.clone(),
+                    made_at_local: local_time(&self.conn, &commit.made_at_utc),
                 });
             }
         }
@@ -132,4 +133,9 @@ impl qnc_db_broker::OwnedTables for Store {
     fn connection(&self) -> &Connection {
         Store::connection(self)
     }
+}
+
+/// `made_at_utc` on this computer's clock (`YYYY-MM-DD HH:MM:SS`); as written when SQLite cannot read it.
+fn local_time(conn: &Connection, made_at_utc: &str) -> String {
+    conn.query_row("SELECT COALESCE(datetime(?1, 'localtime'), ?1)", [made_at_utc], |row| row.get(0)).unwrap_or_else(|_| made_at_utc.to_string())
 }
