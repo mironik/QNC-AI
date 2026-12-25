@@ -434,7 +434,8 @@ izvedeno; dok nije, forme rade kako su opisane.
 - Izjava se u prijepisu bira jednim klikom, ne dvoklikom: klik na prvu rijec je IN, klik na zadnju OUT. Izabrani tekst
   je oznacen markerima na pocetku i kraju. Sljedeci klik pocinje novi izbor.
 - U izjavu ulazi i razmak (stanka) prije prve i iza zadnje izabrane rijeci: IN je kraj rijeci prije izbora, OUT pocetak
-  rijeci iza njega.
+  rijeci iza njega. To vrijedi za pocetak, bez ogranicenja duljine stanke; izmedu rijeci zna biti jako malo prostora
+  (ne rezu se uvijek na tocki), pa se koliko razmaka uzeti potvrduje testovima na pravom materijalu.
 - Tekst je izravno vezan uz sliku: izbor u tekstu mijenja IN i OUT klipa, a pomaknut IN ili OUT mijenja oznaceni tekst.
 
 ### Zapis montaze, pregled i XML (korisnik 2026-12-25)
