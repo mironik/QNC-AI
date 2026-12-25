@@ -373,11 +373,12 @@ izvedeno; dok nije, forme rade kako su opisane.
 - Aplikacija je jedan prozor koji mijenja izgled, graden na filozofiji segmenata iz Storyja. Prilog je
   niz segmenata: svaki OFF je segment, svaka izjava je segment (i najava i odjava). Novinar prilog slaze
   kao danas u Scriptu: pise OFF-ove i dodaje izjave.
-- Segment je jedan zapis. Scenarij i prica su isto: tekst, ton i slika su prikazi istog segmenta, pa se
-  izmjena u jednom odmah vidi u drugom. Slanja u S-Story i Story nema.
+- Segment je jedan zapis unutar jedne price: tekst, ton i slika su prikazi istog segmenta, pa se izmjena
+  u jednom odmah vidi u drugom. Novinarov scenarij i njegov S-Story su ista prica. Montazerove price su
+  odvojene (odjeljak "S-Story, M-Story i Story", korisnik 2026-12-25).
 - Zatvoren segment je linija visine jednog retka teksta (vrsta, trajanje, pocetak teksta, kod izjave tko
   govori). Linije svih segmenata su uvijek vidljive.
-- Otvoren je najvise jedan segment: klik na liniju ga otvara (expand) i on dobiva sav prostor izmedu
+- Otvoren je najvise jedan segment (ne vrijedi za S-Story, M-Story i Story, gdje su otvoreni svi): klik na liniju ga otvara (expand) i on dobiva sav prostor izmedu
   linija; klik na drugu liniju zatvara otvoreni i otvara kliknuti; klik na liniju otvorenog ili Esc
   zatvara. Otvoreni segment lista se unutar sebe, linije ne odlaze s ekrana.
 - Otvoreni segment ima mjesta za sve sto mu pripada: zoom (IN, player, OUT), tekst, prijepis, ton,
@@ -399,6 +400,34 @@ izvedeno; dok nije, forme rade kako su opisane.
   ulazi u prilog kao nova linija.
 - Sve ostaje u Rustu. Forme su samo prikaz i daljinski upravljac; sav kod je u radnicima i procesnim
   skriptama (pravilo od 2026-12-01).
+
+### S-Story, M-Story i Story (korisnik 2026-12-25, nacrtano u HTML skici; u Rustu nista jos nije izvedeno)
+
+- S-Story je novinarov, Story je montazerov. S-Story je novinarova predmontaza: snimljeni OFF-ovi s
+  pokrivalicama koje je dodao po pojedinom OFF-u, zajedno s izjavama.
+- M-Story je montazerova predmontaza: isti obrazac kao S-Story, ali zapisuje u drugu bazu. S-Story,
+  M-Story i Story su tri odvojene price; izmjena u jednoj ne mijenja druge.
+- Novinar ne moze pisati u montazerov Story ni M-Story. Moze poslati S-Story, a montazer odreduje hoce
+  li ga pogledati u S-Story formi, ucitati u M-Story ili ucitati u Story. Do te odluke se u montazerovim
+  pricama nista ne mijenja: tako je montaza zasticena.
+- Poslano ostaje kakvo je poslano; novinarove kasnije izmjene ga ne mijenjaju. Novije stanje montazer
+  dobiva ponovnim slanjem ili sam ucita S-Story kakav je sada. Ucitati moze i bez slanja, a u Story i
+  svoj M-Story.
+- Ucitava se kopija. Ako prica u koju se ucitava vec ima montazu, najprije se pita; sadasnja montaza
+  ostaje u povijesti projekta.
+- Montazer vidi sav novinarov materijal, sve sto ima i novinar (izjave, tekst, snimke, S-Story), ali
+  samo za citanje: u novinarove obrasce ne moze pisati ni gumbom, ni tipkom, ni misem.
+- Raspored je u sva tri isti: lijevo monitor i klipovi, desno segmenti jedan ispod drugoga (svaki red
+  A1, slika s M markerima i pokrivalicama, A2), na dnu source timeline izabranog klipa ili uvecani
+  izabrani segment s rijecima teksta.
+- Prikaz Segment: svaki segment je red iste sirine bez obzira na trajanje, bez stvarnog vremena; ispod
+  redova je cijela prica u jednom redu. To je jedini prikaz S-Storyja i M-Storyja.
+- Story ima preklopnik Segment / Wrap timeline. Wrap timeline je proporcionalan vremenu: prica tece
+  slijeva nadesno i prelama se u redove jedan ispod drugoga, pa se timeline ne lista u stranu. Vremenski
+  zoom (koliko sekundi traje red) montazer postavlja po volji; "Stane sve" bira zoom u kojem se cijela
+  prica vidi bez listanja. Segment koji prelazi u novi red ondje je oznacen kao nastavak.
+- Story se otvara kako montazer hoce: pamti se zadnji izbor, a u Postavkama moze odrediti da se uvijek
+  otvara kao Segment ili kao Wrap timeline.
 
 ## 4. Kocke QNC-a preuzete u QNC-AI
 
@@ -1641,3 +1670,4 @@ Dopuna smjera 2026-12-02 (korisnik, nastavak prekinute poruke: "tako da korisnik
 Izmjena 2026-12-25 (korisnik: "uvoz nakon postera ne uvozi nista"; zatim: "Samo prikaz napretka"). Nalaz (log, kartica E:, 37 klipova, 59 GB): uvoz je radio, ali prvi klip (najduzi, Mironik 3918, 30 GB) kopirao se i provjeravao 80 s, a prozor je cijelo to vrijeme pisao "0 / 37" jer broji samo gotove klipove; val, filmstrip i prijepis cekaju prvi gotov klip. Sada ispod trake Uvoz stoji npr. "12,3 / 59,0 GB · Mironik 3918.MXF", dok se kopija cita natrag "provjeravam Mironik 3918.MXF", a traka ide po gigabajtima. Novo: `qnc-card-ingest` `copying.rs` (`Copying`, samo cita, u svojoj niti jednom u sekundi; velicina klipa cita se s kartice jednom), `Status.copying`; `qnc-ingest-import-worker` `copy_of_original` (mjesto kopije, isto pravilo kao kopiranje); `qnc-work-progress-view` `Under`, `copy_line`; rjecnik `card_ingest.copied`, `card_ingest.verifying`, `number.decimal`. Bez retka kad se mediji linkaju ili velicina nekog klipa nije poznata. Kutija rada u AI Media Assistu nije mijenjana. Pokazano na kopiji baze s napola zapisanim klipom (izolirani korijen), na pravom uvozu jos ne. Testovi (release): `qnc-card-ingest` (2 nova), `qnc-work-progress-view` (1 novi), `qnc-wizard-text`, `qnc-work-info`, `qnc-ai-card-ingest`; u `qnc-ingest-import-worker` 23 od 24, `settings_decide_the_action_for_every_media_mode` pada povremeno i bez ove izmjene. Conformance 15 kao prije, uz jedan novi redak C6 (`qnc-card-ingest` -> `qnc-ingest-import-worker`). NIJE popravljeno (korisnikova odluka): kad mape aktivnog projekta vise nema na disku, prvo ubacivanje kartice ne uspije ("unable to open database file") i ostavi praznu bazu; drugo uspije.
 Popravak 2026-12-25 (korisnik: "popravi onih pet testova"). Kod: Undo dok je IN ili OUT uzet na source timelineu vraca samo tu oznaku, a Esc obje (`qnc-source-panel` `taken_to_origin`; pravilo 3a od 2026-11-29, P-26 u `AUDIT_PLAN.md`; prije je Undo vracao obje). Testovi uskladeni s pravilima: `qnc-subsegment-edit` zoom dijela ima najvise tri slike (2026-11-27); `qnc-ingest-select` `a_failed_probe_is_tried_again_by_the_next_select_and_once_read_never` (prije `failed_probe_is_durable_and_never_retried`): neuspjeli ffprobe ponavlja sljedeci Select, procitano se vise ne cita; `qnc-ingest-application` dva testa izvora: izvori bez serijskog su Incoming, baza i mapa citaca, a kartica koja nije spojena nije na popisu. NIJE izvedeno: brojac tri pokusaja ffprobea i pitanje korisniku (P-7); ponavljanje je i dalje bez kraja. Testovi (release) u cistoj kopiji, uz engleski jezik: `qnc-source-panel` (4), `qnc-subsegment-edit` (13), `qnc-ingest-select` (19), `qnc-ingest-application` (31), `qnc-source-timeline` (15), `qnc-panel-focus`, `qnc-program-segments` (80), `qnc-script` (19), `qnc-side-pieces`, `qnc-editorial-application` prolaze; conformance 15 kao prije. Nalaz: pet testova (`qnc-script` tri, `qnc-program-segments` i `qnc-ingest-select` po jedan) ceka engleski tekst i pada kad je jezik racunala (`data/ui-language.json`) hrvatski; nije mijenjano. Forme nisu ponovno izgradene, Undo uzivo nije provjeren.
 Izmjena 2026-12-25 (korisnik, slika prozora uvoza: "napravi da se sirina prilagodi potrebi da tekst bude u liniji.. samo se prosiruje, ne vraca se ako je tekst kraci, na pocetku neka standardna sirina"): prozor Wizarda (`apps/qnc-ai-card-ingest`) otvara se sirinom iz izgleda forme (540) i siri se kad neki redak (naslov, kartica i vrijeme, kamera, redak kopije ispod trake Uvoz, broj izjava, greske) ne stane u jedan red, najvise do sirine ekrana; ne suzava se dok je otvoren. Pravilo je u kocki `qnc-form-look` (`room_for`, `line`; `window` uzima vecu od sirine izgleda i potrebne), redak kopije ga trazi kroz `qnc-work-progress-view` `bars_marked`. Kutija rada u AI Media Assistu i preglednik direktorija nisu mijenjani. Provjereno na izoliranoj kopiji baze: 540 ostaje 540, a prozor kojem je izgled za probu dao 360 prosirio se na 427. Na pravom uvozu s dugim nazivom jos ne. Testovi (release): `qnc-form-look` (2, novi `a_window_grows_for_a_long_line_and_never_shrinks_back`), `qnc-work-progress-view`, `qnc-ai-card-ingest`.
+Pravilo 2026-12-25 (korisnik: "s-story je kod novinara a story kod montažera"; "to je jedna predmontaža priče"; "novinar ne može poslati u montažerov story, može mu poslati, ali montažer određuje hoće li ga učitati u m-story ili story ili će ga pogledati u s-story formi, na taj način smo zaštitili montažu"; o Wrap timelineu: "u wrap timeline ima proporcionalnu vremensku dimenziju... nema potrebe skrolati timeline"): u 3a upisan odjeljak "S-Story, M-Story i Story"; u "Jedna forma, segmenti" (2026-12-02) promijenjeni dijelovi koji su rekli suprotno (slanja nema, scenarij i prica su jedan zapis, otvoren najvise jedan segment). Da poslano ostaje kakvo je poslano je prijedlog koji je korisnik prihvatio. Nacrtano i isprobano samo u HTML skici (`docs/uzori/stil-2/qnc-stil-2.html`, nije u gitu); preklopnika i Wrap timelinea u stvarnom vremenu u danasnjem Storyju nema. Kod nije mijenjan.
