@@ -74,6 +74,8 @@ pub struct FormLook {
     taken: RefCell<Option<String>>,
     note: String,
     sized: std::cell::Cell<Option<egui::Vec2>>,
+    /// The widest window the form's lines have needed so far ([`FormLook::room_for`]).
+    widest: std::cell::Cell<f32>,
 }
 
 /// The look file of `form` under `root`.
@@ -153,6 +155,7 @@ impl FormLook {
             taken: RefCell::new(None),
             note: String::new(),
             sized: std::cell::Cell::new(None),
+            widest: std::cell::Cell::new(0.0),
         })
     }
 
@@ -261,11 +264,36 @@ impl FormLook {
     /// The window's size from the look's values `width` and `height` (a form whose window has
     /// another size while it shows another thing, user 2026-11-22: the folder chooser).
     pub fn window_of(&self, ctx: &egui::Context, extra: f32, (width, height): (&str, &str)) {
-        let size = egui::vec2(self.get(width), self.get(height));
+        let mut size = egui::vec2(self.get(width), self.get(height));
+        if width == "window_width" {
+            size.x = size.x.max(self.widest.get());
+        }
         if self.sized.get() != Some(size) {
             self.sized.set(Some(size));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size + egui::vec2(0.0, extra)));
         }
+    }
+
+    /// Room for a line `width` wide from the left edge of `ui`: a window too narrow for it grows
+    /// (at most to the screen's width) and never shrinks back while it is open (user 2026-12-25:
+    /// "samo se proširuje, ne vraća se ako je tekst kraći"). [`FormLook::window`] gives the size.
+    pub fn room_for(&self, ui: &egui::Ui, width: f32) {
+        let around = ui.ctx().screen_rect().width() - ui.max_rect().width();
+        let most = ui.ctx().input(|input| input.viewport().monitor_size).map_or(f32::INFINITY, |monitor| monitor.x);
+        let needed = (around + width).ceil().min(most);
+        if needed > self.widest.get() {
+            self.widest.set(needed);
+            if needed > self.get("window_width") {
+                ui.ctx().request_repaint();
+            }
+        }
+    }
+
+    /// A text on one line, never wrapped; the window gets the room it needs.
+    pub fn line(&self, ui: &mut egui::Ui, text: egui::RichText) -> egui::Response {
+        let text = egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body);
+        self.room_for(ui, text.size().x);
+        ui.add(egui::Label::new(text).extend())
     }
 
     /// The form's body in a panel of colour `fill` with the look's four margins (`margin_left`,
@@ -411,6 +439,48 @@ mod tests {
         assert!(look.apply(&mut serde_json::json!({})).is_err(), "a pointer the contract lacks is an error");
         assert!(FormLook::load(&root, "probe", &["margin", "gap"]).is_err(), "a key the file lacks is an error");
         assert!(FormLook::load(&root, "other", &[]).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_window_grows_for_a_long_line_and_never_shrinks_back() {
+        let root = std::env::temp_dir().join(format!("qnc-form-look-wide-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("contracts/ui/forms")).unwrap();
+        let value = |key: &str, value: f32| Value { key: key.into(), label: key.into(), value, min: 0.0, max: 1400.0, step: 1.0, pointer: None };
+        let file = File { form: "wide".into(), values: vec![value("window_width", 540.0), value("window_height", 300.0)] };
+        std::fs::write(look_file(&root, "wide"), serde_json::to_string(&file).unwrap()).unwrap();
+        let look = FormLook::load(&root, "wide", &["window_width", "window_height"]).unwrap();
+        let ctx = egui::Context::default();
+        let (mut width, mut rows) = (540.0, 0);
+        let mut frame = |text: &str| {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 300.0))), ..Default::default() };
+            let output = ctx.run(input, |ctx| {
+                look.window(ctx, 0.0);
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let line = look.line(ui, egui::RichText::new(text));
+                    rows = (line.rect.height() / ui.text_style_height(&egui::TextStyle::Body)).round() as i32;
+                });
+            });
+            for command in &output.viewport_output[&egui::ViewportId::ROOT].commands {
+                if let egui::ViewportCommand::InnerSize(size) = command {
+                    width = size.x;
+                }
+            }
+            (width, rows)
+        };
+        assert_eq!(frame("short"), (540.0, 1), "it opens at its own width");
+        assert_eq!(frame("short"), (540.0, 1), "a short line asks for nothing");
+        let long = "a long name of a clip ".repeat(8);
+        for _ in 0..3 {
+            frame(&long);
+        }
+        let (grown, rows) = frame(&long);
+        assert!(grown > 540.0, "a long line widens the window ({grown})");
+        assert_eq!(rows, 1, "the line stays one line");
+        assert_eq!(frame(&long).0, grown, "it grows as much as the line needs, no more");
+        frame("short");
+        assert_eq!(frame("short").0, grown, "a shorter line does not take the width back");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

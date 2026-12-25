@@ -329,7 +329,7 @@ impl eframe::App for Window {
                 Phase::Waiting | Phase::Choosing => text("card_ingest.waiting"),
                 Phase::Selecting | Phase::Making => text("card_ingest.running"),
             };
-            let title = ui.label(RichText::new(title).size(theme.font_ui + look.get("title_size")).color(theme.text).strong());
+            let title = look.line(ui, RichText::new(title).size(theme.font_ui + look.get("title_size")).color(theme.text).strong());
             look.mark(ui, title.rect, "title_size", Grows::Up);
             let mut sub = Vec::new();
             if !self.label.is_empty() {
@@ -342,7 +342,7 @@ impl eframe::App for Window {
                 sub.push(said.clone());
             }
             if !sub.is_empty() {
-                let sub = ui.label(RichText::new(sub.join("   ·   ")).size(theme.font_ui + look.get("subtitle_size")).color(theme.text_muted));
+                let sub = look.line(ui, RichText::new(sub.join("   ·   ")).size(theme.font_ui + look.get("subtitle_size")).color(theme.text_muted));
                 look.mark(ui, sub.rect, "subtitle_size", Grows::Up);
             }
             look.space(ui, "header_gap");
@@ -355,9 +355,9 @@ impl eframe::App for Window {
                         (Some(base), 0) => fill("card_ingest.already_imported", &[("camera", &card.camera), ("base", base)]),
                         (Some(base), new) => fill("card_ingest.already_imported_new", &[("camera", &card.camera), ("base", base), ("new", &new.to_string())]),
                     };
-                    ui.label(RichText::new(line).color(theme.text).strong());
+                    look.line(ui, RichText::new(line).color(theme.text).strong());
                 }
-                ui.label(RichText::new(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])).color(theme.text_muted));
+                look.line(ui, RichText::new(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])).color(theme.text_muted));
                 if status.phase == Phase::Selecting {
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -379,11 +379,11 @@ impl eframe::App for Window {
                 }
                 if progress.statements > 0 {
                     look.space(ui, "after_bars_gap");
-                    ui.label(RichText::new(fill("card_ingest.statements", &[("statements", &progress.statements.to_string())])).color(theme.text_muted));
+                    look.line(ui, RichText::new(fill("card_ingest.statements", &[("statements", &progress.statements.to_string())])).color(theme.text_muted));
                 }
                 if progress.failed > 0 {
                     look.space(ui, "after_bars_gap");
-                    ui.label(RichText::new(fill("card_ingest.failed", &[("failed", &progress.failed.to_string())])).color(theme.danger));
+                    look.line(ui, RichText::new(fill("card_ingest.failed", &[("failed", &progress.failed.to_string())])).color(theme.danger));
                 }
             });
             // The base's name, place and description (user 2026-11-16).

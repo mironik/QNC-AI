@@ -130,6 +130,12 @@ pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>
         x_at: look.get("bar_x_at"),
     };
     let (left, right, top) = (ui.cursor().left(), ui.cursor().left() + ui.available_width(), ui.cursor().top());
+    // What the import is at stands on one line; the window grows for it (user 2026-12-25).
+    if let Some(under) = under {
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let line = ui.painter().layout_no_wrap(under.line.clone(), font, ink);
+        look.room_for(ui, measures.track_from + line.size().x);
+    }
     let stop = bars_with(ui, progress, under, ink, time_of, &measures);
     if look.editing() && !progress.bars().is_empty() {
         let m = measures;
