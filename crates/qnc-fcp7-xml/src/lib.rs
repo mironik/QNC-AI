@@ -1,14 +1,15 @@
 //! The story as a Final Cut Pro 7 XML sequence (`xmeml` version 5; user 2026-10-24: Export to
-//! XML, read by Premiere, Resolve and Avid tools). From the flat program playlist: the picture
-//! of the segments on V1, the covers on V2, A1 and A2 on audio tracks 1 and 2, each piece with
-//! its source channel and level; contiguous pieces of one clip are one clip item. Every clip is
-//! one file, the camera original at its path on this computer, with its start timecode. It
+//! XML, read by Premiere, Resolve and Avid tools), so that the edit can go on in another program.
+//! From the layers of the story, never from the flat playlist of the player (user 2026-12-25):
+//! every picture and sound track of the story is a track here, its clips whole. The picture of a
+//! segment lies on V1 under its covers on V2 too. Every clip
+//! is one file, the camera original at its path on this computer, with its start timecode. It
 //! reads and writes no file; it only makes the text.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use qnc_program_playlist::{FlatProgramPlaylist, ProgramVideoLayer};
+use qnc_program_playlist::{LayerClip, ProgramLayers};
 
 pub const MODULE_ID: &str = "qnc.module.fcp7-xml";
 
@@ -28,68 +29,11 @@ pub struct ClipFile {
     pub audio_sample_rate: u32,
 }
 
-/// One piece on a track: record and source frames, the source channel for sound, its level.
-#[derive(Debug, Clone, PartialEq)]
-struct Piece {
-    clip_id: String,
-    record: (i64, i64),
-    source: (i64, i64),
-    channel: u16,
-    level_db: i8,
-}
-
-/// The tracks of the program: V1 (segments), V2 (covers), A1, A2.
-fn tracks(playlist: &FlatProgramPlaylist) -> [Vec<Piece>; 4] {
-    let mut tracks: [Vec<Piece>; 4] = Default::default();
-    for item in &playlist.items {
-        let record = (item.record_range.in_frame, item.record_range.out_frame);
-        for source in &item.sources {
-            let piece = |channel: u16, level_db: i8| Piece {
-                clip_id: source.clip_id.clone(),
-                record,
-                source: (source.source_range.source_in, source.source_range.source_out),
-                channel,
-                level_db,
-            };
-            match source.video_layer {
-                Some(ProgramVideoLayer::Base) => push(&mut tracks[0], piece(0, 0)),
-                Some(ProgramVideoLayer::Cover) => push(&mut tracks[1], piece(0, 0)),
-                _ => {}
-            }
-            for route in &source.audio_routes {
-                if let Some(track) = tracks.get_mut(2 + usize::from(route.output_channel)).filter(|_| route.output_channel < 2) {
-                    push(track, piece(route.source_channel, route.level_db));
-                }
-            }
-        }
-    }
-    tracks
-}
-
-/// Adds a piece, joined to an earlier one that goes on in the same clip (under a crossfade two
-/// pieces of a track run side by side, so it is not always the last one).
-fn push(track: &mut Vec<Piece>, piece: Piece) {
-    let goes_on = |last: &Piece| {
-        last.clip_id == piece.clip_id
-            && last.record.1 == piece.record.0
-            && last.source.1 == piece.source.0
-            && last.channel == piece.channel
-            && last.level_db == piece.level_db
-    };
-    let from = track.len().saturating_sub(2);
-    if let Some(last) = track[from..].iter_mut().rev().find(|last| goes_on(last)) {
-        last.record.1 = piece.record.1;
-        last.source.1 = piece.source.1;
-        return;
-    }
-    track.push(piece);
-}
-
 /// A track holds one clip item at a time (FCP7 XML; Resolve and Edius drop or refuse overlapping
-/// items). Where the next piece starts under the last one (an A2 crossfade, a J or an L) the
+/// items). Where the next piece starts under the last one (a J or an L) the
 /// last is cut where the next starts: a clean cut, no transition (Edius played no sound in an
 /// item after a cross fade, 2026-10-25).
-fn without_overlaps(mut pieces: Vec<Piece>) -> Vec<Piece> {
+fn without_overlaps(mut pieces: Vec<LayerClip>) -> Vec<LayerClip> {
     pieces.sort_by_key(|piece| piece.record.0);
     for index in 1..pieces.len() {
         let next_start = pieces[index].record.0;
@@ -110,20 +54,19 @@ fn without_overlaps(mut pieces: Vec<Piece>) -> Vec<Piece> {
     pieces
 }
 
-/// The text of the sequence `name` of the program, its clips' files by clip id.
+/// The text of the sequence `name` of the story, its clips' files by clip id.
 /// `start_timecode` (HH:MM:SS:FF, the project's setting) is the timecode of the sequence's first
 /// frame.
 /// `sample_rate` is the project's sound.
 pub fn sequence(
     name: &str,
-    playlist: &FlatProgramPlaylist,
+    layers: &ProgramLayers,
     files: &BTreeMap<String, ClipFile>,
     start_timecode: &str,
     sample_rate: u32,
 ) -> Result<String, String> {
-    let rate = rate(playlist.program_timebase.fps_num, playlist.program_timebase.fps_den);
+    let rate = rate(layers.timebase.fps_num, layers.timebase.fps_den);
     let start_frame = timecode_frame(start_timecode, rate_fps(&rate))?;
-    let [v1, v2, a1, a2] = tracks(playlist);
     let (width, height) = files.values().next().map_or((1920, 1080), |file| (file.width, file.height));
     let mut ids = BTreeMap::new();
     for (index, clip_id) in files.keys().enumerate() {
@@ -133,25 +76,26 @@ pub fn sequence(
     let mut item = 0usize;
     let w = &mut out;
     writeln!(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE xmeml>\n<xmeml version=\"5\">").ok();
-    writeln!(w, "<sequence id=\"sequence-1\">\n<name>{}</name>\n<duration>{}</duration>\n{rate}", escape(name), playlist.duration_frames).ok();
+    writeln!(w, "<sequence id=\"sequence-1\">\n<name>{}</name>\n<duration>{}</duration>\n{rate}", escape(name), layers.duration_frames).ok();
     writeln!(w, "<timecode>{rate}<string>{start_timecode}</string><frame>{start_frame}</frame><displayformat>NDF</displayformat></timecode>").ok();
     writeln!(w, "<media>\n<video>\n<format><samplecharacteristics>{rate}<width>{width}</width><height>{height}</height></samplecharacteristics></format>").ok();
-    for track in [&v1, &v2] {
+    for track in &layers.pictures {
         writeln!(w, "<track>").ok();
         for piece in track {
             item += 1;
-            clip_item(w, item, piece, &rate, files, &ids, None)?;
+            clip_item(w, item, piece, &rate, files, &ids, false)?;
         }
         writeln!(w, "</track>").ok();
     }
     writeln!(w, "</video>\n<audio>\n<numOutputChannels>2</numOutputChannels>").ok();
     writeln!(w, "<format><samplecharacteristics><depth>24</depth><samplerate>{sample_rate}</samplerate></samplecharacteristics></format>").ok();
     writeln!(w, "<outputs><group><index>1</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>1</index></channel></group><group><index>2</index><numchannels>1</numchannels><downmix>0</downmix><channel><index>2</index></channel></group></outputs>").ok();
-    for (output, track) in [(1, a1), (2, a2)] {
+    for sound in &layers.sounds {
+        let output = sound.output_channel + 1;
         writeln!(w, "<track>").ok();
-        for piece in &without_overlaps(track) {
+        for piece in &without_overlaps(sound.clips.clone()) {
             item += 1;
-            clip_item(w, item, piece, &rate, files, &ids, Some(output))?;
+            clip_item(w, item, piece, &rate, files, &ids, true)?;
         }
         writeln!(w, "<outputchannelindex>{output}</outputchannelindex>\n</track>").ok();
     }
@@ -162,11 +106,11 @@ pub fn sequence(
 fn clip_item(
     w: &mut String,
     item: usize,
-    piece: &Piece,
+    piece: &LayerClip,
     rate: &str,
     files: &BTreeMap<String, ClipFile>,
     ids: &BTreeMap<String, (String, std::cell::Cell<bool>)>,
-    audio: Option<u16>,
+    audio: bool,
 ) -> Result<(), String> {
     let file = files.get(&piece.clip_id).ok_or_else(|| format!("no file for clip {}", piece.clip_id))?;
     let (id, written) = ids.get(&piece.clip_id).ok_or("no file id")?;
@@ -177,7 +121,7 @@ fn clip_item(
     } else {
         file_element(w, id, file, rate);
     }
-    if audio.is_some() {
+    if audio {
         writeln!(w, "<sourcetrack><mediatype>audio</mediatype><trackindex>{}</trackindex></sourcetrack>", piece.channel + 1).ok();
         // No level filter: Edius 2026-10-25 read the FCP7 level as something else (covers
         // silent) and applied none in dB; the level stays in the story and the MXF exports.
@@ -252,51 +196,38 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use qnc_program_playlist::*;
+    use qnc_program_playlist::{FrameTimebase, SoundLayer};
 
-    fn source(clip: &str, layer: Option<ProgramVideoLayer>, routes: Vec<ProgramAudioRoute>, range: (i64, i64)) -> FlatProgramSource {
-        FlatProgramSource {
-            source_id: format!("{clip}:{layer:?}"),
-            clip_id: clip.into(),
-            virtual_shot_id: String::new(),
-            media: MediaRef { clip_id: clip.into(), media_uri: format!("qnc://local/source/card/file/{clip}.mxf") },
-            source_range: FrameRange { source_in: range.0, source_out: range.1, timebase: FrameTimebase { fps_num: 50, fps_den: 1 } },
-            source_duration_frames: 1000,
-            video_layer: layer,
-            source_video_format: None,
-            audio_routes: routes,
-            source_audio_channels: 4,
-            source_audio_format: None,
-            source_timecode_start: Some(0),
-        }
+    fn clip(id: &str, clip: &str, record: (i64, i64), source_in: i64, channel: u16) -> LayerClip {
+        LayerClip { id: id.into(), clip_id: clip.into(), record, source: (source_in, source_in + record.1 - record.0), channel }
     }
 
-    fn route(source_channel: u16, output_channel: u16, level_db: i8) -> ProgramAudioRoute {
-        ProgramAudioRoute { source_channel, output_channel, level_db, fade_in: None, fade_out: None, level_ramp: None }
+    fn file(name: &str) -> ClipFile {
+        ClipFile { name: name.into(), path: format!("D:/Clip/{name} 1.MXF").into(), duration_frames: 1000, timecode_start: Some(90_000), width: 1920, height: 1080, audio_channels: 4, audio_sample_rate: 48000 }
     }
 
     #[test]
-    fn segments_go_on_v1_and_a1_covers_on_v2_and_a2_and_pieces_of_one_clip_join() {
-        let item = |record: (i64, i64), sources| FlatProgramItem { item_id: format!("{record:?}"), record_range: ProgramFrameRange::new(record.0, record.1).unwrap(), sources };
-        let playlist = FlatProgramPlaylist {
-            playlist_id: "p".into(),
-            project_id: "p".into(),
-            revision: 1,
-            program_timebase: FrameTimebase { fps_num: 50, fps_den: 1 },
-            audio_layout: ProgramAudioLayout::discrete(2).unwrap(),
+    fn every_layer_is_a_track_and_a_segment_lies_whole_under_its_cover() {
+        let layers = ProgramLayers {
+            timebase: FrameTimebase { fps_num: 50, fps_den: 1 },
             duration_frames: 200,
-            items: vec![
-                item((0, 100), vec![source("a", Some(ProgramVideoLayer::Base), vec![], (10, 110)), source("a", None, vec![route(1, 0, 6)], (10, 110))]),
-                item((100, 150), vec![source("a", Some(ProgramVideoLayer::Base), vec![], (110, 160)), source("a", None, vec![route(1, 0, 6)], (110, 160)), source("b", Some(ProgramVideoLayer::Cover), vec![route(0, 1, 0)], (0, 50))]),
-                item((150, 200), vec![]),
+            // A third picture and sound track are only more entries.
+            pictures: vec![vec![clip("s", "a", (0, 150), 10, 0)], vec![clip("c", "b", (100, 150), 0, 0)], vec![clip("d", "b", (110, 120), 300, 0)]],
+            sounds: vec![
+                SoundLayer { output_channel: 0, clips: vec![clip("s", "a", (0, 150), 10, 1)] },
+                SoundLayer { output_channel: 1, clips: vec![clip("c", "b", (100, 150), 0, 0)] },
+                SoundLayer { output_channel: 1, clips: vec![clip("d", "b", (110, 120), 300, 2)] },
             ],
+            media: BTreeMap::new(),
         };
-        let file = |name: &str| ClipFile { name: name.into(), path: format!("D:/Clip/{name} 1.MXF").into(), duration_frames: 1000, timecode_start: Some(90_000), width: 1920, height: 1080, audio_channels: 4, audio_sample_rate: 48000 };
         let files = BTreeMap::from([("a".to_string(), file("a")), ("b".to_string(), file("b"))]);
-        let xml = sequence("Story & co", &playlist, &files, "10:00:00:00", 48000).unwrap();
+        let xml = sequence("Story & co", &layers, &files, "10:00:00:00", 48000).unwrap();
         assert!(xml.contains("<string>10:00:00:00</string><frame>1800000</frame>"), "the start timecode of the sequence");
-        assert_eq!(xml.matches("<clipitem").count(), 4, "V1 a, V2 b, A1 a, A2 b: {xml}");
-        assert!(xml.contains("<start>0</start><end>150</end><in>10</in><out>160</out>"), "a goes on: one item");
+        assert_eq!(xml.matches("<track>").count(), 6);
+        assert_eq!(xml.matches("<clipitem ").count(), 6);
+        let v1 = xml.split("<track>").nth(1).unwrap();
+        assert!(v1.contains("<start>0</start><end>150</end><in>10</in><out>160</out>"), "the segment goes on under its cover: {v1}");
+        assert_eq!(xml.matches("<outputchannelindex>2</outputchannelindex>").count(), 2, "A2 and A3 are heard on output 2");
         assert!(xml.contains("<trackindex>2</trackindex>"), "A1 is channel 2 of a");
         assert!(!xml.contains("audiolevels"), "no level filter");
         assert!(xml.contains("file://localhost/D:/Clip/a%201.MXF"));
@@ -308,16 +239,14 @@ mod tests {
     /// Edius and Resolve 2026-10-25: two A2 items side by side under a crossfade; one channel
     /// track of a file that said it had one track of four. Then Edius: no transitions, clean cuts.
     #[test]
-    fn an_a2_crossfade_is_a_clean_cut_and_every_channel_is_its_own_track() {
-        let piece = |clip: &str, record: (i64, i64), source: (i64, i64)| Piece { clip_id: clip.into(), record, source, channel: 1, level_db: 0 };
-        let pieces = without_overlaps(vec![piece("b", (182, 359), (31, 208)), piece("a", (0, 186), (54, 240))]);
+    fn sounds_over_each_other_are_a_clean_cut_and_every_channel_is_its_own_track() {
+        let pieces = without_overlaps(vec![clip("b", "b", (182, 359), 31, 1), clip("a", "a", (0, 186), 54, 1)]);
         assert_eq!(pieces[0].record, (0, 182), "the last is cut where the next starts");
         assert_eq!(pieces[0].source, (54, 236));
         assert_eq!(pieces[1].record, (182, 359));
 
-        let file = ClipFile { name: "a".into(), path: "D:/a.MXF".into(), duration_frames: 1000, timecode_start: None, width: 1920, height: 1080, audio_channels: 4, audio_sample_rate: 48000 };
         let mut text = String::new();
-        file_element(&mut text, "file-1", &file, &rate(50, 1));
+        file_element(&mut text, "file-1", &file("a"), &rate(50, 1));
         assert_eq!(text.matches("<channelcount>1</channelcount>").count(), 4);
         assert!(text.contains("<samplerate>48000</samplerate></samplecharacteristics>"));
         assert!(text.contains("<sourcechannel>4</sourcechannel>"));

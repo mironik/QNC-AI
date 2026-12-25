@@ -22,6 +22,7 @@ qnc-fcp7-xml.workspace = true
 qnc-media-stream.workspace = true
 qnc-player-input.workspace = true
 qnc-program-input.workspace = true
+qnc-program-playlist.workspace = true
 qnc-player-clip-content.workspace = true
 qnc-script-db.workspace = true
 qnc-newsroom-sheet-db.workspace = true

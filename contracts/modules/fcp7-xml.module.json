@@ -32,7 +32,7 @@
   "state_policy": "stateless",
   "database_write_policy": "no_db_writes",
   "runtime_crate": "qnc-fcp7-xml",
-  "input": "The story's flat program playlist and each clip's original file (path on this computer, length, start timecode, picture size, sound channels).",
-  "output": "The text of a Final Cut Pro 7 XML (xmeml 5) sequence: segments on V1 and A1, covers on V2 and A2, source channel and level per piece, contiguous pieces of a clip joined, every clip one file.",
-  "specification": "User 2026-10-24: Export to XML (FCP7) into the project export folder."
+  "input": "The layers of the edited story (every picture and sound track with its clips whole; never the flat playlist of the player) and each clip's original file (path on this computer, length, start timecode, picture size, sound channels).",
+  "output": "The text of a Final Cut Pro 7 XML (xmeml 5) sequence: one track per layer, segments on V1 (under their covers too) and A1, covers on V2 and A2, the source channel per sound, every clip one file.",
+  "specification": "User 2026-10-24: Export to XML (FCP7) into the project export folder. User 2026-12-25: the XML goes from the layers."
 }

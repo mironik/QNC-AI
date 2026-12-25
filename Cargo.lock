@@ -5081,6 +5081,7 @@ dependencies = [
  "qnc-prerender-launch",
  "qnc-program-db",
  "qnc-program-input",
+ "qnc-program-playlist",
  "qnc-program-render",
  "qnc-script-db",
  "qnc-script-draft",

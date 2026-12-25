@@ -44,6 +44,16 @@ pub fn load_pieces(
     clips: &PlayerClipInputs<'_>,
     pieces: &[PieceInput],
 ) -> Result<ProgramInput, String> {
+    Ok(pieces_with_story(target, project_id, clips, pieces)?.0)
+}
+
+/// The program of the parts and the story it was made flat from.
+fn pieces_with_story(
+    target: &ProjectDbTarget,
+    project_id: &str,
+    clips: &PlayerClipInputs<'_>,
+    pieces: &[PieceInput],
+) -> Result<(ProgramInput, ProgramPlaylistBuildInput), String> {
     let first = pieces.first().ok_or(qnc_ui_text::text("story.msg.program_is_empty"))?;
     let mut resolver = PreparedResolver { clips, prepared: BTreeMap::new(), story_rate: (0, 1) };
     let input = resolver.prepared(&first.clip_id)?;
@@ -87,7 +97,8 @@ pub fn load_pieces(
     let mut playlist = build_flat_program_playlist(&build, &mut resolver)?;
     apply_joins(&mut playlist, &segments, rate, crossfade)?;
     playlist.validate().map_err(|error| error.message)?;
-    ProgramInput::new(playlist, resolver.prepared).map_err(|error| error.to_string())
+    let program = ProgramInput::new(playlist, resolver.prepared).map_err(|error| error.to_string())?;
+    Ok((program, build))
 }
 
 /// A part as a compound segment keeps it: `own` the rate of its clip, `sound` its A1.
@@ -109,6 +120,20 @@ pub fn compound_part(piece: &PieceInput, own: (u32, u32), sound: (u16, i8, bool)
         picture_tail: piece.picture_tail,
         level_keys: piece.level_keys.iter().map(|(frame, db10)| qnc_program_db::LevelKey { frame: *frame, db10: *db10 }).collect(),
         smooth: piece.smooth.clone(),
+    }
+}
+
+/// The program of the parts with its layers, as `layered_loader` gives those of a story.
+pub fn layered_pieces_loader(
+    target: ProjectDbTarget,
+    project_id: String,
+    pieces: Vec<PieceInput>,
+) -> impl FnOnce(&qnc_player_input::InputReader, &str) -> Result<(ProgramInput, ProgramLayers), String> + Send + 'static {
+    move |reader, workspace_db_uri| {
+        with_session(reader, workspace_db_uri, |clips| {
+            let (program, story) = pieces_with_story(&target, &project_id, clips, &pieces)?;
+            with_layers(clips, program, &story)
+        })
     }
 }
 

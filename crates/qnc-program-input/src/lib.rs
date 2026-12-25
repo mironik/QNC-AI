@@ -16,8 +16,8 @@ use qnc_program_db::{ProgramCover, ProgramSegment, StoryReader};
 use qnc_media_metadata::{MediaRepresentation, StreamDetails};
 use qnc_player_input::{PreparedInput, ProgramInput, StreamLayout};
 use qnc_program_playlist::{
-    build_flat_program_playlist, build_program_frame_window, FrameRange, FrameTimebase, MediaRef,
-    ProbedAudioFormat, ProbedVideoFormat, ProgramAudioLayout, ProgramCoverInput, ProgramFrameRange,
+    build_flat_program_playlist, build_program_frame_window, program_layers, FrameRange, FrameTimebase, MediaRef,
+    ProbedAudioFormat, ProbedVideoFormat, ProgramAudioLayout, ProgramCoverInput, ProgramFrameRange, ProgramLayers,
     ProgramMediaResolver, ProgramPlaylistBuildInput, ProgramSegmentInput, ResolvedProgramMedia,
     ScanMode,
 };
@@ -46,11 +46,11 @@ impl PlayerClipInputs<'_> {
 
 /// Every clip of the program under one read of the project settings, checked
 /// unchanged at the end.
-fn with_session(
+fn with_session<T>(
     reader: &qnc_player_input::InputReader,
     workspace_db_uri: &str,
-    build: impl FnOnce(&PlayerClipInputs) -> Result<ProgramInput, String>,
-) -> Result<ProgramInput, String> {
+    build: impl FnOnce(&PlayerClipInputs) -> Result<T, String>,
+) -> Result<T, String> {
     let session = reader.session(workspace_db_uri).map_err(|error| error.to_string())?;
     let program = build(&PlayerClipInputs { session: &session })?;
     session.finish().map_err(|error| error.to_string())?;

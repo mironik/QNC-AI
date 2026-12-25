@@ -1,7 +1,8 @@
 //! Export of the active project's story (user 2026-10-24). `--xml`: the story as a Final Cut
 //! Pro 7 XML sequence in the project's export folder (`export.directory`), the camera
-//! originals as its files. The story is read as the player reads it (project database ->
-//! program input); media and the project database are only read; the one file written is the
+//! originals as its files. The XML goes from the layers of the edited story, every track with its clips
+//! whole (user 2026-12-25), the files below from the program the player plays (project database
+//! -> program input); media and the project database are only read; the one file written is the
 //! export, inside the export folder. Its last line is the path written, or the error.
 //!
 //! `--express`: the story's prerender put together without rendering again (`qnc-unit-join`),
@@ -74,9 +75,10 @@ fn run() -> Result<PathBuf> {
     // Every cover's A2 on its own within the project's loudness rule (user 2026-10-24).
     let loudness = settings.audio_loudness().map_err(|e| e.to_string())?;
     let rule = qnc_program_input::CoverRule { target_lufs: loudness.a2_lufs, tolerance_lu: loudness.tolerance_lu, limit_dbtp: loudness.true_peak_dbtp };
-    let program = match what.as_str() {
-        "--draft" => draft_program(&reader, &settings, &target, &inputs)?,
-        _ => qnc_program_input::loader(target.clone(), settings.project_id.clone(), Some(rule))(&inputs, &settings.workspace_db_uri)?,
+    let (program, layers) = match what.as_str() {
+        "--draft" => draft_program(&reader, &settings, &target, &inputs).map(|(program, layers)| (program, Some(layers)))?,
+        "--xml" => qnc_program_input::layered_loader(target.clone(), settings.project_id.clone())(&inputs, &settings.workspace_db_uri).map(|(program, layers)| (program, Some(layers)))?,
+        _ => (qnc_program_input::loader(target.clone(), settings.project_id.clone(), Some(rule))(&inputs, &settings.workspace_db_uri)?, None),
     };
 
     let bindings = qnc_source_bindings::load(&root)?;
@@ -97,39 +99,34 @@ fn run() -> Result<PathBuf> {
         // From the camera originals, never the prerender (user 2026-10-24).
         return deliver(&settings, &program, delivery, &qnc_work_settings::export_file_name(id), None, &target, &project_dir, &folder, roots);
     }
+    let layers = layers.ok_or("no layers of the story")?;
     let mut files = BTreeMap::new();
-    for (clip_id, input) in &program.clips {
-        let sources: Vec<_> = program.playlist.items.iter().flat_map(|item| &item.sources).filter(|source| &source.clip_id == clip_id).collect();
-        // The original: the media the sound plays from (the import's copy of it when there
-        // is one), else the saved original.
-        let uri = sources
-            .iter()
-            .find(|source| source.video_layer.is_none())
-            .map(|source| source.media.media_uri.clone())
-            .unwrap_or_else(|| input.snapshot.binding.original_uri.clone());
+    for (clip_id, media) in &layers.media {
+        // The original: the media the sound plays from (the import's copy of it when there is one).
+        let uri = &media.audio_media.media_uri;
         // A clip whose card is not attached here is written offline by its path on the card
         // (audit 2026-11-22: one missing clip failed the whole XML); the editing program links
         // it again by its name.
-        let path = match local_path(&roots, &uri) {
+        let path = match local_path(&roots, uri) {
             Ok(path) => path,
             Err(error) => {
-                let offline = SourceReference::from_uri(&uri).map(|reference| PathBuf::from(reference.relative_path())).map_err(|e| e.to_string())?;
+                let offline = SourceReference::from_uri(uri).map(|reference| PathBuf::from(reference.relative_path())).map_err(|e| e.to_string())?;
                 qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("export xml offline clip={clip_id} path={} why={error}", offline.display()));
                 eprintln!("qnc-export: {clip_id} is offline ({error})");
                 offline
             }
         };
-        let video = original_picture(clip_id, input)?;
+        let video = original_picture(clip_id, program.clips.get(clip_id).ok_or("no input of a clip")?)?;
         files.insert(
             clip_id.clone(),
             qnc_fcp7_xml::ClipFile {
                 name: path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| clip_id.clone()),
-                duration_frames: sources.iter().map(|source| source.source_duration_frames).max().unwrap_or(0),
-                timecode_start: sources.iter().find_map(|source| source.source_timecode_start),
+                duration_frames: media.duration_frames,
+                timecode_start: media.timecode_start,
                 width: video.map_or(0, |format| format.width),
                 height: video.map_or(0, |format| format.height),
-                audio_channels: sources.iter().map(|source| source.source_audio_channels).max().unwrap_or(0),
-                audio_sample_rate: sources.iter().find_map(|source| source.source_audio_format).map_or(0, |format| format.sample_rate_hz),
+                audio_channels: media.audio_channels,
+                audio_sample_rate: media.audio_format.map_or(0, |format| format.sample_rate_hz),
                 path,
             },
         );
@@ -141,7 +138,7 @@ fn run() -> Result<PathBuf> {
         "--draft" => format!("{name}_draft"),
         _ => format!("{name}_{}", program.playlist.revision),
     };
-    let text = qnc_fcp7_xml::sequence(&settings.project_name, &program.playlist, &files, &start, rate)?;
+    let text = qnc_fcp7_xml::sequence(&settings.project_name, &layers, &files, &start, rate)?;
     let path = folder.join(format!("{base}.xml"));
     std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path)
@@ -157,7 +154,7 @@ fn draft_program(
     settings: &qnc_work_settings::WorkSettings,
     target: &qnc_db_broker::ProjectDbTarget,
     inputs: &InputReader,
-) -> Result<qnc_player_input::ProgramInput> {
+) -> Result<(qnc_player_input::ProgramInput, qnc_program_playlist::ProgramLayers)> {
     let blocks = qnc_script_db::read(target)?;
     let voices = qnc_script_db::read_voices(target)?;
     let profile = qnc_script_db::read_profile(target)?.ok_or_else(|| qnc_ui_text::text("script.draft_empty").to_string())?;
@@ -177,7 +174,7 @@ fn draft_program(
         clip_id: &qnc_voice_take::clip_id,
     };
     let pieces = qnc_script_draft::draft_pieces(&blocks, &voices, &profile, &rates)?;
-    qnc_program_input::pieces_loader(target.clone(), settings.project_id.clone(), pieces)(inputs, &settings.workspace_db_uri)
+    qnc_program_input::layered_pieces_loader(target.clone(), settings.project_id.clone(), pieces)(inputs, &settings.workspace_db_uri)
 }
 
 /// The picture and sound of the story itself: the frame size of its first picture, its rate,

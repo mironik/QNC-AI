@@ -22,10 +22,12 @@ mod ton_a2;
 mod build;
 mod overlay;
 mod window;
+mod layers;
 mod level_curve;
 
 pub(crate) use build::*;
 pub use a1_joins::{cross_a1, hole_a1, join_a1, A1Join};
+pub use layers::{program_layers, LayerClip, ProgramLayers, SoundLayer};
 pub use overlay::*;
 pub use window::*;
 

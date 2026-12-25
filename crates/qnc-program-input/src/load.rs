@@ -7,7 +7,7 @@ pub fn load_program(
     clips: &PlayerClipInputs<'_>,
     normalize: Option<CoverRule>,
 ) -> Result<ProgramInput, String> {
-    load(target, project_id, clips, None, None, normalize)
+    Ok(load(target, project_id, clips, None, None, normalize)?.0)
 }
 
 /// The A1 of the story under the program window `[in, out)` only (user 2026-10-20: "the
@@ -20,7 +20,7 @@ pub fn load_sound_bed(
     clips: &PlayerClipInputs<'_>,
     window: (u64, u64),
 ) -> Result<ProgramInput, String> {
-    load(target, project_id, clips, Some(window), None, None)
+    Ok(load(target, project_id, clips, Some(window), None, None)?.0)
 }
 
 /// The A1 bed of a window, built where its player is prepared.
@@ -49,6 +49,7 @@ pub fn sound_only(mut playlist: qnc_program_playlist::FlatProgramPlaylist) -> qn
     playlist
 }
 
+/// The program and the edited story it was made flat from.
 pub(crate) fn load(
     target: &ProjectDbTarget,
     project_id: &str,
@@ -56,7 +57,7 @@ pub(crate) fn load(
     window: Option<(u64, u64)>,
     draft: Option<&SoundDraft>,
     normalize: Option<CoverRule>,
-) -> Result<ProgramInput, String> {
+) -> Result<(ProgramInput, ProgramPlaylistBuildInput), String> {
     // One consistent read of the story (external audit 2026-10-17): segments, covers and
     // rate of the same revision, never an old segment with a new cover.
     let snapshot = StoryReader::open(target)?.program_snapshot()?;
@@ -97,12 +98,12 @@ pub(crate) fn load(
             ProgramFrameRange::new(frame(start)?, frame(end)?).map_err(|error| error.message)?;
         playlist = sound_only(build_program_frame_window(&playlist, range)?);
     }
-    let mut input = ProgramInput::new(playlist, resolver.prepared).map_err(|error| error.to_string())?;
+    let mut program = ProgramInput::new(playlist, resolver.prepared).map_err(|error| error.to_string())?;
     // The whole story plays its rendered units (the A1 bed of a Sync plays from its sources). Units that cannot be read leave the story to its sources.
     if window.is_none() {
-        input.prerendered = prerendered(target);
+        program.prerendered = prerendered(target);
     }
-    Ok(input)
+    Ok((program, input))
 }
 
 /// The rendered units of the story's prerender (user 2026-10-12), as their render
@@ -139,6 +140,29 @@ pub fn loader(
         with_session(reader, workspace_db_uri, |clips| load_program(&target, &project_id, clips, normalize))
     }
 }
+/// The program with the layers of the story it was made from (user 2026-12-25: the XML goes from
+/// the layers, not from the flat playlist).
+pub fn layered_loader(
+    target: ProjectDbTarget,
+    project_id: String,
+) -> impl FnOnce(&qnc_player_input::InputReader, &str) -> Result<(ProgramInput, ProgramLayers), String> + Send + 'static {
+    move |reader, workspace_db_uri| {
+        with_session(reader, workspace_db_uri, |clips| {
+            let (program, story) = load(&target, &project_id, clips, None, None, None)?;
+            with_layers(clips, program, &story)
+        })
+    }
+}
+
+/// The layers of `story`, its clips as `program` prepared them.
+pub(crate) fn with_layers(clips: &PlayerClipInputs<'_>, program: ProgramInput, story: &ProgramPlaylistBuildInput) -> Result<(ProgramInput, ProgramLayers), String> {
+    let rate = |value: i64| u32::try_from(value).map_err(|_| qnc_ui_text::text("story.msg.bad_clip_timebase").to_string());
+    let story_rate = (rate(story.program_timebase.fps_num)?, rate(story.program_timebase.fps_den)?);
+    let mut resolver = PreparedResolver { clips, prepared: program.clips.clone(), story_rate };
+    let layers = program_layers(story, &mut resolver)?;
+    Ok((program, layers))
+}
+
 /// The program with the drafted sound of one segment or cover, built where the player
 /// is prepared. Its rendered units still play where the draft does not change them (a
 /// changed unit has another fingerprint and plays from its sources).
@@ -150,6 +174,6 @@ pub fn draft_loader(
 ) -> impl FnOnce(&qnc_player_input::InputReader, &str) -> Result<ProgramInput, String> + Send + 'static
 {
     move |reader, workspace_db_uri| {
-        with_session(reader, workspace_db_uri, |clips| load(&target, &project_id, clips, None, Some(&draft), normalize))
+        with_session(reader, workspace_db_uri, |clips| load(&target, &project_id, clips, None, Some(&draft), normalize).map(|(program, _)| program))
     }
 }

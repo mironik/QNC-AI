@@ -847,3 +847,61 @@ fn a_level_curve_splits_its_items_and_gives_each_route_its_line() {
     let ramp = LevelRamp { from: 10, to: 50, db10_from: 0, db10_to: -200 };
     assert!((ramp.gain_at(50.0) - 0.1).abs() < 1e-6, "-20 dB is a tenth");
 }
+
+/// User 2026-12-25: the XML goes from the layers; the flat playlist drops what is not seen.
+#[test]
+fn the_layers_keep_every_clip_whole_where_the_flat_playlist_cuts_it() {
+    let timebase = tb(50);
+    let mut ton = segment("ton", "tonovi", "a", (0, 100), (50, 150), timebase);
+    let mut off = segment("off", "offovi", "voice", (100, 200), (0, 100), timebase);
+    let mut last = segment("last", "tonovi", "b", (200, 300), (40, 140), timebase);
+    // One cover inside the Ton, one over the cut of the Ton and the Off (given with both).
+    let over = cover("over", "c2", (80, 140), (10, 70), timebase);
+    ton.covers = vec![cover("in", "c1", (20, 60), (5, 45), timebase), over.clone()];
+    off.covers = vec![over];
+    ton.v_tail_frames = 10;
+    last.a1_lead_frames = 6;
+    last.a2_lead_frames = 12;
+    last.v_lead_frames = 8;
+    let input = input(300, vec![ton, off, last]);
+    let mut media = resolver(&["a", "b", "c1", "c2", "voice"], timebase);
+    let layers = program_layers(&input, &mut media).unwrap();
+    let shown = |clips: &[LayerClip]| clips.iter().map(|clip| (clip.id.clone(), clip.record, clip.source)).collect::<Vec<_>>();
+    let is = |id: &str, record: (i64, i64), source: (i64, i64)| (id.to_string(), record, source);
+    assert_eq!(shown(&layers.pictures[0]), [is("ton", (0, 110), (50, 160)), is("last", (192, 300), (32, 140))], "whole under the covers, with the L and J of the picture");
+    assert_eq!(shown(&layers.pictures[1]), [is("in", (20, 60), (5, 45)), is("over", (80, 140), (10, 70))], "a cover over two segments is one clip");
+    assert_eq!(shown(&layers.sounds[0].clips), [is("ton", (0, 100), (50, 150)), is("off", (100, 200), (0, 100)), is("last", (194, 300), (34, 140))]);
+    assert_eq!(shown(&layers.sounds[1].clips), [is("in", (20, 60), (5, 45)), is("over", (80, 140), (10, 70)), is("last", (188, 200), (28, 40))], "the A2 of a Ton goes into the Off");
+
+    // What the player shows at every frame is the top of the layers there.
+    let flat = build_flat_program_playlist(&input, &mut media).unwrap();
+    let at = |clips: &[LayerClip], frame: i64| clips.iter().find(|clip| clip.record.0 <= frame && frame < clip.record.1).map(|clip| (clip.clip_id.clone(), clip.source.0 + frame - clip.record.0));
+    for frame in 0..300 {
+        let item = flat.items.iter().find(|item| item.record_range.in_frame <= frame && frame < item.record_range.out_frame).unwrap();
+        let picture = item.sources.iter().filter(|source| source.has_video()).max_by_key(|source| source.video_layer == Some(ProgramVideoLayer::Cover));
+        let picture = picture.map(|source| (source.clip_id.clone(), source.source_range.source_in + frame - item.record_range.in_frame));
+        assert_eq!(at(&layers.pictures[1], frame).or_else(|| at(&layers.pictures[0], frame)), picture, "frame {frame}");
+    }
+    let hole = flat.items.iter().find(|item| item.record_range.in_frame == 20).unwrap();
+    assert!(!hole.sources.iter().any(|source| source.video_layer == Some(ProgramVideoLayer::Base)), "the flat playlist has nothing under a cover");
+}
+
+#[test]
+fn a_silent_segment_a_hole_and_a_cover_longer_than_its_clip_are_as_edited_in_the_layers() {
+    let timebase = tb(50);
+    let mut first = segment("first", "tonovi", "a", (0, 100), (0, 100), timebase);
+    let mut second = segment("second", "tonovi", "a", (100, 200), (100, 200), timebase);
+    first.a1_tail_frames = -5;
+    second.a1_lead_frames = -10;
+    let mut third = segment("third", "tonovi", "b", (200, 300), (0, 100), timebase);
+    third.a1_off = true;
+    let mut quiet = cover("quiet", "c", (210, 290), (0, 30), timebase);
+    quiet.a2_off = true;
+    third.covers = vec![quiet];
+    let layers = program_layers(&input(300, vec![first, second, third]), &mut resolver(&["a", "b", "c"], timebase)).unwrap();
+    assert_eq!(layers.pictures[0].len(), 3, "two segments of one clip keep the cut between them");
+    assert_eq!(layers.pictures[1][0].record, (210, 240));
+    let a1: Vec<_> = layers.sounds[0].clips.iter().map(|clip| (clip.record, clip.source)).collect();
+    assert_eq!(a1, [((0, 95), (0, 95)), ((110, 200), (110, 200))]);
+    assert!(layers.sounds[1].clips.is_empty());
+}
