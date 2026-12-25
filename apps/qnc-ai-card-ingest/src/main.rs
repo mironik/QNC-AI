@@ -369,12 +369,13 @@ impl eframe::App for Window {
                 // beside a bar stops that function, what is made stays.
                 look.space(ui, "bars_gap");
                 let time_of = |bar: &qnc_card_ingest::Bar| self.done_after.get(bar.function).copied().or(if bar.stopped { None } else { elapsed });
-                let under = status.copying.as_ref().map(|copying| qnc_work_progress_view::Under {
+                let now = status.copying.as_ref().map(|copying| qnc_work_progress_view::Now {
                     function: qnc_card_ingest::IMPORT,
                     share: copying.done_bytes as f32 / copying.total_bytes.max(1) as f32,
                     line: qnc_work_progress_view::copy_line(&copying.clip, copying.checking, copying.done_bytes, copying.total_bytes),
+                    longest: qnc_work_progress_view::copy_line(&copying.clip, true, copying.total_bytes, copying.total_bytes),
                 });
-                if let Some(function) = qnc_work_progress_view::bars_marked(ui, &progress, under.as_ref(), theme.text, &time_of, look) {
+                if let Some(function) = qnc_work_progress_view::bars_marked(ui, &progress, now.as_ref(), theme.text, &time_of, look) {
                     qnc_card_ingest::stop(&self.root, function);
                 }
                 if progress.statements > 0 {

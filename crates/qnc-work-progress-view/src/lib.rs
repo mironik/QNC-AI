@@ -42,17 +42,24 @@ pub fn bars(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: &dyn 
     bars_with(ui, progress, None, ink, time_of, &BarsLook::default())
 }
 
-/// What a function is at now, under its bar: the bar shows this share instead of its clips done
-/// (user 2026-12-25: the import shows the gigabytes and the clip copied).
+/// What a function is at now, on its own row between the bar and the count (user 2026-12-25: "tekst
+/// mora biti u istom redu s UVOZ i brojem koliko od koliko"): the bar shows this share instead of
+/// its clips done.
 #[derive(Clone, Debug)]
-pub struct Under {
+pub struct Now {
     pub function: &'static str,
     pub share: f32,
     pub line: String,
+    /// The longest the line gets for this clip, so the row is made wide enough at once.
+    pub longest: String,
 }
 
-/// As [`bars`], with the measures of `look` and what one function is at.
-pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
+/// The space on both sides of the line of a [`Now`], and the least track beside it.
+const LINE_GAP: f32 = 14.0;
+const TRACK_LEAST: f32 = 134.0;
+
+/// As [`bars`], with the measures of `look` and what one function is at now (`look.track_to` leaves its place).
+pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
     // Every row is laid out in the same columns (user 2026-11-16: "dizajn ti je očajan": the X and
     // the time slid right row by row), at the places the look gives, running or not.
     let mut stop = None;
@@ -70,8 +77,8 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, 
         painter.text(egui::pos2(row.left() + look.name_at, mid), egui::Align2::LEFT_CENTER, text(bar.text), font.clone(), ink);
         let track_rect = egui::Rect::from_min_max(egui::pos2(bar_left, mid - look.bar / 2.0), egui::pos2(bar_right, mid + look.bar / 2.0));
         painter.rect_filled(track_rect, look.bar / 2.0, track);
-        let under = under.filter(|under| under.function == bar.function && !bar.stopped);
-        let share = under.map_or(bar.done as f32 / total, |under| under.share).clamp(0.0, 1.0);
+        let now = now.filter(|now| now.function == bar.function && !bar.stopped);
+        let share = now.map_or(bar.done as f32 / total, |now| now.share).clamp(0.0, 1.0);
         if share > 0.0 {
             let filled = egui::Rect::from_min_max(track_rect.min, egui::pos2(track_rect.left() + track_rect.width() * share, track_rect.bottom()));
             painter.rect_filled(filled, look.bar / 2.0, if bar.stopped { muted } else { done_fill });
@@ -96,9 +103,8 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, 
                 stop = Some(bar.function);
             }
         }
-        if let Some(under) = under {
-            let (row, _) = ui.allocate_exact_size(egui::vec2(width, look.row), egui::Sense::hover());
-            ui.painter_at(row).text(egui::pos2(row.left() + look.track_from, row.top()), egui::Align2::LEFT_TOP, &under.line, font.clone(), muted);
+        if let Some(now) = now {
+            painter.text(egui::pos2(bar_right + LINE_GAP, mid), egui::Align2::LEFT_CENTER, &now.line, font.clone(), muted);
         }
     }
     stop
@@ -116,9 +122,9 @@ pub fn clock(time: Duration) -> String {
 /// The bars with the measures of a form's look (`bar_row`, `bar_thickness`, `bar_x`, and the
 /// places `bar_name_at`, `bar_track_from`, `bar_track_to`, `bar_count_at`, `bar_time_at`,
 /// `bar_x_at`), each column of the first row marked so it can be moved on the form (user 2026-11-16).
-pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &qnc_form_look::FormLook) -> Option<&'static str> {
+pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &qnc_form_look::FormLook) -> Option<&'static str> {
     use qnc_form_look::Grows;
-    let measures = BarsLook {
+    let mut measures = BarsLook {
         row: look.get("bar_row"),
         bar: look.get("bar_thickness"),
         x: look.get("bar_x"),
@@ -130,13 +136,20 @@ pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>
         x_at: look.get("bar_x_at"),
     };
     let (left, right, top) = (ui.cursor().left(), ui.cursor().left() + ui.available_width(), ui.cursor().top());
-    // What the import is at stands on one line; the window grows for it (user 2026-12-25).
-    if let Some(under) = under {
+    // What the import is at stands on its own row; the window grows for it (user 2026-12-25). Every
+    // track ends before that place, and keeps ending there when the line is gone: the window does
+    // not shrink back either.
+    let kept = ui.id().with("qnc-work-line-room");
+    let mut room = ui.data(|data| data.get_temp::<f32>(kept)).unwrap_or(0.0);
+    if let Some(now) = now {
         let font = egui::TextStyle::Body.resolve(ui.style());
-        let line = ui.painter().layout_no_wrap(under.line.clone(), font, ink);
-        look.room_for(ui, measures.track_from + line.size().x);
+        let wide = |line: &String| ui.painter().layout_no_wrap(line.clone(), font.clone(), ink).size().x;
+        room = room.max(wide(&now.line).max(wide(&now.longest)) + LINE_GAP);
+        ui.data_mut(|data| data.insert_temp(kept, room));
+        look.room_for(ui, measures.track_from + TRACK_LEAST + room + measures.track_to);
     }
-    let stop = bars_with(ui, progress, under, ink, time_of, &measures);
+    measures.track_to += room;
+    let stop = bars_with(ui, progress, now, ink, time_of, &measures);
     if look.editing() && !progress.bars().is_empty() {
         let m = measures;
         let (mid, edge) = (top + m.row / 2.0, 4.0);
