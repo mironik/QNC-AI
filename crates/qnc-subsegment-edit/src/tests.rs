@@ -157,7 +157,8 @@ fn the_zoom_of_a_scope_shows_its_in_the_player_and_its_out_and_a_picture_takes_t
     assert_eq!(slot.source_edit_stills[0].strip.as_ref().and_then(|s| s.select.as_ref()).and_then(|s| s.target.clone()), Some("1".to_string()));
 }
 
-/// AGENTS 3a (user 2026-11-26): a part's zoom is `([OUT before][IN]) [SLOT] ([OUT][IN after])`;
+/// AGENTS 3a (user 2026-11-27, "maximalno 3 slike"): a part's zoom is `[IN] [SLOT] [OUT]`, a
+/// neighbour's edge stands in place of IN or OUT only while it is taken;
 /// the M marker (that OUT/IN pair) where it meets a neighbour without a pause; a neighbour's edge
 /// changes its length alone and keeps this part shown.
 #[test]
@@ -170,11 +171,13 @@ fn a_parts_zoom_is_in_slot_out_with_its_m_markers_where_it_meets_a_neighbour() {
     let stills = &zoom.source_edit_stills;
     let target = |index: usize| stills[index].click.as_ref().and_then(|action| action.target.clone());
     let targets: Vec<_> = (0..stills.len()).map(target).collect();
-    assert_eq!(targets, [Some("edge:1:0:1".into()), Some("edge:0:1:1".into()), Some("1".into()), Some("edge:1:1:1".into()), Some("edge:0:2:1".into())]);
+    assert_eq!(targets, [Some("edge:0:1:1".into()), Some("1".into()), Some("edge:1:1:1".into())]);
     let marker = |index: usize| stills[index].elements.as_ref().and_then(|elements| elements.marker.as_ref()).and_then(|marker| marker.action.target.clone());
-    assert_eq!((marker(0).as_deref(), marker(1).as_deref()), (Some("marker:0:1:1"), Some("marker:0:1:1")), "the M under its OUT/IN pair with the part before");
-    assert_eq!((marker(3), marker(4)), (None, None), "a pause after it: no M");
-    assert!(stills[2].live && stills[2].strip.is_some(), "the slot is the player with its strip");
+    assert_eq!(marker(0).as_deref(), Some("marker:0:1:1"), "the M under IN, where the part before meets it");
+    assert_eq!(marker(2), None, "a pause after it: no M");
+    assert!(stills[1].live && stills[1].strip.is_some(), "the slot is the player with its strip");
     let chosen = crate::view::clip_zoom(&view, &pieces, 1, ClipZoomTaken::Neighbour { right: false }, (25, None), |_| None).unwrap();
+    assert_eq!(chosen.source_edit_stills.len(), 3);
+    assert_eq!(chosen.source_edit_stills[0].click.as_ref().and_then(|action| action.target.clone()).as_deref(), Some("edge:1:0:1"), "in place of IN");
     assert!(chosen.source_edit_stills[0].live, "the OUT of the part before chosen: the player in its window");
 }

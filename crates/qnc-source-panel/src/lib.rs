@@ -104,11 +104,27 @@ impl SourcePanel {
         let in_mark = timeline.source_mark_focus == qnc_timeline_model::TimelineSourceMarkFocus::In;
         let from = self.origin[0].unwrap_or(timeline.source_in_frame);
         let to = self.origin[1].unwrap_or(timeline.source_out_frame);
+        self.put_marks(preview, timeline, in_mark, from, to)
+    }
+
+    /// IN and OUT to `from` and `to`, the mark taken stays taken; false when nothing changes or IN
+    /// would not be before OUT.
+    fn put_marks(&mut self, preview: &mut SourcePreview, timeline: &mut TimelineProjection, in_mark: bool, from: Option<u64>, to: Option<u64>) -> bool {
         if from.zip(to).is_some_and(|(from, to)| from >= to) || (from, to) == (timeline.source_in_frame, timeline.source_out_frame) {
             return false;
         }
         (timeline.source_in_frame, timeline.source_out_frame) = (from, to);
         mark_cue(preview, qnc_source_mark_focus::take(timeline, in_mark))
+    }
+
+    /// Undo: only the mark taken now goes back where it was when it was first taken, the other one
+    /// stays where it is (AGENTS 3a, user 2026-11-29); it stays taken.
+    fn taken_to_origin(&mut self, preview: &mut SourcePreview, timeline: &mut TimelineProjection) -> bool {
+        let in_mark = timeline.source_mark_focus == qnc_timeline_model::TimelineSourceMarkFocus::In;
+        let (mut from, mut to) = (timeline.source_in_frame, timeline.source_out_frame);
+        let (mark, origin) = if in_mark { (&mut from, self.origin[0]) } else { (&mut to, self.origin[1]) };
+        *mark = origin.unwrap_or(*mark);
+        self.put_marks(preview, timeline, in_mark, from, to)
     }
 
     /// Save (Enter, the zoom's Save): the marks stay where they are now and are let go; the
@@ -170,8 +186,8 @@ impl SourcePanel {
                 preview.pause();
                 true
             }
-            // Undo in the zoom (user 2026-11-09): the taken mark goes back to where it was.
-            "undo_object" if self.mark_taken(timeline) => self.back_to_origin(preview, timeline),
+            // Undo (user 2026-11-29): the taken mark alone goes back to where it was; Escape gives back both.
+            "undo_object" if self.mark_taken(timeline) => self.taken_to_origin(preview, timeline),
             "select_mark_in" | "select_mark_out" => {
                 self.remember(timeline, action_id == "select_mark_in");
                 let key = qnc_source_mark_focus::take(timeline, action_id == "select_mark_in");

@@ -384,8 +384,11 @@ fn incomplete_scan_and_outside_scope_never_remove_existing_clips() {
     assert_eq!(calls.load(Ordering::SeqCst), 4);
 }
 
+/// A failed ffprobe says nothing of the clip: the next Select tries it again, and what it then reads is
+/// kept and never probed again. (AGENTS 3a, 2026-11-29: at most three tries, then the user is asked;
+/// the count and the question are not made yet.)
 #[test]
-fn failed_probe_is_durable_and_never_retried() {
+fn a_failed_probe_is_tried_again_by_the_next_select_and_once_read_never() {
     let (_dir, config) = fixture();
     let calls = Arc::new(AtomicUsize::new(0));
     let first = execute(&config, &calls, true, false, ".");
@@ -398,8 +401,12 @@ fn failed_probe_is_durable_and_never_retried() {
     );
     let count = calls.load(Ordering::SeqCst);
     assert_eq!(count, 2);
+    let second = execute(&config, &calls, false, false, ".");
+    assert!(second.iter().all(|e| !matches!(e, Event::Warning(_))), "read now");
+    let read = calls.load(Ordering::SeqCst);
+    assert_eq!(read, count + 4, "the original and the proxy of both clips");
     execute(&config, &calls, false, false, ".");
-    assert_eq!(calls.load(Ordering::SeqCst), count);
+    assert_eq!(calls.load(Ordering::SeqCst), read, "what was read is not probed again");
 }
 
 #[test]

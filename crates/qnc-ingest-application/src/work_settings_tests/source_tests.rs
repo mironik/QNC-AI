@@ -3,21 +3,23 @@ use super::*;
 #[test]
 fn unavailable_card_does_not_disable_registered_browser_or_start_player() {
     let root = fixture();
-    let source = |id: &str, file: &str| {
+    // A card is known by its serial; Incoming, a base and a reader's folder are no volumes and have none
+    // (`qnc-source-identity`).
+    let source = |id: &str, file: &str, serial: &str| {
         json!({
             "location": {"uri": format!("qnc://local/source/{id}"), "file": file},
-            "name": id, "serial_number": "", "volume_name": "", "scope": "card_relative",
+            "name": id, "serial_number": serial, "volume_name": "", "scope": "card_relative",
             "probe": {"kind": "local", "executable": "never-executed", "probe_size_bytes": 8388608, "analyze_duration_us": 1000000}
         })
     };
-    let mut intranet = source("remote", "unused");
-    intranet["location"] = json!({"uri": "qnc://intranet/test/source/remote", "endpoint": "http://127.0.0.1:1", "token_env": "QNC_TEST_UNAVAILABLE_CREDENTIAL"});
+    let mut intranet = source("reader-remote", "unused", "");
+    intranet["location"] = json!({"uri": "qnc://intranet/test/source/reader-remote", "endpoint": "http://127.0.0.1:1", "token_env": "QNC_TEST_UNAVAILABLE_CREDENTIAL"});
     let config = json!({
         "version": "0.1.0", "parallelism": 1,
         "catalog": {"uri":"qnc://local/catalog/camera-patterns", "file":"catalog.db"},
         "source_index": {"uri":"qnc://local/db/source_index", "file":"source.db"},
         "media_records": {"uri":"qnc://local/db/media_records", "file":"media.db"},
-        "sources": [source("offline", "../not-connected"), source("online", "../p1"), intranet]
+        "sources": [source("card", "../not-attached", "0ff11e00"), source("incoming", "../not-connected", ""), source("project-online", "../p1", ""), intranet]
     });
     fs::write(
         root.path().join("data/ingest-transport.json"),
@@ -29,13 +31,14 @@ fn unavailable_card_does_not_disable_registered_browser_or_start_player() {
     assert!(component.selection_config_error.is_none());
     assert!(component.selection_config.is_some());
     assert!(component.view.work_settings_ready);
-    // The two registered local sources are listed; the disks attached to this computer are
+    // A card not attached is not listed (user 2026-10-16); a source that is no volume is, though its
+    // folder is not there now. The disks attached to this computer are
     // listed with them (user 2026-10-16).
     let listed = |uri: &str| component.view.browser.entries.iter().any(|entry| entry.qnc_uri == uri);
-    assert!(listed("qnc://local/source/offline") && listed("qnc://local/source/online"));
+    assert!(!listed("qnc://local/source/card") && listed("qnc://local/source/incoming") && listed("qnc://local/source/project-online"));
     component.dispatch(IngestIntent::new(
         action_ids::INGEST_DIR_OPEN,
-        IngestPayload::LocationUri("qnc://local/source/offline".into()),
+        IngestPayload::LocationUri("qnc://local/source/incoming".into()),
     ));
     wait(&mut component);
     assert!(component
@@ -43,23 +46,23 @@ fn unavailable_card_does_not_disable_registered_browser_or_start_player() {
         .browser.error
         .as_ref()
         .unwrap()
-        .contains("qnc://local/source/offline"));
+        .contains("qnc://local/source/incoming"));
     component.dispatch(IngestIntent::new(
         action_ids::INGEST_DIR_OPEN,
-        IngestPayload::LocationUri("qnc://local/source/online".into()),
+        IngestPayload::LocationUri("qnc://local/source/project-online".into()),
     ));
     wait(&mut component);
     assert!(component.view.browser.error.is_none());
     assert_eq!(
         component.view.browser.current_uri.as_deref(),
-        Some("qnc://local/source/online")
+        Some("qnc://local/source/project-online")
     );
     component.dispatch(IngestIntent::empty(action_ids::INGEST_SOURCE_KIND_INTERNET));
     wait(&mut component);
     assert!(component.view.browser.error.is_none());
     assert_eq!(
         component.view.browser.entries[0].qnc_uri,
-        "qnc://intranet/test/source/remote"
+        "qnc://intranet/test/source/reader-remote"
     );
     assert!(!component.preview.has_player());
     assert!(!component.select.is_busy());
@@ -126,7 +129,7 @@ fn source_selection_records_private_local_path_for_local_owner_binding() {
         "source_index": {"uri":"qnc://local/db/source_index", "file":"source.db"},
         "media_records": {"uri":"qnc://local/db/media_records", "file":"media.db"},
         "sources": [{
-            "location": {"uri": "qnc://local/source/test-card", "file": "../p1"},
+            "location": {"uri": "qnc://local/source/project-test-card", "file": "../p1"},
             "name": "Test Card",
             "serial_number": "",
             "volume_name": "",
@@ -167,7 +170,7 @@ fn source_selection_records_private_local_path_for_local_owner_binding() {
     let stored: String = Connection::open(root.path().join("data/ingest_registry.db"))
         .unwrap()
         .query_row(
-            "SELECT local_path FROM source_location_bindings WHERE source_uri='qnc://local/source/test-card'",
+            "SELECT local_path FROM source_location_bindings WHERE source_uri='qnc://local/source/project-test-card'",
             [],
             |row| row.get(0),
         )
