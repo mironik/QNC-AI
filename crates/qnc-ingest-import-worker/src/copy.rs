@@ -297,7 +297,7 @@ pub(crate) fn copy_media(
         {
             // Its path and name on the card (2026-11-16), under the folder of what it is.
             let name = card_path(clip.clip.id(), source_uri);
-            let destination = name.split('/').fold(project_dir.join(folder.name()), |path, part| path.join(part));
+            let destination = copy_path(project_dir, folder, &name);
             inside_project(project_dir, &destination)?;
             fs::create_dir_all(destination.parent().unwrap_or(project_dir)).map_err(|e| e.to_string())?;
             let checksum = copy_into(opener, source_uri, &destination, cancel, beat)?;

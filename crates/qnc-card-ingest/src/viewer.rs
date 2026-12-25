@@ -4,11 +4,13 @@
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
-use crate::{CardLine, Phase, Progress, Status};
+use crate::{CardLine, Copying, Phase, Progress, Status};
 
 pub struct Viewer {
     read: Receiver<Progress>,
     progress: Progress,
+    copying: Receiver<Option<Copying>>,
+    copied: Option<Copying>,
     attached: qnc_attached_cards::AttachedCards,
     only_card: Option<String>,
     cameras: Vec<String>,
@@ -18,13 +20,16 @@ pub struct Viewer {
 impl Viewer {
     /// The view of the base this program is given; `only_card`: the one card it is of.
     pub fn start(root: &Path, only_card: Option<&str>) -> Self {
-        Self { read: crate::watch(root), progress: Progress::default(), attached: qnc_attached_cards::AttachedCards::start(root), only_card: only_card.map(str::to_ascii_lowercase), cameras: Vec::new(), cards: Vec::new() }
+        Self { read: crate::watch(root), progress: Progress::default(), copying: crate::copying::watch(root), copied: None, attached: qnc_attached_cards::AttachedCards::start(root), only_card: only_card.map(str::to_ascii_lowercase), cameras: Vec::new(), cards: Vec::new() }
     }
 
     /// What is read now. Before the base has clips the card is still being read.
     pub fn poll(&mut self) -> Status {
         while let Ok(progress) = self.read.try_recv() {
             self.progress = progress;
+        }
+        while let Ok(copied) = self.copying.try_recv() {
+            self.copied = copied;
         }
         if let (Some(Ok(cards)), Some(only)) = (self.attached.poll(), &self.only_card) {
             let cards: Vec<_> = cards.into_iter().filter(|card| card.serial.eq_ignore_ascii_case(only)).collect();
@@ -39,6 +44,6 @@ impl Viewer {
             _ if self.progress.clips > 0 => Phase::Making,
             _ => Phase::Selecting,
         };
-        Status { phase, progress: self.progress, cameras: self.cameras.clone(), cards: self.cards.clone(), message: String::new() }
+        Status { phase, progress: self.progress, copying: self.copied.clone(), cameras: self.cameras.clone(), cards: self.cards.clone(), message: String::new() }
     }
 }

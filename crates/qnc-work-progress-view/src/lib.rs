@@ -39,11 +39,20 @@ impl Default for BarsLook {
 /// Draws the bars of `progress` in colour `ink`; `time_of` gives the time shown beside a bar (how
 /// long its function took, or runs). Gives the function whose X was pressed.
 pub fn bars(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>) -> Option<&'static str> {
-    bars_with(ui, progress, ink, time_of, &BarsLook::default())
+    bars_with(ui, progress, None, ink, time_of, &BarsLook::default())
 }
 
-/// As [`bars`], with the measures of `look`.
-pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
+/// What a function is at now, under its bar: the bar shows this share instead of its clips done
+/// (user 2026-12-25: the import shows the gigabytes and the clip copied).
+#[derive(Clone, Debug)]
+pub struct Under {
+    pub function: &'static str,
+    pub share: f32,
+    pub line: String,
+}
+
+/// As [`bars`], with the measures of `look` and what one function is at.
+pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
     // Every row is laid out in the same columns (user 2026-11-16: "dizajn ti je očajan": the X and
     // the time slid right row by row), at the places the look gives, running or not.
     let mut stop = None;
@@ -61,7 +70,8 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: 
         painter.text(egui::pos2(row.left() + look.name_at, mid), egui::Align2::LEFT_CENTER, text(bar.text), font.clone(), ink);
         let track_rect = egui::Rect::from_min_max(egui::pos2(bar_left, mid - look.bar / 2.0), egui::pos2(bar_right, mid + look.bar / 2.0));
         painter.rect_filled(track_rect, look.bar / 2.0, track);
-        let share = (bar.done as f32 / total).clamp(0.0, 1.0);
+        let under = under.filter(|under| under.function == bar.function && !bar.stopped);
+        let share = under.map_or(bar.done as f32 / total, |under| under.share).clamp(0.0, 1.0);
         if share > 0.0 {
             let filled = egui::Rect::from_min_max(track_rect.min, egui::pos2(track_rect.left() + track_rect.width() * share, track_rect.bottom()));
             painter.rect_filled(filled, look.bar / 2.0, if bar.stopped { muted } else { done_fill });
@@ -86,6 +96,10 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: 
                 stop = Some(bar.function);
             }
         }
+        if let Some(under) = under {
+            let (row, _) = ui.allocate_exact_size(egui::vec2(width, look.row), egui::Sense::hover());
+            ui.painter_at(row).text(egui::pos2(row.left() + look.track_from, row.top()), egui::Align2::LEFT_TOP, &under.line, font.clone(), muted);
+        }
     }
     stop
 }
@@ -102,7 +116,7 @@ pub fn clock(time: Duration) -> String {
 /// The bars with the measures of a form's look (`bar_row`, `bar_thickness`, `bar_x`, and the
 /// places `bar_name_at`, `bar_track_from`, `bar_track_to`, `bar_count_at`, `bar_time_at`,
 /// `bar_x_at`), each column of the first row marked so it can be moved on the form (user 2026-11-16).
-pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &qnc_form_look::FormLook) -> Option<&'static str> {
+pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, under: Option<&Under>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &qnc_form_look::FormLook) -> Option<&'static str> {
     use qnc_form_look::Grows;
     let measures = BarsLook {
         row: look.get("bar_row"),
@@ -116,7 +130,7 @@ pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of
         x_at: look.get("bar_x_at"),
     };
     let (left, right, top) = (ui.cursor().left(), ui.cursor().left() + ui.available_width(), ui.cursor().top());
-    let stop = bars_with(ui, progress, ink, time_of, &measures);
+    let stop = bars_with(ui, progress, under, ink, time_of, &measures);
     if look.editing() && !progress.bars().is_empty() {
         let m = measures;
         let (mid, edge) = (top + m.row / 2.0, 4.0);
@@ -133,4 +147,31 @@ pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of
         look.mark(ui, egui::Rect::from_x_y_ranges(left..=right, top + m.row - 3.0..=top + m.row), "bar_row", Grows::Down);
     }
     stop
+}
+
+/// The copy of a card in words: how many gigabytes of all, and the clip copied (or read back to be
+/// verified) now, when there is one.
+pub fn copy_line(clip: &str, checking: bool, done_bytes: u64, total_bytes: u64) -> String {
+    let gigabytes = |bytes: u64| format!("{:.1}", bytes as f64 / 1e9).replace('.', &text("number.decimal"));
+    let size = fill("card_ingest.copied", &[("done", &gigabytes(done_bytes)), ("total", &gigabytes(total_bytes))]);
+    match (clip.is_empty(), checking) {
+        (true, _) => size,
+        (false, false) => format!("{size} · {clip}"),
+        (false, true) => format!("{size} · {}", fill("card_ingest.verifying", &[("clip", clip)])),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_copy_says_its_gigabytes_and_its_clip() {
+        let point = text("number.decimal");
+        let line = copy_line("Mironik 3918", false, 12_340_000_000, 60_100_000_000);
+        assert_eq!(line, format!("12{point}3 / 60{point}1 GB · Mironik 3918"));
+        assert_eq!(copy_line("", false, 0, 1_000_000_000), format!("0{point}0 / 1{point}0 GB"));
+        assert!(copy_line("Mironik 3918", true, 30, 60).contains("Mironik 3918"));
+        assert_ne!(copy_line("Mironik 3918", true, 30, 60), copy_line("Mironik 3918", false, 30, 60));
+    }
 }

@@ -4461,6 +4461,7 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-ingest-application",
  "qnc-ingest-base",
+ "qnc-ingest-import-worker",
  "qnc-ingest-work-plan",
  "qnc-shot-captions",
  "qnc-shot-content-db",

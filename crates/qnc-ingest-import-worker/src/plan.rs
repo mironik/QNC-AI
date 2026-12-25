@@ -82,6 +82,15 @@ pub(crate) fn card_path(clip_id: &str, source_uri: &str) -> String {
         .unwrap_or_else(|| safe_name(clip_id, source_uri))
 }
 
+/// Where the copy of a clip's original goes in the project folder `project_dir`.
+pub fn copy_of_original(project_dir: &Path, clip_id: &str, original_uri: &str) -> std::path::PathBuf {
+    copy_path(project_dir, Folder::Original, &card_path(clip_id, original_uri))
+}
+
+pub(crate) fn copy_path(project_dir: &Path, folder: Folder, name: &str) -> std::path::PathBuf {
+    name.split('/').fold(project_dir.join(folder.name()), |path, part| path.join(part))
+}
+
 /// The folder of a source's copies: its id (`volume-de666c9f`), with where it is for a source that
 /// is not of this computer (`lan-host-reader-jetson`). A source address has only letters, digits,
 /// `-` and `_` in its parts, so the folder is safe as it is; anything else gives no folder.

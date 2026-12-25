@@ -18,6 +18,9 @@ use qnc_ingest_application::{action_ids, IngestApplication, IngestIntent};
 pub use qnc_work_progress::{progress_of, resume_all, stop, stop_all, Bar, Progress};
 use qnc_work_progress::progress;
 
+mod copying;
+pub use copying::Copying;
+pub use qnc_stopped_work::IMPORT;
 mod start_ask;
 pub use start_ask::{Ask, StartAsk};
 pub mod out;
@@ -56,6 +59,8 @@ pub struct Status {
     pub cameras: Vec<String>,
     /// The cards attached, each with the earlier base that already has it.
     pub cards: Vec<CardLine>,
+    /// The copy of the clips in bytes, while they are copied (the window's view alone reads it).
+    pub copying: Option<Copying>,
     /// What Ingest said last (a failure among it).
     pub message: String,
 }
@@ -379,7 +384,7 @@ impl CardIngest {
             _ if self.making || self.progress.clips > 0 => Phase::Making,
             _ => Phase::Waiting,
         };
-        Status { phase, progress: self.progress, cameras: self.cameras.clone(), cards: self.cards.clone(), message: self.application.view().message.clone() }
+        Status { phase, progress: self.progress, copying: None, cameras: self.cameras.clone(), cards: self.cards.clone(), message: self.application.view().message.clone() }
     }
 }
 

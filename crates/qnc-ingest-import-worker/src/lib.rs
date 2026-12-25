@@ -30,7 +30,7 @@ pub use process::{ImportRun,
 };
 
 pub use copy::{copied_bytes, copy_local_file, import_clip, import_clip_beating, import_poster};
-pub use plan::{action_for, Action, Folder};
+pub use plan::{action_for, copy_of_original, Action, Folder};
 pub use queue::{queue_selected, ImportQueue, TransportQueue};
 pub use run::{drain, run_next, Outcome};
 pub(crate) use copy::*;

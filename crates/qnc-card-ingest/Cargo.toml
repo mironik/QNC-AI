@@ -26,5 +26,6 @@ qnc-work-progress = { workspace = true }
 qnc-card-eject = { workspace = true }
 qnc-source-volumes = { workspace = true }
 qnc-ingest-work-plan = { workspace = true }
+qnc-ingest-import-worker = { workspace = true }
 qnc-tray-mode = { workspace = true }
 qnc-wizard-open = { workspace = true }
