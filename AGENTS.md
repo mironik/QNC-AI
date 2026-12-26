@@ -440,6 +440,22 @@ izvedeno; dok nije, forme rade kako su opisane.
   (ne rezu se uvijek na tocki), pa se koliko razmaka uzeti potvrduje testovima na pravom materijalu.
 - Tekst je izravno vezan uz sliku: izbor u tekstu mijenja IN i OUT klipa, a pomaknut IN ili OUT mijenja oznaceni tekst.
 
+### Izgled odvojen od funkcija, korisnik slaze svoj izgled (korisnik 2026-12-26, temelj; nije jos izvedeno)
+
+- Obvezno: izgled i funkcije programa su odvojeni, tako da se sucelje moze mijenjati bez diranja funkcija. Najprije se
+  radi sucelje, da se kasnije izmjene svedu na najmanju mjeru.
+- Panel je kocka koja samo crta i salje sifru radnje. Ne zna gdje stoji, koliki je, je li u ploci ili pluta, ni koji su
+  paneli uz njega; kad se zatvori ili premjesti, rad ide dalje.
+- Gdje sto stoji i koliko je veliko su podaci, ne kod: ploca (`qnc-board`) crta raspored iz zapisa. Boje, slova, razmaci
+  i mjere dolaze iz teme i izgleda forme, nikad iz crtanja panela.
+- Korisnik sam slaze prozor kao u alatima za montazu: vuce granice, premjesta panele, stavlja vise panela na isto mjesto
+  kao kartice, odvaja panel u plutajuci prozor (i na drugi monitor), sakrije ga i vrati.
+- Raspored je korisnikov, po koraku rada, i pamti se. Moze ih spremiti vise pod nazivom. Pripremljeni raspored je uvijek
+  tu i na njega se moze vratiti jednim potezom.
+- Uredjivac izgleda (skrivena tocka ispred naziva u naslovnoj traci, danas u prozoru uvoza, Projektima, Postavkama i
+  Administraciji) dobiva svaki prozor.
+- Sto ekran mora imati pise u `docs/sublimacija.md`; premjestanje panela ne smije ukloniti funkciju.
+
 ### Zapis montaze, pregled i XML (korisnik 2026-12-25)
 
 - Montaza se zapisuje u slojevima: svaka traka (slika, pokrivalice, tonovi, potpisi) je svoj sloj s cijelim klipovima.
