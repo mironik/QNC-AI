@@ -1,7 +1,10 @@
 //! The QNC desktop (moved unchanged out of `qnc-app`, user rule 2026-09-30: everything is
 //! a block): the shell layout model, the surfaces of the registered applications, their
-//! activation and navigation, and one layout with the surface of the active application
-//! over the footer block.
+//! activation, and one layout with the surface of the active application over the footer block.
+//! The shared desktop of QNC-AI (user 2026-12-26): its head holds the roles and the steps of the
+//! role chosen (`qnc-desktop-tabs`, drawn by `qnc-desktop-head`); every form stays as it was left
+//! when another is shown, and a form that would open the next program asks for it here
+//! (`qnc_ai_open::hold`).
 
 mod paint_rate;
 
@@ -15,9 +18,9 @@ use std::{
 use eframe::egui::{self, Color32, FontFamily, FontId, RichText, Sense, TextStyle, Vec2};
 use qnc_contracts::validate_ui_layout_contract_json;
 use qnc_project_close::CloseProjectComponent;
-use qnc_shell_desktop_api::{
-    next_group_tab, DesktopApplicationRef, DesktopNavigation, EmbeddedAppFactory, ShellDesktopApp,
-};
+use qnc_desktop_head::HeadIntent;
+use qnc_desktop_tabs::{Project, Roles, Watcher};
+use qnc_shell_desktop_api::{EmbeddedAppFactory, ShellDesktopApp};
 use qnc_shell_footer::{FooterInput, FooterIntent, FooterStyle, Palette, ThemeId};
 use qnc_app_registry::{AppManifest, AppRegistry};
 use serde::Deserialize;
@@ -50,7 +53,6 @@ impl ShellLayoutContract {
             return Err("shell layout has no application_tabs".to_string());
         }
         if layout.shell_metrics.footer_height <= 0.0
-            || layout.shell_metrics.workspace_footer_columns == 0
             || layout.theme_metrics.font_ui <= 0.0
             || layout.theme_metrics.chrome_control_height <= 0.0
         {
@@ -63,7 +65,6 @@ impl ShellLayoutContract {
 #[derive(Debug, Clone, Deserialize)]
 struct ShellMetrics {
     footer_height: f32,
-    workspace_footer_columns: usize,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -96,17 +97,24 @@ pub struct QncShell {
     active_tab: String,
     theme_id: ThemeId,
     status: String,
-    /// The launch bar: the applications of the active project, re-read from its database.
-    tabs: qnc_desktop_tabs::Tabs,
-    /// Reads the launch bar on its own thread (the desktop never waits on the database).
-    tabs_watch: Option<qnc_desktop_tabs::Watcher>,
+    /// The title bar of the window, with the roles.
+    bar: qnc_title_bar::TitleBar,
+    roles: Roles,
+    /// The active project, read again from its database.
+    project: Project,
+    /// Reads the project on its own thread (the desktop never waits on the database).
+    watch: Option<Watcher>,
+    /// The first read of the project opened the step to start on.
+    started: bool,
+    /// The step shown before this one (a form that is left goes back to it).
+    before: Option<String>,
     /// The program on an external screen (laptop + HDMI), its own process.
     program_output: qnc_program_output::ProgramOutput,
     paint_rate: paint_rate::PaintRate,
 }
 
-/// How often the launch bar reads the active project again (the database is the truth).
-const TABS_REREAD: Duration = Duration::from_secs(1);
+/// How often the active project is read again (the database is the truth).
+const PROJECT_REREAD: Duration = Duration::from_secs(1);
 
 impl QncShell {
     /// `factories` maps a registered `desktop_entry` to the public surface of its application.
@@ -115,11 +123,16 @@ impl QncShell {
         qnc_root: PathBuf,
         app_registry: AppRegistry,
         factories: HashMap<String, EmbeddedAppFactory>,
+        roles: Roles,
     ) -> Self {
-        let active_tab = app_registry
-            .first_tab_id()
-            .unwrap_or_else(|| "project".to_string());
+        let active_tab = roles.project_tab.clone();
         Self {
+            bar: qnc_title_bar::TitleBar::new("QNC", &qnc_root).with_work(),
+            roles,
+            project: Project::default(),
+            watch: None,
+            started: false,
+            before: None,
             layout,
             executable_dir: env::current_exe()
                 .ok()
@@ -131,9 +144,7 @@ impl QncShell {
             embedded_apps: HashMap::new(),
             active_tab,
             theme_id: ThemeId::Dark,
-            status: "Spreman.".to_string(),
-            tabs: qnc_desktop_tabs::Tabs { tab_ids: Vec::new(), project_open: false, error: None },
-            tabs_watch: None,
+            status: String::new(),
             program_output: qnc_program_output::ProgramOutput::default(),
             paint_rate: Default::default(),
         }
@@ -154,7 +165,10 @@ impl QncShell {
                         previous.on_deactivated();
                     }
                 }
-                self.active_tab = tab_id.to_string();
+                if self.active_tab != tab_id {
+                    self.before = Some(std::mem::replace(&mut self.active_tab, tab_id.to_string()));
+                }
+                self.roles.shown(tab_id);
                 if let Some(component) = self.embedded_apps.get_mut(tab_id) {
                     component.on_activated();
                 }
@@ -188,39 +202,80 @@ impl QncShell {
         }
     }
 
+    /// The programs whose forms this desktop holds.
+    pub fn programs(&self) -> Vec<String> {
+        self.app_registry.entries().iter().filter(|app| self.can_activate_in_shell(app)).filter_map(|app| app.standalone_executable.clone()).collect()
+    }
+
+    /// Whether the step showing `tab` can be opened now: a project is open and its form is here.
+    fn can_open(&self, tab: &str) -> bool {
+        self.project.name.is_some() && self.app_registry.find(tab).is_some_and(|app| self.can_activate_in_shell(app))
+    }
+
+    /// Opens a step. The Script goes the way of "Idi na Script": over an Ingest base it is the
+    /// user's story of that base, or the header that makes one.
+    fn open_step(&mut self, tab: &str) {
+        if !self.can_open(tab) {
+            return;
+        }
+        let script = self.app_registry.find(tab).is_some_and(|app| app.standalone_executable.as_deref() == Some(qnc_ai_open::SCRIPT));
+        if script {
+            if let Err(error) = qnc_ai_open::go_to_script() {
+                self.status = error;
+            }
+        } else {
+            self.activate_tab(tab);
+        }
+    }
+
+    /// What the forms asked of the desktop since the last frame.
+    fn take_asked(&mut self) {
+        for asked in qnc_ai_open::asked() {
+            self.answer(asked);
+        }
+    }
+
+    fn answer(&mut self, asked: qnc_ai_open::Asked) {
+        match asked {
+            qnc_ai_open::Asked::Show(program) => {
+                let tab = self.app_registry.entries().iter().find(|app| app.standalone_executable.as_deref() == Some(program.as_str())).map(|app| app.tab_id.clone());
+                if let Some(tab) = tab {
+                    // The way there may have opened another project.
+                    self.reread();
+                    self.activate_tab(&tab);
+                }
+            }
+            qnc_ai_open::Asked::Back => {
+                // The form left is let go: opened again it starts anew (its header asks again).
+                let left = self.active_tab.clone();
+                let back = self.before.take().filter(|tab| *tab != left).unwrap_or_else(|| self.roles.project_tab.clone());
+                self.activate_tab(&back);
+                if self.active_tab != left {
+                    self.embedded_apps.remove(&left);
+                }
+                self.before = None;
+            }
+            qnc_ai_open::Asked::Failed(error) => self.status = error,
+        }
+    }
+
+    /// The form shown is done with its step: a project opened goes to the step the role stands on,
+    /// any other to the one the role starts with.
     fn consume_navigation(&mut self, source: &AppManifest) -> bool {
         let Some(component) = self.embedded_apps.get_mut(&source.tab_id) else {
             return false;
         };
-        let Some(request) = component.take_navigation_request() else {
+        if component.take_navigation_request().is_none() {
             return false;
-        };
-        let sequence = component.navigation_sequence();
-        let available = self.shell_available_apps();
-        let result = match request {
-            DesktopNavigation::NextGroup => sequence
-                .and_then(|sequence| next_group_tab(&source.application_id, &sequence, &available)),
-        };
-        self.refresh_tabs(true);
-        match result {
-            Ok(Some(tab)) => self.activate_tab(&tab),
-            Ok(None) => self.status = qnc_ui_text::text("shell.there_next_chosen_group").into(),
-            Err(error) => self.status = format!("{}: {error}", request.action_id()),
+        }
+        self.project = qnc_desktop_tabs::read(&self.qnc_root);
+        self.started = true;
+        let role = &self.roles.roles[self.roles.chosen];
+        let next = if source.tab_id == self.roles.project_tab { self.roles.step() } else { role.start.as_deref() };
+        if let Some(next) = next.map(str::to_string) {
+            self.open_step(&next);
         }
         true
-    }
-
-    fn shell_available_apps(&self) -> Vec<DesktopApplicationRef> {
-        self.app_registry
-            .entries()
-            .iter()
-            .filter(|app| self.can_activate_in_shell(app))
-            .map(|app| DesktopApplicationRef {
-                application_id: app.application_id.clone(),
-                tab_id: app.tab_id.clone(),
-                priority_group: app.priority_group.clone(),
-            })
-            .collect()
     }
 
     fn can_activate_in_shell(&self, app: &AppManifest) -> bool {
@@ -301,7 +356,10 @@ impl QncShell {
             Ok(outcome) => {
                 // Closing the project returns to the project application (user rule
                 // 2026-10-01): the bar shows only the first group again.
-                self.refresh_tabs(true);
+                self.project = Project::default();
+                self.reread();
+                let project_tab = self.roles.project_tab.clone();
+                self.activate_tab(&project_tab);
                 self.status = if outcome.closed {
                     qnc_ui_text::text("shell.active_project_closed").into()
                 } else {
@@ -314,29 +372,53 @@ impl QncShell {
         }
     }
 
-    /// The applications of the active project: `now` (startup, close, next group) reads
-    /// them at once, otherwise the last read of the background watcher (once a second);
-    /// when the shown application is not one of them, the first one is shown.
-    fn refresh_tabs(&mut self, now: bool) {
-        if self.tabs_watch.is_none() {
-            let watch = qnc_desktop_tabs::Watcher::start(self.qnc_root.clone(), self.shell_available_apps(), TABS_REREAD);
-            self.tabs_watch = Some(watch);
-        }
-        let watch = self.tabs_watch.as_ref().expect("started above");
-        if now {
+    /// Reads the project again soon.
+    fn reread(&self) {
+        if let Some(watch) = &self.watch {
             watch.reread();
-            self.tabs = qnc_desktop_tabs::read(&self.qnc_root, &self.shell_available_apps());
-        } else if let Some(tabs) = watch.take() {
-            self.tabs = tabs;
-        } else {
+        }
+    }
+
+    /// The last read of the project (once a second, off this thread). The first one with a project
+    /// opens the step to start on; without a project the project application is shown.
+    fn refresh_project(&mut self) {
+        let root = self.qnc_root.clone();
+        let Some(project) = self.watch.get_or_insert_with(|| Watcher::start(root, PROJECT_REREAD)).take() else { return };
+        self.follow(project);
+    }
+
+    fn follow(&mut self, project: Project) {
+        if let Some(error) = &project.error {
+            // Not read this time: what is on screen stays, with the name known.
+            self.status = error.clone();
             return;
         }
-        if let Some(error) = &self.tabs.error {
-            self.status = error.clone();
+        self.project = project;
+        if self.project.name.is_none() {
+            self.started = true;
+            if self.active_tab != self.roles.project_tab {
+                let project_tab = self.roles.project_tab.clone();
+                self.activate_tab(&project_tab);
+            }
+        } else if !std::mem::replace(&mut self.started, true) {
+            if let Some(step) = self.roles.step().map(str::to_string) {
+                self.open_step(&step);
+            }
         }
-        if !self.tabs.tab_ids.contains(&self.active_tab) {
-            if let Some(first) = self.tabs.tab_ids.first().cloned() {
-                self.activate_tab(&first);
+    }
+
+    fn apply_head(&mut self, intent: HeadIntent) {
+        match intent {
+            HeadIntent::Role(at) => {
+                // Without a project the role is chosen and its steps wait for one.
+                if let Some(step) = self.roles.choose(at).map(str::to_string) {
+                    self.open_step(&step);
+                }
+            }
+            HeadIntent::Step(tab) => self.open_step(&tab),
+            HeadIntent::Project => {
+                let project_tab = self.roles.project_tab.clone();
+                self.activate_tab(&project_tab);
             }
         }
     }
@@ -352,29 +434,19 @@ impl QncShell {
             style: FooterStyle {
                 font_ui: self.layout.theme_metrics.font_ui,
                 pad_x: self.layout.theme_metrics.chrome_pad_x,
-                columns: self.layout.shell_metrics.workspace_footer_columns,
             },
             palette: self.palette(),
-            tabs: self
-                .tabs
-                .tab_ids
-                .iter()
-                .filter_map(|tab| self.app_registry.find(tab))
-                .map(|app| (app.tab_id.clone(), app.label.clone()))
-                .collect(),
-            active_tab: self.active_tab.clone(),
             theme: self.theme_id,
             status: self.footer_status().to_string(),
             link: self.embedded_apps.get(&self.active_tab).and_then(|component| component.footer_link()).map(str::to_string),
             tone: self.embedded_apps.get(&self.active_tab).map(|component| component.footer_tone()).unwrap_or_default(),
-            project_open: self.tabs.project_open,
+            project_open: self.project.name.is_some(),
             intent: None,
         }
     }
 
     fn apply_footer(&mut self, ctx: &egui::Context, intent: FooterIntent) {
         match intent {
-            FooterIntent::Activate(tab_id) => self.activate_tab(&tab_id),
             FooterIntent::CloseProject => self.close_active_project(),
             FooterIntent::OpenLink(file) => {
                 if let Err(error) = qnc_status_line::open(&file) {
@@ -420,8 +492,17 @@ impl eframe::App for QncShell {
 
 impl QncShell {
     fn draw(&mut self, ctx: &egui::Context) {
-        self.refresh_tabs(false);
-        ctx.request_repaint_after(TABS_REREAD);
+        self.take_asked();
+        self.refresh_project();
+        ctx.request_repaint_after(PROJECT_REREAD);
+        let (palette, font) = (self.palette(), self.layout.theme_metrics.font_ui);
+        let mut asked = None;
+        let roles = &self.roles;
+        self.bar.show_with(ctx, |ui, rect| asked = qnc_desktop_head::roles(ui, rect, font, &palette, roles));
+        let step = qnc_desktop_head::steps(ctx, font, &palette, &self.roles, &self.project, &self.active_tab, |step| step.tab.as_deref().is_some_and(|tab| self.can_open(tab)));
+        if let Some(intent) = asked.or(step) {
+            self.apply_head(intent);
+        }
         let mut footer = self.footer();
         let mut frame = qnc_board::Frame::desktop(self.layout.shell_metrics.footer_height, &mut footer);
         egui::CentralPanel::default()
@@ -438,8 +519,6 @@ impl QncShell {
 struct FooterBlock {
     style: FooterStyle,
     palette: Palette,
-    tabs: Vec<(String, String)>,
-    active_tab: String,
     theme: ThemeId,
     status: String,
     link: Option<String>,
@@ -453,8 +532,7 @@ impl qnc_board::FrameBlocks for FooterBlock {
         if name != "footer" {
             return;
         }
-        let tabs: Vec<(&str, &str)> = self.tabs.iter().map(|(id, label)| (id.as_str(), label.as_str())).collect();
-        let input = FooterInput { tabs: &tabs, active_tab: &self.active_tab, theme: self.theme, status: &self.status, link: self.link.as_deref(), tone: self.tone, project_open: self.project_open };
+        let input = FooterInput { theme: self.theme, status: &self.status, link: self.link.as_deref(), tone: self.tone, project_open: self.project_open };
         self.intent = qnc_shell_footer::show(ui, rect, &self.style, &self.palette, input);
     }
 }
@@ -544,6 +622,8 @@ pub fn resolve_qnc_root() -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qnc_ai_open::Asked;
+    use qnc_shell_desktop_api::DesktopNavigation;
     use std::{fs, process, time::SystemTime};
 
     #[test]
@@ -574,7 +654,7 @@ mod tests {
         )
         .expect("shell");
         let layout = ShellLayoutContract::load_embedded().expect("shell layout");
-        let shell = QncShell::new(layout, root.clone(), test_registry(), test_factories());
+        let shell = QncShell::new(layout, root.clone(), test_registry(), test_factories(), Roles::load().unwrap());
         assert_eq!(shell.active_tab, "project");
         assert!(shell.embedded_apps.is_empty());
         assert!(shell.embedded_factories.contains_key("qnc_project"));
@@ -599,7 +679,7 @@ mod tests {
         )
         .expect("shell");
         let layout = ShellLayoutContract::load_embedded().expect("shell layout");
-        let mut shell = QncShell::new(layout, root.clone(), test_registry(), test_factories());
+        let mut shell = QncShell::new(layout, root.clone(), test_registry(), test_factories(), Roles::load().unwrap());
 
         shell.activate_tab("project");
 
@@ -632,7 +712,6 @@ mod tests {
 
     struct NavigationSurface {
         pending: bool,
-        sequence: Result<Vec<DesktopApplicationRef>, String>,
     }
 
     impl ShellDesktopApp for NavigationSurface {
@@ -640,115 +719,76 @@ mod tests {
         fn take_navigation_request(&mut self) -> Option<DesktopNavigation> {
             std::mem::take(&mut self.pending).then_some(DesktopNavigation::NextGroup)
         }
-        fn navigation_sequence(&self) -> Result<Vec<DesktopApplicationRef>, String> {
-            self.sequence.clone()
-        }
     }
 
-    fn navigation_shell() -> QncShell {
-        let root = temp_root("qnc_shell_navigation");
+    /// A desktop with the project application and a form for each of `tabs`.
+    fn desktop_of(tabs: &[&str]) -> QncShell {
+        let root = temp_root("qnc_shell_desktop");
         fs::create_dir_all(&root).unwrap();
         let mut registry = test_registry();
-        let mut target = registry.entries[0].clone();
-        target.application_id = "qnc.variant".into();
-        target.tab_id = "variant".into();
-        target.priority_group = "c".into();
-        target.desktop_entry = "variant_adapter".into();
-        target.standalone_executable = Some("qnc-variant".into());
-        registry.entries.push(target);
-        let sequence = registry
-            .entries
-            .iter()
-            .map(|app| {
-                fs::write(
-                    root.join(format!(
-                        "{}{}",
-                        app.standalone_executable.as_ref().unwrap(),
-                        env::consts::EXE_SUFFIX
-                    )),
-                    [],
-                )
-                .unwrap();
-                DesktopApplicationRef {
-                    application_id: app.application_id.clone(),
-                    tab_id: app.tab_id.clone(),
-                    priority_group: app.priority_group.clone(),
-                }
-            })
-            .collect();
-        let mut shell = QncShell::new(
-            ShellLayoutContract::load_embedded().unwrap(),
-            root.clone(),
-            registry,
-            test_factories(),
-        );
-        shell.executable_dir = root;
-        shell.embedded_apps.insert(
-            "project".into(),
-            Box::new(NavigationSurface {
-                pending: true,
-                sequence: Ok(sequence),
-            }),
-        );
-        shell.embedded_factories.insert(
+        let mut factories = test_factories();
+        for tab in tabs {
+            let mut app = registry.entries[0].clone();
+            app.application_id = format!("qnc.{tab}");
+            app.tab_id = tab.to_string();
+            app.desktop_entry = "variant_adapter".into();
+            app.standalone_executable = Some(format!("program-{tab}"));
+            registry.entries.push(app);
+        }
+        factories.insert(
             "variant_adapter".into(),
-            EmbeddedAppFactory {
-                desktop_entry: "variant_adapter",
-                create: |_| {
-                    Ok(Box::new(NavigationSurface {
-                        pending: false,
-                        sequence: Ok(vec![]),
-                    }))
-                },
-            },
+            EmbeddedAppFactory { desktop_entry: "variant_adapter", create: |_| Ok(Box::new(NavigationSurface { pending: false })) },
         );
+        let mut shell = QncShell::new(ShellLayoutContract::load_embedded().unwrap(), root, registry, factories, Roles::load().unwrap());
+        shell.embedded_apps.insert("project".into(), Box::new(NavigationSurface { pending: true }));
         shell
     }
 
-    #[test]
-    fn navigation_trigger_activates_adapter_once_without_business_payload() {
-        let mut shell = navigation_shell();
-        let source = shell.app_registry.find("project").unwrap().clone();
-        assert!(shell.consume_navigation(&source));
-        assert_eq!(shell.active_tab, "variant");
-        assert!(shell.embedded_apps.contains_key("variant"));
-        shell.activate_tab("project");
-        assert!(!shell.consume_navigation(&source));
-        assert_eq!(shell.active_tab, "project");
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
-        fs::remove_dir_all(shell.qnc_root).unwrap();
+    fn open_project(shell: &mut QncShell) {
+        shell.follow(Project { name: Some("Prilog".into()), error: None });
     }
 
     #[test]
-    fn unavailable_target_preserves_source_surface_and_error() {
-        let mut shell = navigation_shell();
-        shell.embedded_factories.clear();
-        let source = shell.app_registry.find("project").unwrap().clone();
-        assert!(shell.consume_navigation(&source));
+    fn a_project_opens_the_step_the_role_starts_with_and_none_shows_the_projects() {
+        let mut shell = desktop_of(&["media_assist_audio_ai", "storyboard"]);
+        shell.follow(Project::default());
         assert_eq!(shell.active_tab, "project");
-        let error = shell.status.clone();
-        assert!(error.contains("is not available"));
-        assert!(shell.ensure_embedded_component(&source));
-        assert_eq!(shell.status, error);
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
-        fs::remove_dir_all(shell.qnc_root).unwrap();
+        shell.apply_head(HeadIntent::Step("storyboard".into()));
+        assert_eq!(shell.active_tab, "project", "no step opens without a project");
+
+        let mut shell = desktop_of(&["media_assist_audio_ai", "storyboard"]);
+        open_project(&mut shell);
+        assert_eq!(shell.active_tab, "media_assist_audio_ai");
+        shell.apply_head(HeadIntent::Role(1));
+        assert_eq!(shell.active_tab, "storyboard");
+        shell.follow(Project { name: None, error: Some("busy".into()) });
+        assert_eq!((shell.active_tab.as_str(), shell.status.as_str()), ("storyboard", "busy"), "a read that failed moves nothing");
+        shell.follow(Project::default());
+        assert_eq!(shell.active_tab, "project");
+        fs::remove_dir_all(&shell.qnc_root).unwrap();
     }
 
     #[test]
-    fn missing_current_standalone_executable_does_not_block_embedded_navigation() {
-        let mut shell = navigation_shell();
-        fs::remove_file(
-            shell
-                .executable_dir
-                .join(format!("qnc-project{}", env::consts::EXE_SUFFIX)),
-        )
-        .unwrap();
-        let source = shell.app_registry.find("project").unwrap().clone();
-        shell.consume_navigation(&source);
-        assert_eq!(shell.active_tab, "variant");
-        assert!(shell.embedded_apps.contains_key("variant"));
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
-        fs::remove_dir_all(shell.qnc_root).unwrap();
+    fn a_form_keeps_its_place_when_another_is_shown_and_starts_anew_when_it_is_left() {
+        let mut shell = desktop_of(&["media_assist_audio_ai", "storyboard"]);
+        open_project(&mut shell);
+        shell.answer(Asked::Show("program-storyboard".into()));
+        assert_eq!((shell.active_tab.as_str(), shell.roles.chosen), ("storyboard", 1));
+        assert!(shell.embedded_apps.contains_key("media_assist_audio_ai"));
+        shell.answer(Asked::Back);
+        assert_eq!(shell.active_tab, "media_assist_audio_ai");
+        assert!(!shell.embedded_apps.contains_key("storyboard"), "left, not hidden");
+        fs::remove_dir_all(&shell.qnc_root).unwrap();
+    }
+
+    #[test]
+    fn a_step_without_its_form_stays_closed() {
+        let mut shell = desktop_of(&["media_assist_audio_ai"]);
+        open_project(&mut shell);
+        assert!(!shell.can_open("storyboard"));
+        shell.apply_head(HeadIntent::Role(1));
+        assert_eq!(shell.active_tab, "media_assist_audio_ai");
+        fs::remove_dir_all(&shell.qnc_root).unwrap();
     }
 
     struct StatusSurface {
@@ -775,7 +815,7 @@ mod tests {
 
     #[test]
     fn leaving_a_surface_tells_it_to_release_its_player() {
-        let mut shell = navigation_shell();
+        let mut shell = desktop_of(&["variant"]);
         shell.embedded_apps.insert(
             "variant".into(),
             Box::new(StatusSurface {
@@ -798,13 +838,12 @@ mod tests {
         );
         shell.activate_tab("project");
         assert_eq!(status(&shell), "Deactivated after 2");
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
         fs::remove_dir_all(shell.qnc_root).unwrap();
     }
 
     #[test]
     fn footer_uses_only_active_surface_status_without_application_name_switch() {
-        let mut shell = navigation_shell();
+        let mut shell = desktop_of(&["variant"]);
         shell.embedded_apps.insert(
             "variant".into(),
             Box::new(StatusSurface {
@@ -825,13 +864,12 @@ mod tests {
         shell.activate_tab("project");
         shell.activate_tab("variant");
         assert_eq!(shell.footer_status(), "Activation 2");
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
         fs::remove_dir_all(shell.qnc_root).unwrap();
     }
 
     #[test]
     fn close_active_project_calls_the_public_module_and_returns_to_the_first_group() {
-        let mut shell = navigation_shell();
+        let mut shell = desktop_of(&["variant"]);
         let data = shell.qnc_root.join("data");
         fs::create_dir_all(&data).unwrap();
         let db = data.join("qnc-projects.db");
@@ -869,10 +907,9 @@ mod tests {
         assert!(project_dir.join("project.db").is_file());
         assert_eq!(shell.active_tab, "project", "back to the project application");
         assert!(shell.embedded_apps.contains_key("variant"), "no surface is destroyed");
-        assert_eq!(shell.tabs.tab_ids, ["project"], "the bar shows only the first group");
+        assert!(shell.project.name.is_none());
         assert_eq!(shell.status, qnc_ui_text::text("shell.active_project_closed"));
         drop(conn);
-        drop(shell.tabs_watch.take()); // its reading thread holds the database
         fs::remove_dir_all(shell.qnc_root).unwrap();
     }
 

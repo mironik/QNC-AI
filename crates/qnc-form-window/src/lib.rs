@@ -32,6 +32,11 @@ pub fn run<A: eframe::App + 'static>(title: &str, app: A) -> eframe::Result<()> 
     eframe::run_native(title, options(title), Box::new(|_| Ok(Box::new(Maximized { app: framed, frames: 0 }))))
 }
 
+/// Runs an app that draws its own QNC title bar (the shared desktop) in a window titled `title`.
+pub fn run_with_own_bar<A: eframe::App + 'static>(title: &str, make: impl FnOnce(&eframe::CreationContext<'_>) -> A + 'static) -> eframe::Result<()> {
+    eframe::run_native(title, options(title), Box::new(|cc| Ok(Box::new(Maximized { app: make(cc), frames: 0 }))))
+}
+
 /// The frame after which the window, shown by eframe after its first frame, is maximized.
 const MAXIMIZE_AFTER: u32 = 2;
 

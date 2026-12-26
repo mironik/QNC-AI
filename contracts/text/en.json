@@ -1996,6 +1996,21 @@
     "story.msg.no_cover_at_playhead": "No B-roll under the Wrap playhead.",
     "story.msg.level_line": "Level curve {lane}: {level} dB on the playhead line. Up/down a dB (a point is made there), Delete removes a point, Enter saves, Esc drops.",
     "story.msg.level_point": "Level curve {lane}: the point on the playhead line, {level} dB. Up/down a dB, Delete removes it, Enter saves, Esc drops.",
-    "story.msg.level_no_point": "No level point on the playhead line."
+    "story.msg.level_no_point": "No level point on the playhead line.",
+    "desktop.role.journalist": "Journalist",
+    "desktop.role.editor": "Editor",
+    "desktop.role.chief": "Producer",
+    "desktop.role.proofreader": "Proofreader",
+    "desktop.role.online": "Online",
+    "desktop.step.import": "Import",
+    "desktop.step.statements": "Statements",
+    "desktop.step.writing": "Writing",
+    "desktop.step.recording": "Recording",
+    "desktop.step.s_story": "S-Story",
+    "desktop.step.material": "Material",
+    "desktop.step.m_story": "M-Story",
+    "desktop.step.story": "Story",
+    "desktop.no_project": "Open a project",
+    "desktop.closed": "Not available now: open a project, or this part is not made yet."
   }
 }

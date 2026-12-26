@@ -314,6 +314,21 @@
     "story.msg.no_cover_at_playhead": "Pod Wrap playheadom nema pokrivalice.",
     "story.msg.level_line": "Krivulja razine {lane}: {level} dB na liniji playheada. Gore/dolje dB (tu nastaje točka), Delete briše točku, Enter sprema, Esc odustaje.",
     "story.msg.level_point": "Krivulja razine {lane}: točka na liniji playheada, {level} dB. Gore/dolje dB, Delete je briše, Enter sprema, Esc odustaje.",
-    "story.msg.level_no_point": "Na liniji playheada nema točke razine."
+    "story.msg.level_no_point": "Na liniji playheada nema točke razine.",
+    "desktop.role.journalist": "Novinar",
+    "desktop.role.editor": "Montažer",
+    "desktop.role.chief": "Urednik",
+    "desktop.role.proofreader": "Lektor",
+    "desktop.role.online": "Online",
+    "desktop.step.import": "Uvoz",
+    "desktop.step.statements": "Izjave",
+    "desktop.step.writing": "Pisanje",
+    "desktop.step.recording": "Snimanje",
+    "desktop.step.s_story": "S-Story",
+    "desktop.step.material": "Materijal",
+    "desktop.step.m_story": "M-Story",
+    "desktop.step.story": "Story",
+    "desktop.no_project": "Otvori projekt",
+    "desktop.closed": "Sada nije dostupno: otvorite projekt, ili ovaj dio još nije napravljen."
   }
 }

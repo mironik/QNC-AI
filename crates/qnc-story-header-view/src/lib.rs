@@ -159,3 +159,51 @@ pub fn shown(ui: &mut Ui, view: &HeaderView, theme: &qnc_desktop_theme::Theme) {
 pub fn shown_rows(view: &HeaderView) -> usize {
     view.shown.len().div_ceil(COLUMNS)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn theme() -> qnc_desktop_theme::Theme {
+        let shell = serde_json::from_str(include_str!("../../../contracts/ui/shell.layout.json")).unwrap();
+        qnc_desktop_theme::Theme::from_contract(&shell)
+    }
+
+    /// The overlay over a form that is painted under it, clicked at the text `label`.
+    fn clicked(label: &str) -> Option<ActionEvent> {
+        let ctx = egui::Context::default();
+        let theme = theme();
+        let field = |path: &str| qnc_story_header::HeaderField { path: path.into(), kind: Some(FieldKind::Text), ..Default::default() };
+        let view = HeaderView { open: true, fields: vec![field("slug"), field("show")], ..Default::default() };
+        let mut asked = None;
+        let mut at = None;
+        for step in 0..6 {
+            let button = |pressed| egui::Event::PointerButton { pos: at.unwrap_or_default(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            let events = match step {
+                3 => vec![egui::Event::PointerMoved(at.expect("the label is painted"))],
+                4 => vec![button(true)],
+                5 => vec![button(false)],
+                _ => vec![],
+            };
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1500.0, 900.0))), events, ..Default::default() };
+            let output = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |_| {
+                    if let Some(event) = overlay(ctx, &view, &theme) {
+                        asked = Some(event);
+                    }
+                });
+            });
+            at = output.shapes.iter().find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.text() == label => Some(text.visual_bounding_rect().center()),
+                _ => None,
+            });
+        }
+        asked
+    }
+
+    #[test]
+    fn the_buttons_of_the_overlay_take_a_click_of_the_mouse() {
+        assert_eq!(clicked(qnc_ui_text::text("header.cancel")).map(|event| event.action_id), Some(CANCEL.to_string()));
+        assert_eq!(clicked(qnc_ui_text::text("header.write")).map(|event| event.action_id), Some(CONFIRM.to_string()));
+    }
+}

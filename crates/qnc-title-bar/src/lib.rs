@@ -73,6 +73,12 @@ impl TitleBar {
     /// Draws the bar on top of the window (before its content) and does what was asked; then the
     /// archive search over the window when it is open.
     pub fn show(&mut self, ctx: &egui::Context) {
+        self.show_with(ctx, |_, _| {});
+    }
+
+    /// The bar with something of the window's own between its title and its buttons (the roles of
+    /// the shared desktop): `middle` draws in the place it is given.
+    pub fn show_with(&mut self, ctx: &egui::Context, middle: impl FnOnce(&egui::Ui, Rect)) {
         let maximized = ctx.input(|input| input.viewport().maximized.unwrap_or(false));
         if !maximized {
             resize_edges(ctx);
@@ -106,7 +112,8 @@ impl TitleBar {
                         None => qnc_form_look::ask_editor(ctx),
                     }
                 }
-                ui.painter().text(Pos2::new(bar.left() + 14.0, bar.center().y), egui::Align2::LEFT_CENTER, &self.title, egui::FontId::proportional(14.0), colour);
+                let title = ui.painter().text(Pos2::new(bar.left() + 14.0, bar.center().y), egui::Align2::LEFT_CENTER, &self.title, egui::FontId::proportional(14.0), colour);
+                middle(ui, Rect::from_min_max(Pos2::new(title.right() + 14.0, bar.top()), Pos2::new(bar.right() - BUTTON * 5.0, bar.bottom())));
                 let buttons = [
                     (Button::Close, "title.close"),
                     (Button::Maximize, "title.maximize"),

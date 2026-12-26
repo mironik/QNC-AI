@@ -1,0 +1,11 @@
+[package]
+name = "qnc-desktop-head"
+version = "0.1.0"
+edition = "2021"
+description = "QNC-AI block: the head of the shared desktop drawn: the roles in the title bar, under it the steps of the role chosen and the active project; passive, answers with what was clicked"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-desktop-tabs = { workspace = true }
+qnc-shell-footer = { workspace = true }
+qnc-ui-text = { workspace = true }

@@ -53,7 +53,10 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     // form closes: there is no project to write in.
     if let Some(event) = qnc_story_header_view::overlay(ui.ctx(), &view.header, theme) {
         if event.action_id == qnc_story_header::CANCEL && view.header.needed {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            // The shared desktop goes back to the step before; a window of its own closes.
+            if !qnc_ai_open::leave() {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
         }
         return Some(event.at(qnc_script::PANEL));
     }

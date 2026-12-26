@@ -4,6 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
+mod desktop;
+
+pub use desktop::{asked, hold, leave, Asked};
+
 /// The program `name` beside the program running (with this system's suffix).
 pub fn beside(name: &str) -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
@@ -11,9 +15,13 @@ pub fn beside(name: &str) -> Result<PathBuf, String> {
     Ok(folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
 }
 
-/// Opens the program `name` beside the one running, in `root`; gives the program opened.
+/// Opens the program `name` beside the one running, in `root`; gives the program opened. In the
+/// shared desktop that holds the form of `name` the desktop shows it.
 pub fn open(root: &Path, name: &str) -> Result<PathBuf, String> {
     let program = beside(name)?;
+    if desktop::show(name) {
+        return Ok(program);
+    }
     std::process::Command::new(&program)
         .current_dir(root)
         .env("QNC_ROOT", root)
@@ -26,6 +34,9 @@ pub fn open(root: &Path, name: &str) -> Result<PathBuf, String> {
 /// after Ažuriraj in AI Media Assist): the statements made are in the project's database,
 /// MA Script reads them from there.
 pub const GO_TO_SCRIPT: &str = "go_to_script";
+
+/// The program of the Script.
+pub const SCRIPT: &str = "qnc-ma-script";
 
 /// The form of the story header, opened before MA Script when the user has no story yet.
 pub const HEADER_FORM: &str = "qnc-story-header-form";
@@ -43,7 +54,10 @@ pub fn go_to_script() -> Result<(), String> {
         .spawn(move || {
             let line = match script_or_header(&root) {
                 Ok(said) => said,
-                Err(error) => format!("go-to-script failed: {error}"),
+                Err(error) => {
+                    desktop::failed(&error);
+                    format!("go-to-script failed: {error}")
+                }
             };
             qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, line);
         })
@@ -58,18 +72,22 @@ fn qnc_story_header_env() -> &'static str {
 
 fn script_or_header(root: &Path) -> Result<String, String> {
     if !qnc_ingest_base::active_is_base(root) {
-        return open(root, "qnc-ma-script").map(|program| format!("go-to-script a story's project is active: {}", program.display()));
+        return open(root, SCRIPT).map(|program| format!("go-to-script a story's project is active: {}", program.display()));
     }
     let base = qnc_ingest_base::active(root)?.ok_or("no active Ingest base")?;
     match qnc_ingest_base::my_story_of_base(root, &base.id)? {
         Some((story, name)) => {
             qnc_ingest_base::open_story(root, &story)?;
-            open(root, "qnc-ma-script").map(|program| format!("go-to-script the user's story {name} on base {} opened: {}", base.id, program.display()))
+            open(root, SCRIPT).map(|program| format!("go-to-script the user's story {name} on base {} opened: {}", base.id, program.display()))
         }
         // The header is MA Script's own overlay over a base (user 2026-12-01).
         None => {
             // Opened to ask the header: it is the first thing the Script shows (user 2026-12-01).
-            let program = beside("qnc-ma-script")?;
+            let program = beside(SCRIPT)?;
+            // The Script of the shared desktop asks the header itself over a base.
+            if desktop::show(SCRIPT) {
+                return Ok(format!("go-to-script no story of this user on base {}: the desktop shows the Script", base.id));
+            }
             std::process::Command::new(&program).current_dir(root).env("QNC_ROOT", root).env(qnc_story_header_env(), "1").spawn().map_err(|error| format!("{}: {error}", program.display()))?;
             Ok(format!("go-to-script no story of this user on base {}: MA Script asks the header {}", base.id, program.display()))
         }

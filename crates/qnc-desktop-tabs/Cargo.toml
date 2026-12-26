@@ -2,9 +2,10 @@
 name = "qnc-desktop-tabs"
 version = "0.1.0"
 edition = "2021"
-description = "QNC public block: which applications the desktop launch bar shows, from the active project database (v5 workspace tabs): without an active project only the first group, with one only the applications of its template"
+description = "QNC public block: the roles of the shared desktop and their steps (contracts/desktop-roles.json), the step each role stands on, and the active project read from the database; draws nothing"
 
 [dependencies]
 qnc-active-project-read = { workspace = true }
-qnc-application-sequence = { workspace = true }
-qnc-desktop-entry = { workspace = true }
+qnc-ui-text = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

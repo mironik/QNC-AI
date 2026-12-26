@@ -1,9 +1,9 @@
 //! The shell footer as a block (user rule 2026-09-30: the footer is a place of every
-//! board): theme picker, one tab per registered application, Close project and the
-//! status. Moved unchanged out of `qnc-app`. Passive: it draws and answers with a
+//! board): theme picker, Close project and the
+//! status (the applications are the steps of the head since 2026-12-26). Moved unchanged out of `qnc-app`. Passive: it draws and answers with a
 //! [`FooterIntent`]; the desktop decides what the answer does.
 
-use eframe::egui::{self, Color32, Rect, RichText, Sense, Vec2};
+use eframe::egui::{self, Color32, Rect, RichText, Vec2};
 
 /// The shell palette of one theme.
 #[derive(Debug, Clone, Copy)]
@@ -44,14 +44,10 @@ impl ThemeId {
 pub struct FooterStyle {
     pub font_ui: f32,
     pub pad_x: i8,
-    pub columns: usize,
 }
 
 /// What the footer shows.
 pub struct FooterInput<'a> {
-    /// `(tab id, label)` of every registered application, in order.
-    pub tabs: &'a [(&'a str, &'a str)],
-    pub active_tab: &'a str,
     pub theme: ThemeId,
     pub status: &'a str,
     /// The file the status speaks of: the status is its link (user 2026-10-24).
@@ -65,7 +61,6 @@ pub struct FooterInput<'a> {
 /// What a click in the footer asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FooterIntent {
-    Activate(String),
     CloseProject,
     Theme(ThemeId),
     /// Show this file in the OS file browser.
@@ -90,32 +85,14 @@ pub fn show(
     let mut intent = None;
     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
         let h = ui.available_height();
-        ui.columns(style.columns.max(3), |cols| {
+        ui.columns(2, |cols| {
             cols[0].with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_min_height(h);
                 if let Some(theme) = theme_picker(ui, style, palette, input.theme) {
                     intent = Some(FooterIntent::Theme(theme));
                 }
             });
-            cols[1].with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                ui.set_min_height(h);
-                ui.horizontal_centered(|ui| {
-                    ui.spacing_mut().item_spacing.x = 12.0;
-                    // The tabs sit in the middle of the footer however many the project has.
-                    let gap = ui.spacing().item_spacing.x;
-                    let space = (ui.available_width() - tabs_width(ui, style, input.tabs, gap)) / 2.0 - gap;
-                    if space > 0.0 {
-                        ui.add_space(space);
-                    }
-                    for (tab_id, label) in input.tabs {
-                        let selected = input.active_tab == *tab_id;
-                        if link_tab(ui, style, palette, label, selected).clicked() {
-                            intent = Some(FooterIntent::Activate(tab_id.to_string()));
-                        }
-                    }
-                });
-            });
-            cols[2].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            cols[1].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.set_min_height(h);
                 if input.project_open {
                     let close_button = qnc_ui_kit::sized_button(
@@ -171,35 +148,3 @@ fn theme_picker(
     (selected != current).then_some(selected)
 }
 
-/// The width the tabs take in a row, with `gap` between them.
-fn tabs_width(ui: &egui::Ui, style: &FooterStyle, tabs: &[(&str, &str)], gap: f32) -> f32 {
-    let font = egui::FontId::proportional(style.font_ui);
-    let labels: f32 = tabs
-        .iter()
-        .map(|(_, label)| ui.fonts(|fonts| fonts.layout_no_wrap(label.to_string(), font.clone(), egui::Color32::WHITE).size().x))
-        .sum();
-    labels + gap * tabs.len().saturating_sub(1) as f32
-}
-
-fn link_tab(
-    ui: &mut egui::Ui,
-    style: &FooterStyle,
-    palette: &Palette,
-    label: &str,
-    selected: bool,
-) -> egui::Response {
-    let text = if selected {
-        RichText::new(label).size(style.font_ui).strong().color(palette.text)
-    } else {
-        RichText::new(label).size(style.font_ui).color(palette.muted)
-    };
-    let response = ui.add(egui::Label::new(text).sense(Sense::click()).selectable(false));
-    if selected {
-        ui.painter().hline(
-            response.rect.left()..=response.rect.right(),
-            response.rect.bottom() + 1.0,
-            egui::Stroke::new(2.0, palette.accent),
-        );
-    }
-    response
-}

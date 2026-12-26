@@ -5,7 +5,6 @@
 
 use std::{collections::HashMap, env, process};
 
-use eframe::egui;
 use qnc_shell_desktop_api::EmbeddedAppFactory;
 
 fn main() -> eframe::Result<()> {
@@ -35,26 +34,20 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
 
-    let options = eframe::NativeOptions {
-        renderer: eframe::Renderer::Wgpu,
-        viewport: egui::ViewportBuilder::default()
-            .with_min_inner_size([1100.0, 700.0])
-            .with_maximized(true)
-            .with_title("QNC"),
-        persist_window: false,
-        ..Default::default()
-    };
+    let roles = qnc_desktop_tabs::Roles::load().unwrap_or_else(|error| {
+        eprintln!("qnc-app desktop contract error: {error}");
+        process::exit(1);
+    });
 
-    eframe::run_native(
-        "QNC",
-        options,
-        Box::new(move |cc| {
-            qnc_desktop::apply_app_fonts(&cc.egui_ctx, &layout);
-            qnc_desktop::apply_visuals(&cc.egui_ctx, &layout);
-            let shell = qnc_desktop::QncShell::new(layout, qnc_root, app_registry, embedded_app_factories());
-            Ok(Box::new(shell))
-        }),
-    )
+    qnc_form_window::run_with_own_bar("QNC", move |cc| {
+        qnc_desktop::apply_app_fonts(&cc.egui_ctx, &layout);
+        qnc_desktop::apply_visuals(&cc.egui_ctx, &layout);
+        let shell = qnc_desktop::QncShell::new(layout, qnc_root, app_registry, embedded_app_factories(), roles);
+        // The forms it holds ask it for the next one instead of opening a window.
+        let ctx = cc.egui_ctx.clone();
+        qnc_ai_open::hold(shell.programs(), move || ctx.request_repaint());
+        shell
+    })
 }
 
 fn embedded_app_factories() -> HashMap<String, EmbeddedAppFactory> {

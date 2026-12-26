@@ -4047,10 +4047,13 @@ name = "qnc-app"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-ai-open",
  "qnc-app-registry",
  "qnc-decoder-catalog",
  "qnc-desktop",
+ "qnc-desktop-tabs",
  "qnc-dev-diagnostics",
+ "qnc-form-window",
  "qnc-ingest-desktop-adapter",
  "qnc-ma-script-desktop-adapter",
  "qnc-media-assist-audio-ai-desktop-adapter",
@@ -4820,9 +4823,11 @@ name = "qnc-desktop"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-ai-open",
  "qnc-app-registry",
  "qnc-board",
  "qnc-contracts",
+ "qnc-desktop-head",
  "qnc-desktop-tabs",
  "qnc-desktop-theme",
  "qnc-dev-diagnostics",
@@ -4833,6 +4838,7 @@ dependencies = [
  "qnc-shell-footer",
  "qnc-status-line",
  "qnc-theme-styles",
+ "qnc-title-bar",
  "qnc-ui-text",
  "rusqlite",
  "serde",
@@ -4844,12 +4850,23 @@ name = "qnc-desktop-entry"
 version = "0.1.0"
 
 [[package]]
+name = "qnc-desktop-head"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-desktop-tabs",
+ "qnc-shell-footer",
+ "qnc-ui-text",
+]
+
+[[package]]
 name = "qnc-desktop-tabs"
 version = "0.1.0"
 dependencies = [
  "qnc-active-project-read",
- "qnc-application-sequence",
- "qnc-desktop-entry",
+ "qnc-ui-text",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7588,6 +7605,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-action-event",
+ "qnc-ai-open",
  "qnc-desktop-theme",
  "qnc-field-spec",
  "qnc-media-overlay",
@@ -8485,6 +8503,7 @@ dependencies = [
  "qnc-story-header",
  "qnc-ui-kit",
  "qnc-ui-text",
+ "serde_json",
 ]
 
 [[package]]

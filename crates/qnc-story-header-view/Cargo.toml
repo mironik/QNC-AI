@@ -12,3 +12,6 @@ qnc-field-spec = { workspace = true }
 qnc-story-header = { workspace = true }
 qnc-ui-kit = { workspace = true }
 qnc-ui-text = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
