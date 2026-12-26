@@ -24,7 +24,9 @@ pub struct EditorButton<'a> {
 }
 
 /// The gap between two groups of buttons.
-const GROUP_GAP: f32 = 18.0;
+fn style_group_gap() -> f32 {
+    qnc_style::size("text_editor.group_gap")
+}
 
 /// What the editor shows.
 pub struct Editor<'a> {
@@ -68,7 +70,9 @@ pub struct Second<'a> {
 }
 
 /// The share of the editor's width the second field takes when open.
-const SECOND_SHARE: f32 = 0.38;
+fn style_second_share() -> f32 {
+    qnc_style::size("text_editor.second_share")
+}
 
 /// What the editor gave back.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +95,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
     ui.horizontal(|ui| {
         ui.label(RichText::new(editor.title).color(theme.text_muted).size(theme.font_ui));
         if !editor.info.is_empty() {
-            ui.add_space(GROUP_GAP);
+            ui.add_space(style_group_gap());
             ui.label(RichText::new(editor.info).color(theme.text_muted).size(theme.font_ui));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -101,12 +105,12 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
                 if qnc_ui_kit::chrome_button(ui, &label, true, second.open, style).clicked() {
                     answer = Some(Answer::SecondOpen(!second.open));
                 }
-                ui.add_space(GROUP_GAP);
+                ui.add_space(style_group_gap());
             }
             let mut group = None;
             for button in editor.buttons.iter().rev() {
                 if group.is_some_and(|group| group != button.group) {
-                    ui.add_space(GROUP_GAP);
+                    ui.add_space(style_group_gap());
                 }
                 group = Some(button.group);
                 if qnc_ui_kit::chrome_button(ui, button.label, button.enabled, false, style).clicked() {
@@ -118,7 +122,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
     let height = ui.available_height().max(48.0);
     let open = editor.second.as_ref().filter(|second| second.open);
     let gap = ui.spacing().item_spacing.x;
-    let second_width = if open.is_some() { (ui.available_width() * SECOND_SHARE).floor() } else { 0.0 };
+    let second_width = if open.is_some() { (ui.available_width() * style_second_share()).floor() } else { 0.0 };
     let text_width = ui.available_width() - if open.is_some() { second_width + gap } else { 0.0 };
     let mut text = editor.text.to_string();
     ui.horizontal_top(|ui| {

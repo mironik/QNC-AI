@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public panel: the media pool, the monitor and the source timeline in a window over a form, and the bar that opens it (form G)"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-board = { workspace = true }
 qnc-desktop-theme = { workspace = true }

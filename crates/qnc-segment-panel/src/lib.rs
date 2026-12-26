@@ -31,13 +31,25 @@ use qnc_timeline::{
 pub const MODULE_ID: &str = "qnc.module.segment-panel";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const PANEL_MARGIN: f32 = 10.0;
-const ROW_GAP: f32 = 3.0;
-const BOTTOM_GAP: f32 = 4.0;
+fn style_panel_margin() -> f32 {
+    qnc_style::size("segments.panel_margin")
+}
+fn style_row_gap() -> f32 {
+    qnc_style::size("segments.row_gap")
+}
+fn style_bottom_gap() -> f32 {
+    qnc_style::size("segments.bottom_gap")
+}
 /// Above the program row: the separator, the bar and the gap under it.
-const PLAYLIST_BAR_H: f32 = 18.0 + bar::COMPACT_CTRL_H;
-const HEADER_LABEL_SIZE: f32 = 17.0;
-const HEADER_VALUE_SIZE: f32 = 22.0;
+fn style_playlist_bar_h() -> f32 {
+    18.0 + bar::style_compact_ctrl_h()
+}
+fn style_header_label_size() -> f32 {
+    qnc_style::size("segments.header_label_size")
+}
+fn style_header_value_size() -> f32 {
+    qnc_style::size("segments.header_value_size")
+}
 
 /// Colours of the panel, taken from the timeline theme of the form; the total
 /// colour is the v5 duration red.
@@ -137,10 +149,10 @@ fn show_panel(
     ui.painter().rect_stroke(
         panel_rect,
         0.0,
-        egui::Stroke::new(1.0, style.border),
+        egui::Stroke::new(qnc_style::size("line.thin"), style.border),
         egui::StrokeKind::Inside,
     );
-    let content_rect = panel_rect.shrink(PANEL_MARGIN);
+    let content_rect = panel_rect.shrink(style_panel_margin());
     let mut command = None;
     if !content_rect.is_positive() {
         return command;
@@ -152,12 +164,12 @@ fn show_panel(
         |ui| {
             ui.set_clip_rect(content_rect);
             header(ui, segments, style);
-            ui.add_space(8.0);
+            ui.add_space(qnc_style::size("space.normal"));
             if segments.is_empty() {
                 // The bar (level meter, NORM) stays at the bottom without segments too (user
                 // 2026-10-29: the meter vanished in a story without segments).
                 let body = ui.available_rect_before_wrap().intersect(content_rect);
-                let bar_top = body.bottom() - PLAYLIST_BAR_H.min(body.height());
+                let bar_top = body.bottom() - style_playlist_bar_h().min(body.height());
                 ui.scope_builder(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(body.left_top(), egui::pos2(body.right(), bar_top))), |ui| {
                     ui.vertical_centered(|ui| {
                         ui.add_space(ui.available_height() * 0.35);
@@ -174,11 +186,11 @@ fn show_panel(
             let body = ui.available_rect_before_wrap().intersect(content_rect);
             // The bar and a whole program row, its A2 band included (user 2026-10-15).
             let overview = TimelineMetrics::default().outer_height(layers(segments.video_compact), AudioLane::None);
-            let playlist_top = body.bottom() - (PLAYLIST_BAR_H + overview).min(body.height());
-            let stack_bottom = (playlist_top - BOTTOM_GAP).max(body.top());
+            let playlist_top = body.bottom() - (style_playlist_bar_h() + overview).min(body.height());
+            let stack_bottom = (playlist_top - style_bottom_gap()).max(body.top());
             // The rows' scroll bar fills the panel's right margin (user 2026-10-17): the rows
             // keep their width.
-            let stack = egui::Rect::from_min_max(body.left_top(), egui::pos2(body.right() + PANEL_MARGIN, stack_bottom));
+            let stack = egui::Rect::from_min_max(body.left_top(), egui::pos2(body.right() + style_panel_margin(), stack_bottom));
             let playlist =
                 egui::Rect::from_min_max(egui::pos2(body.left(), playlist_top), body.max);
             ui.scope_builder(egui::UiBuilder::new().max_rect(stack), |ui| {
@@ -187,7 +199,7 @@ fn show_panel(
                 // scroll by a solid bar as wide as the panel's right margin, always shown and
                 // easy to see (user 2026-10-17): the wheel over it or a drag of it.
                 let mut scroll = egui::style::ScrollStyle::solid();
-                (scroll.bar_width, scroll.bar_inner_margin, scroll.bar_outer_margin) = (PANEL_MARGIN, 0.0, 0.0);
+                (scroll.bar_width, scroll.bar_inner_margin, scroll.bar_outer_margin) = (style_panel_margin(), 0.0, 0.0);
                 ui.style_mut().spacing.scroll = scroll;
                 let visuals = ui.visuals_mut();
                 visuals.extreme_bg_color = style.border;
@@ -199,7 +211,7 @@ fn show_panel(
                     .auto_shrink([false, false])
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
                     .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(0.0, ROW_GAP);
+                        ui.spacing_mut().item_spacing = Vec2::new(0.0, style_row_gap());
                         // A newly chosen segment (Up/Down, user 2026-10-17) is scrolled into view.
                         let shown_key = egui::Id::new("qnc_segment_panel_scrolled_to");
                         let shown: Option<String> = ui.ctx().data(|data| data.get_temp(shown_key));
@@ -222,7 +234,7 @@ fn show_panel(
                 ui.set_clip_rect(playlist);
                 ui.separator();
                 command = command.take().or(bar::show(ui, segments, timeline_theme));
-                ui.add_space(2.0);
+                ui.add_space(qnc_style::size("space.hair"));
                 let total = segments.total_frames;
                 // Every timeline row needs its own id space: `qnc-timeline` names its
                 // click area, so rows sharing one id would lose their clicks.

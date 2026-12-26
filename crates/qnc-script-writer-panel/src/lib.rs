@@ -19,15 +19,25 @@ use qnc_text_source_editor::{Answer, Editor, EditorButton};
 pub const MODULE_ID: &str = "qnc.module.script-writer-panel";
 
 /// The width of a story button and the gap between them.
-const STORY_BUTTON: f32 = 112.0;
-const STORY_GAP: f32 = 8.0;
+fn style_story_button() -> f32 {
+    qnc_style::size("script_writer.story_button")
+}
+fn style_story_gap() -> f32 {
+    qnc_style::size("script_writer.story_gap")
+}
 /// The frame of writing at the bottom: its height, and the widest its text is.
-const FRAME_HEIGHT: f32 = 150.0;
+fn style_frame_height() -> f32 {
+    qnc_style::size("script_writer.frame_height")
+}
 /// Whether the shots wanted under an OFF's text in the frame are open (a view choice).
 const WANTED_OPEN: &str = "qnc_script_writer_wanted_open";
-const EDITOR_WIDTH: f32 = 1100.0;
+fn style_editor_width() -> f32 {
+    qnc_style::size("script_writer.editor_width")
+}
 /// The column of the statements that wait, as wide as a poster of the pool.
-const WAITING_WIDTH: f32 = 200.0;
+fn style_waiting_width() -> f32 {
+    qnc_style::size("script_writer.waiting_width")
+}
 /// The id the editor keeps its cursor under.
 const EDITOR_ID: &str = "qnc_script_writer_editor";
 
@@ -53,7 +63,6 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     // form closes: there is no project to write in.
     if let Some(event) = qnc_story_header_view::overlay(ui.ctx(), &view.header, theme) {
         if event.action_id == qnc_story_header::CANCEL && view.header.needed {
-            // The shared desktop goes back to the step before; a window of its own closes.
             if !qnc_ai_open::leave() {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
@@ -74,7 +83,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     let editing = view.editing.and_then(|id| view.kind_of(id)).map(|kind| kind.id.clone());
     let open = editing.clone().or_else(|| open_kind(ui));
     let open_spec = open.as_deref().and_then(|code| view.profile.as_ref()?.kind(code));
-    let line = egui::Stroke::new(1.0, theme.border);
+    let line = egui::Stroke::new(qnc_style::size("line.thin"), theme.border);
 
     // The bar on top: title, lengths, what leaves the script; under it what the script says.
     let said = !view.message.is_empty() || view.exported.is_some() || view.anchor_seconds > 0.0;
@@ -88,17 +97,17 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     }
 
     // The frame of writing at the bottom, where the other forms have the source timeline.
-    let frame_height = FRAME_HEIGHT.min(rect.height() * 0.3);
+    let frame_height = style_frame_height().min(rect.height() * 0.3);
     let frame = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - frame_height), rect.max);
     ui.painter().rect_filled(frame, 0.0, theme.surface);
-    ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(1.0, theme.focus));
+    ui.painter().line_segment([frame.left_top(), frame.right_top()], egui::Stroke::new(qnc_style::size("line.thin"), theme.focus));
 
     // Above it the row of commands (left) and of the kinds of the profile (right).
     let row_height = theme.chrome_control_height + 14.0;
     let row = Rect::from_min_max(egui::pos2(rect.left(), frame.top() - row_height), egui::pos2(rect.right(), frame.top()));
     ui.painter().line_segment([row.left_top(), row.right_top()], line);
     let mut buttons = ui.new_child(UiBuilder::new().max_rect(row.shrink2(Vec2::new(14.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
-    buttons.spacing_mut().item_spacing.x = STORY_GAP;
+    buttons.spacing_mut().item_spacing.x = style_story_gap();
     // The commands: what works on the whole story (user 2026-11-11: B-roll suggested by a button).
     // The skeleton: every statement that waits goes into the story in one command.
     if qnc_ui_kit::chrome_button(&mut buttons, qnc_ui_text::text("writer.skeleton"), !view.waiting.is_empty(), false, style).on_hover_text(qnc_ui_text::text("writer.skeleton_hint")).clicked() {
@@ -108,14 +117,14 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         asked = Some(event);
     }
     buttons.with_layout(Layout::right_to_left(Align::Center), |buttons| {
-        buttons.spacing_mut().item_spacing.x = STORY_GAP;
-        buttons.spacing_mut().interact_size = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
+        buttons.spacing_mut().item_spacing.x = style_story_gap();
+        buttons.spacing_mut().interact_size = Vec2::new(style_story_button(), theme.chrome_control_height);
         let kinds: Vec<&KindSpec> = view.profile.iter().flat_map(|profile| &profile.kinds).collect();
         for kind in kinds.iter().rev() {
             // A kind of the anchor (NAJAVA, ODJAVA) goes in once; its button greys once it is there.
             let used = kind.role == Role::Anchor && view.blocks.iter().any(|row| row.block.kind == kind.id);
             let on = open.as_deref() == Some(kind.id.as_str());
-            let cell = Vec2::new(STORY_BUTTON, theme.chrome_control_height);
+            let cell = Vec2::new(style_story_button(), theme.chrome_control_height);
             let pressed = buttons.allocate_ui_with_layout(cell, Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| qnc_ui_kit::chrome_button(ui, &kind.short, !used, on, style).on_hover_text(&kind.label).clicked()).inner;
             if pressed {
                 if kind.role == Role::Clip {
@@ -131,7 +140,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     });
 
     // The frame: the editor of the open kind, the row of a clip kind, or what to do.
-    let width = EDITOR_WIDTH.min(frame.width() - 28.0);
+    let width = style_editor_width().min(frame.width() - 28.0);
     let area = Rect::from_min_size(egui::pos2(frame.center().x - width / 2.0, frame.top() + 10.0), Vec2::new(width, frame.height() - 20.0));
     let mut panel = ui.new_child(UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)));
     panel.set_clip_rect(frame.intersect(ui.clip_rect()));
@@ -181,7 +190,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     // The shots of the blocks are numbered through the story.
     let mut shot_from = 0;
     for row in leads {
-        lead.add_space(4.0);
+        lead.add_space(qnc_style::size("space.tight"));
         let event = qnc_script_panel::table::line(&mut lead, "script", row, view, theme, style, shot_from);
         shot_from += qnc_script_panel::block_shots(row, view);
         answer(event, ui);
@@ -191,14 +200,14 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         ui.painter().line_segment([egui::pos2(body.left(), story_top), egui::pos2(body.right(), story_top)], line);
     }
     let waits = !view.waiting.is_empty();
-    let story_right = if waits { body.right() - WAITING_WIDTH } else { body.right() };
+    let story_right = if waits { body.right() - style_waiting_width() } else { body.right() };
     let list = Rect::from_min_max(egui::pos2(body.left() + 14.0, story_top + 4.0), egui::pos2(story_right - 14.0, body.bottom().max(story_top + 40.0)));
     let mut blocks = ui.new_child(UiBuilder::new().max_rect(list).layout(Layout::top_down(Align::Min)));
     blocks.set_clip_rect(list.intersect(ui.clip_rect()));
     egui::ScrollArea::vertical().id_salt("qnc_script_writer_blocks").auto_shrink([false, false]).show(&mut blocks, |list| {
         list.spacing_mut().item_spacing.y = 2.0;
         if view.blocks.is_empty() && view.waiting.is_empty() {
-            list.add_space(8.0);
+            list.add_space(qnc_style::size("space.normal"));
             list.label(RichText::new(qnc_ui_text::text("writer.story_empty")).color(theme.text_muted).size(theme.font_ui));
         }
         for row in story {
@@ -263,7 +272,7 @@ fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme
                 // 2026-11-30): only the working title.
                 ui.label(RichText::new(title).color(theme.text).strong().size(theme.font_ui + 4.0));
                 for (text, colour) in &lengths {
-                    ui.add_space(14.0);
+                    ui.add_space(qnc_style::size("space.loose"));
                     ui.label(RichText::new(text).color(*colour).size(theme.font_ui + 2.0));
                 }
             });
@@ -324,7 +333,7 @@ fn clip_row(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop
     let mut asked = None;
     let say = if view.marks { qnc_ui_text::fill("writer.clip_title", &[("kind", &next_mark(kind, view))]) } else { qnc_ui_text::text("writer.clip_no_marks").to_string() };
     ui.label(RichText::new(say).color(if view.marks { theme.text } else { theme.text_muted }).size(theme.font_ui + 1.0));
-    ui.add_space(6.0);
+    ui.add_space(qnc_style::size("space.small"));
     ui.horizontal(|ui| {
         if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("ma_script.media"), true, false, style).clicked() {
             qnc_media_overlay::set_open(ui.ctx(), true);
@@ -354,7 +363,7 @@ pub fn show_clip_bar(ui: &mut Ui, view: &ScriptView, search: &qnc_transcript_pan
     // The search of the transcript above (user 2026-11-05: "Potraži: and a field").
     let searched = qnc_transcript_panel::search_field(&mut bar, search, theme);
     bar.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = STORY_GAP;
+        ui.spacing_mut().item_spacing.x = style_story_gap();
         // No recording here (user 2026-11-29): a clip as the recording of the OFFs is MA Audio's.
         for kind in view.profile.iter().flat_map(|profile| &profile.kinds).filter(|kind| kind.role == Role::Clip).collect::<Vec<_>>().into_iter().rev() {
             let label = format!("+ {}", next_mark(kind, view));

@@ -5,23 +5,38 @@
 //!
 //! A system title bar takes no buttons of an application, so the window is made without the system
 //! frame ([`frameless`]) and this block draws the bar: the title on the left; on the right the
-//! archive search (`qnc-base-search-view`, an overlay over the window), the gear (QNC-AI Settings),
+//! archive search (`qnc-base-search-view`, an overlay over the window), in the desktop the gear (Settings),
 //! minimize, maximize and close. Dragging the bar moves the window, a double click maximizes it,
 //! its edges resize it. The same on Windows, macOS and Linux.
+//!
+//! The look of the bar and of the line round the window is `colors.window` of the one look
+//! (`qnc-desktop-theme`): no window has its own.
+//!
+//! A button is a system code of the catalog (`contracts/qnc-keyboard-shortcuts.json`, user
+//! 2026-12-26: one action, called by a key, the mouse, a trackpad or a touch): a click only gives
+//! the code, [`TitleBar::act`] does it, and a window that reads keys gives it the same codes.
 
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Color32, CursorIcon, Pos2, Rect, ResizeDirection, Sense, Stroke, Vec2, ViewportCommand};
+use eframe::egui::{self, CursorIcon, Pos2, Rect, ResizeDirection, Sense, Stroke, Vec2, ViewportCommand};
 use qnc_base_search_view::SearchOverlay;
+use qnc_action_event::ActionEvent;
+use qnc_desktop_theme::rgb;
 use qnc_wizard_text::text;
 
 /// The height of the bar.
-pub const HEIGHT: f32 = 34.0;
+pub fn height() -> f32 {
+    qnc_style::size("title_bar.height")
+}
 
 /// The margin under what a window draws.
-pub const BOTTOM_MARGIN: f32 = 14.0;
+pub fn bottom_margin() -> f32 {
+    qnc_style::size("title_bar.bottom_margin")
+}
 /// The width of each button of the bar.
-const BUTTON: f32 = 44.0;
+fn style_button() -> f32 {
+    qnc_style::size("title_bar.button_width")
+}
 /// How far inside the window's edge a press resizes it.
 const EDGE: f32 = 6.0;
 
@@ -40,6 +55,26 @@ enum Button {
     Close,
 }
 
+impl Button {
+    /// Its code in the catalog.
+    fn code(self) -> &'static str {
+        match self {
+            Button::Search => ARCHIVE_SEARCH_OPEN,
+            Button::Settings => SETTINGS_OPEN,
+            Button::Minimize => WINDOW_MINIMIZE,
+            Button::Maximize => WINDOW_MAXIMIZE,
+            Button::Close => WINDOW_CLOSE,
+        }
+    }
+}
+
+/// The codes of the bar.
+pub const ARCHIVE_SEARCH_OPEN: &str = "archive_search_open";
+pub const SETTINGS_OPEN: &str = "settings_open";
+pub const WINDOW_MINIMIZE: &str = "window_minimize";
+pub const WINDOW_MAXIMIZE: &str = "window_maximize";
+pub const WINDOW_CLOSE: &str = "window_close";
+
 /// The bar of one window.
 pub struct TitleBar {
     title: String,
@@ -47,27 +82,34 @@ pub struct TitleBar {
     search: SearchOverlay,
     /// The background work of the project, for the windows of the forms (`with_work`).
     work: Option<qnc_work_info::WorkInfo>,
-    /// The look this bar's hidden button opens: `None` the program's main one; a second window
-    /// names its own (`with_look_of`).
-    look_of: Option<String>,
+    /// The editor of the style, opened by the hidden button before the title.
+    style: qnc_form_look::StyleEditor,
+    /// The gear stands only in the bar of the desktop (`with_settings`).
+    settings: bool,
 }
 
 impl TitleBar {
     pub fn new(title: impl Into<String>, root: impl Into<PathBuf>) -> Self {
-        Self { title: title.into(), root: root.into(), search: SearchOverlay::default(), work: None, look_of: None }
+        Self { title: title.into(), root: root.into(), search: SearchOverlay::default(), work: None, style: Default::default(), settings: false }
     }
 
-    /// The bar shows the background work of the active project (a form's window): minimized in
-    /// the bar, open under it (user 2026-11-16: "minimizirani wizard premjesti u header forme").
-    /// The hidden button opens the look of `form` (a second window of a program, its own bar).
-    pub fn with_look_of(mut self, form: impl Into<String>) -> Self {
-        self.look_of = Some(form.into());
+    /// The bar has the gear that opens Settings: the desktop only (user 2026-12-26: "samo naslovna
+    /// traka desktopa ima zupcanik, druge nemaju").
+    pub fn with_settings(mut self) -> Self {
+        self.settings = true;
         self
     }
 
+    /// The bar shows the background work of the active project: minimized in the bar, open under it
+    /// (user 2026-11-16: "minimizirani wizard premjesti u header forme").
     pub fn with_work(mut self) -> Self {
         self.work = Some(qnc_work_info::WorkInfo::new(&self.root));
         self
+    }
+
+    /// The title from now on (the desktop names the form in it).
+    pub fn set_title(&mut self, title: String) {
+        self.title = title;
     }
 
     /// Draws the bar on top of the window (before its content) and does what was asked; then the
@@ -84,9 +126,10 @@ impl TitleBar {
             resize_edges(ctx);
         }
         let mut pressed = None;
+        let window = &qnc_desktop_theme::shell().colors.window;
         egui::TopBottomPanel::top("qnc-title-bar")
-            .exact_height(HEIGHT)
-            .frame(egui::Frame::NONE.fill(ctx.style().visuals.panel_fill))
+            .exact_height(height())
+            .frame(egui::Frame::NONE.fill(rgb(window.title_bar)))
             .show_separator_line(true)
             .show(ctx, |ui| {
                 let bar = ui.max_rect();
@@ -95,7 +138,7 @@ impl TitleBar {
                     ctx.send_viewport_cmd(ViewportCommand::StartDrag);
                 }
                 if drag.double_clicked() {
-                    ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+                    pressed = Some(Button::Maximize);
                 }
                 let colour = ui.visuals().text_color();
                 // A hidden button before the title opens and shuts the form's look editor (user
@@ -107,29 +150,28 @@ impl TitleBar {
                     ui.painter().circle_filled(hidden.center(), 2.5, ui.visuals().weak_text_color());
                 }
                 if look.clicked() {
-                    match &self.look_of {
-                        Some(form) => qnc_form_look::ask_editor_of(ctx, form),
-                        None => qnc_form_look::ask_editor(ctx),
-                    }
+                    qnc_form_look::ask_editor(ctx);
                 }
-                let title = ui.painter().text(Pos2::new(bar.left() + 14.0, bar.center().y), egui::Align2::LEFT_CENTER, &self.title, egui::FontId::proportional(14.0), colour);
-                middle(ui, Rect::from_min_max(Pos2::new(title.right() + 14.0, bar.top()), Pos2::new(bar.right() - BUTTON * 5.0, bar.bottom())));
-                let buttons = [
+                let title = ui.painter().text(Pos2::new(bar.left() + 14.0, bar.center().y), egui::Align2::LEFT_CENTER, &self.title, egui::FontId::proportional(qnc_style::size("text.normal")), colour);
+                let mut buttons = vec![
                     (Button::Close, "title.close"),
                     (Button::Maximize, "title.maximize"),
                     (Button::Minimize, "title.minimize"),
                     (Button::Settings, "title.settings"),
                     (Button::Search, "title.search"),
                 ];
+                buttons.retain(|(button, _)| *button != Button::Settings || self.settings);
+                let taken = style_button() * buttons.len() as f32;
+                middle(ui, Rect::from_min_max(Pos2::new(title.right() + 14.0, bar.top()), Pos2::new(bar.right() - taken, bar.bottom())));
                 for (at, (button, tip)) in buttons.into_iter().enumerate() {
-                    let rect = Rect::from_min_size(Pos2::new(bar.right() - BUTTON * (at as f32 + 1.0), bar.top()), Vec2::new(BUTTON, bar.height()));
+                    let rect = Rect::from_min_size(Pos2::new(bar.right() - style_button() * (at as f32 + 1.0), bar.top()), Vec2::new(style_button(), bar.height()));
                     let response = ui.interact(rect, egui::Id::new(("qnc-title-bar", at)), Sense::click()).on_hover_text(text(tip));
                     let hovered = response.hovered();
                     if hovered {
-                        let fill = if button == Button::Close { Color32::from_rgb(196, 43, 28) } else { ui.visuals().widgets.hovered.weak_bg_fill };
+                        let fill = if button == Button::Close { rgb(window.close_hover) } else { ui.visuals().widgets.hovered.weak_bg_fill };
                         ui.painter().rect_filled(rect, 0.0, fill);
                     }
-                    let stroke = Stroke::new(1.3, if hovered && button == Button::Close { Color32::WHITE } else { colour });
+                    let stroke = Stroke::new(qnc_style::size("line.icon"), if hovered && button == Button::Close { rgb(window.close_mark) } else { colour });
                     paint_icon(ui.painter(), rect.center(), button, maximized, stroke);
                     if response.clicked() {
                         pressed = Some(button);
@@ -137,22 +179,40 @@ impl TitleBar {
                 }
                 // The work's chip, left of the buttons.
                 if let Some(work) = &mut self.work {
-                    let space = Rect::from_min_max(bar.min, Pos2::new(bar.right() - BUTTON * 5.0, bar.bottom()));
+                    let space = Rect::from_min_max(bar.min, Pos2::new(bar.right() - taken, bar.bottom()));
                     work.header(ui, space);
                 }
             });
         if let Some(work) = &mut self.work {
-            work.overlay(ctx, HEIGHT);
+            work.overlay(ctx, height());
         }
-        match pressed {
-            Some(Button::Close) => ctx.send_viewport_cmd(ViewportCommand::Close),
-            Some(Button::Maximize) => ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized)),
-            Some(Button::Minimize) => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
-            Some(Button::Search) => self.search.open(),
-            Some(Button::Settings) => open_settings(&self.root),
-            None => {}
+        if let Some(button) = pressed {
+            self.act(ctx, &ActionEvent::key(button.code()));
         }
         self.search.show(ctx, &self.root);
+        self.style.show(ctx, &self.root);
+        // The panels the user moved are kept once the mouse lets them go.
+        if !ctx.input(|input| input.pointer.any_down()) {
+            qnc_style::keep_panels(&self.root);
+        }
+        if !maximized {
+            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("qnc-window-border")));
+            painter.rect_stroke(ctx.screen_rect(), 0.0, Stroke::new(window.border_width, rgb(window.border)), egui::StrokeKind::Inside);
+        }
+    }
+
+    /// Does an action of the bar, whatever device it came from; false when it is not the bar's.
+    /// Settings is only the bar's that has the gear.
+    pub fn act(&mut self, ctx: &egui::Context, event: &ActionEvent) -> bool {
+        match event.action_id.as_str() {
+            WINDOW_CLOSE => ctx.send_viewport_cmd(ViewportCommand::Close),
+            WINDOW_MAXIMIZE => ctx.send_viewport_cmd(ViewportCommand::Maximized(!ctx.input(|input| input.viewport().maximized.unwrap_or(false)))),
+            WINDOW_MINIMIZE => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            ARCHIVE_SEARCH_OPEN => self.search.open(),
+            SETTINGS_OPEN if self.settings => open_settings(&self.root),
+            _ => return false,
+        }
+        true
     }
 }
 
@@ -241,11 +301,43 @@ impl<A: eframe::App> eframe::App for Framed<A> {
         // not sit on the window's edge (user 2026-11-16: "A2 djelomično izlazi s ekrana, dodaj na
         // dnu ekrana marginu tako da timeline nije na dnu").
         egui::TopBottomPanel::bottom("qnc-window-bottom-margin")
-            .exact_height(BOTTOM_MARGIN)
+            .exact_height(bottom_margin())
             .resizable(false)
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(ctx.style().visuals.panel_fill))
             .show(ctx, |_| {});
         self.app.update(ctx, frame);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What the window was told to do by `code` in a bar with or without the gear.
+    fn told(settings: bool, code: &str) -> (bool, Vec<ViewportCommand>) {
+        let mut bar = TitleBar::new("QNC", ".");
+        bar.settings = settings;
+        let ctx = egui::Context::default();
+        let mut taken = false;
+        let output = ctx.run(egui::RawInput::default(), |ctx| taken = bar.act(ctx, &ActionEvent::key(code)));
+        (taken, output.viewport_output.into_values().flat_map(|viewport| viewport.commands).collect())
+    }
+
+    #[test]
+    fn the_bar_does_its_codes_and_leaves_the_others() {
+        assert_eq!(told(false, WINDOW_CLOSE), (true, vec![ViewportCommand::Close]));
+        assert_eq!(told(false, WINDOW_MAXIMIZE), (true, vec![ViewportCommand::Maximized(true)]));
+        assert_eq!(told(false, WINDOW_MINIMIZE), (true, vec![ViewportCommand::Minimized(true)]));
+        assert_eq!(told(false, "play_pause"), (false, vec![]));
+        assert!(!told(false, SETTINGS_OPEN).0, "a bar without the gear does not open Settings");
+    }
+
+    #[test]
+    fn every_button_has_its_code_in_the_catalog() {
+        let catalog: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/qnc-keyboard-shortcuts.json")).unwrap();
+        for button in [Button::Search, Button::Settings, Button::Minimize, Button::Maximize, Button::Close] {
+            assert!(catalog["actions"].get(button.code()).is_some(), "{}", button.code());
+        }
     }
 }

@@ -1,0 +1,20 @@
+{
+  "module_id": "qnc.module.style",
+  "module_name": "Style",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["style.read", "style.edit"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.decode", "source.scan", "business.workflow", "player.command", "database.read", "database.write"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner", "qnc.module.content-store"],
+  "state_policy": "session_local",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-style",
+  "input": "style/qnc.style.json of the QNC root.",
+  "output": "Every colour and size by its name; the style merged into the layout of a form; the file written on Save.",
+  "specification": "User 2026-12-26: functions belong to the code that runs, colours and the sizes of windows and elements are style; the style is one file apart from the code."
+}

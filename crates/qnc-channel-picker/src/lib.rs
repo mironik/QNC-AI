@@ -44,7 +44,7 @@ pub fn show(ui: &mut egui::Ui, id: egui::Id, rect: Rect, style: PickerStyle, cho
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, style.fill);
     if style.border != Color32::TRANSPARENT {
-        painter.rect_stroke(rect, 0.0, Stroke::new(1.0, style.border), StrokeKind::Inside);
+        painter.rect_stroke(rect, 0.0, Stroke::new(qnc_style::size("line.thin"), style.border), StrokeKind::Inside);
     }
     let cell = rect.height() / f32::from(choice.count.max(1));
     let side = (cell - 4.0).clamp(6.0, 12.0);
@@ -59,7 +59,7 @@ pub fn show(ui: &mut egui::Ui, id: egui::Id, rect: Rect, style: PickerStyle, cho
         let check = Rect::from_center_size(center, Vec2::splat(side));
         let chosen = channel == choice.selected;
         let painter = ui.painter();
-        painter.rect_stroke(check, 0.0, Stroke::new(1.0, style.text), StrokeKind::Inside);
+        painter.rect_stroke(check, 0.0, Stroke::new(qnc_style::size("line.thin"), style.text), StrokeKind::Inside);
         if chosen {
             painter.rect_filled(check.shrink(2.0), 0.0, style.accent);
         }

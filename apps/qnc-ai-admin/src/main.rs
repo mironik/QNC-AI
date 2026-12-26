@@ -15,8 +15,8 @@ struct Admin {
 
 impl eframe::App for Admin {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.look.editor(ctx);
-        self.look.window(ctx, qnc_title_bar::HEIGHT);
+
+        self.look.window(ctx, qnc_title_bar::height());
         let fill = ctx.style().visuals.panel_fill;
         let (view, look) = (&mut self.view, &self.look);
         look.panel(ctx, fill, |ui| view.show(ui, look));
@@ -38,7 +38,7 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     };
-    let size = [look.get("window_width"), look.get("window_height") + qnc_title_bar::HEIGHT];
+    let size = [look.get("window_width"), look.get("window_height") + qnc_title_bar::height()];
     let bar = qnc_title_bar::TitleBar::new(qnc_wizard_text::text("admin.title"), root.clone());
     let view = qnc_base_admin_view::AdminView::new(&root);
     let options = eframe::NativeOptions {

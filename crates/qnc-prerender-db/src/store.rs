@@ -72,7 +72,7 @@ impl Store {
 
     fn read(&mut self, fingerprints: &[String]) -> Result<Data> {
         if fingerprints.len() > MAX_READ {
-            return Err("Previse jedinica u jednom citanju.".into());
+            return Err("Too many units in one read.".into());
         }
         let mut statement = self.conn.prepare_cached(&format!("{SELECT} WHERE fingerprint = ?1")).map_err(err)?;
         let mut units = Vec::new();
@@ -132,7 +132,7 @@ fn valid_fingerprint(value: &str) -> Result<()> {
     if value.len() == 16 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         Ok(())
     } else {
-        Err("Neispravan otisak jedinice prerendera.".into())
+        Err("Invalid fingerprint of a prerender unit.".into())
     }
 }
 

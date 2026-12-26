@@ -1,7 +1,7 @@
 //! QNC-AI Settings, tab User (user 2026-11-24: "racunalo moze imati vise korisnika s razlicitim
 //! preferencijama"; "preset tipki je po korisniku, jezik po korisniku"): the settings of the
 //! user the operating system signed in. Each row reads and writes its own setting through the
-//! block that owns it (`qnc-ui-text`, `qnc-key-preset`, `qnc-desk-place`,
+//! block that owns it (`qnc-ui-text`, `qnc-desk-place`,
 //! `qnc-edit-step`, `qnc-voice-record`);
 //! all of them live in the user's folder (`qnc-user-settings`), and what the user did not
 //! choose comes from the computer. Drawn with the settings style block.
@@ -12,15 +12,8 @@ use eframe::egui;
 use qnc_settings_block::Pen;
 use qnc_wizard_text::{fill, text};
 
-/// What the rows choose from, which the caller's contracts know: the keyboard presets
-/// (id, name) and the catalog's own preset.
-pub struct Lists<'a> {
-    pub keyboard_presets: &'a [(String, String)],
-    pub keyboard_default: &'a str,
-}
-
 /// Draws the tab's group into `ui`.
-pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>) {
+pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen) {
     match qnc_user_settings::user_name() {
         Ok(user) => pen.heading(ui, &fill("user.heading", &[("user", &user)])),
         Err(error) => {
@@ -33,7 +26,6 @@ pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>) {
     let said_id = egui::Id::new(("qnc-user-settings-said", root.to_string_lossy().to_string()));
     let mut said = ui.ctx().data_mut(|data| data.get_temp::<Option<Result<String, String>>>(said_id)).flatten();
     language(ui, root, pen, &mut said);
-    keyboard(ui, root, pen, lists, &mut said);
     navigation(ui, root, pen, &mut said);
     wheel(ui, root, pen, &mut said);
     microphone(ui, root, pen, &mut said);
@@ -43,7 +35,7 @@ pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>) {
 
 fn language(ui: &mut egui::Ui, root: &Path, pen: &Pen, said: &mut Option<Result<String, String>>) {
     let chosen = qnc_ui_text::chosen_language(root);
-    if let Some(language) = pen.choice(ui, &text("user.language"), "qnc_user_language", &chosen, &qnc_ui_text::languages()) {
+    if let Some(language) = pen.choice(ui, &text("user.language"), "qnc_user_language", &chosen, &qnc_ui_text::languages(root)) {
         if let Err(error) = qnc_ui_text::choose_language(root, &language) {
             *said = Some(Err(error));
         }
@@ -51,15 +43,6 @@ fn language(ui: &mut egui::Ui, root: &Path, pen: &Pen, said: &mut Option<Result<
     let running = qnc_ui_text::host().map(|texts| texts.language.clone()).unwrap_or_default();
     if qnc_ui_text::chosen_language(root) != running {
         pen.hint(ui, &text("user.after_restart"));
-    }
-}
-
-fn keyboard(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>, said: &mut Option<Result<String, String>>) {
-    let current = qnc_key_preset::user_preset(root).unwrap_or_else(|| lists.keyboard_default.to_string());
-    if let Some(preset) = pen.choice(ui, &text("user.keyboard"), "qnc_user_keyboard", &current, lists.keyboard_presets) {
-        if let Err(error) = qnc_key_preset::choose_preset(root, &preset) {
-            *said = Some(Err(error));
-        }
     }
 }
 

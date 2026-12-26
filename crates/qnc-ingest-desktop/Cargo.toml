@@ -5,6 +5,8 @@ edition = "2021"
 description = "QNC Ingest public desktop surface: the Ingest blocks on the desktop board over the Ingest application"
 
 [dependencies]
+qnc-style = { workspace = true }
+qnc-form-look = { workspace = true }
 qnc-ingest-orchestrator = { workspace = true }
 qnc-action-event = { workspace = true }
 qnc-form-host = { workspace = true }

@@ -17,32 +17,16 @@
   "audit_note": "Shared editorial shell. Geometry is identical to contracts/ui/ingest.layout.json (v4 qnc_ui::space); applications differ only in the components placed in the slots. See docs/87-editorial-ui-reference-audit.md.",
   "shell": {
     "kind": "editorial",
-    "left_ratio": 0.365,
-    "divider_width": 5.0,
-    "left_min_width": 280.0,
-    "right_min_width": 200.0,
-    "outer_padding": 0.0,
     "left_column_face": "theme.surface",
-    "right_column_face": "theme.bg",
-    "shell_margin_x": 8.0,
-    "block_pad": 10.0,
-    "gap": 8.0
+    "right_column_face": "theme.bg"
   },
   "preview": {
-    "reserve_below": 190.0,
-    "min_height": 160.0,
-    "width_inset": 32.0,
-    "min_width": 240.0,
     "aspect": "16:9",
     "fit": "contain_centered",
     "empty_label": "@ingest.preview.empty",
-    "empty_font_size": 14.0,
     "face": "preview_black"
   },
   "media_card": {
-    "min_card_width": 160.0,
-    "card_text_height": 34.0,
-    "grid_gap": 10.0,
     "empty_message": "@story.pool.empty",
     "broll_empty_message": "@story.pool.broll_empty",
     "virtual_empty_message": "@story.pool.subclip_empty",
@@ -67,54 +51,25 @@
         "label": "@pool.tab.ai_broll",
         "action_id": "editorial_tab_ai_broll"
       }
-    ],
-    "transport_width": 290.0
+    ]
   },
   "cover_lengths": [
     {
-      "below_seconds": 2.0,
-      "rgb": [
-        255,
-        140,
-        0
-      ]
+      "below_seconds": 2.0
     },
     {
-      "below_seconds": 3.0,
-      "rgb": [
-        250,
-        204,
-        21
-      ]
+      "below_seconds": 3.0
     },
     {
-      "below_seconds": 4.0,
-      "rgb": [
-        34,
-        197,
-        94
-      ]
+      "below_seconds": 4.0
     },
     {
-      "at_most_seconds": 5.0,
-      "rgb": [
-        34,
-        211,
-        238
-      ]
+      "at_most_seconds": 5.0
     },
     {
-      "rgb": [
-        59,
-        130,
-        246
-      ]
     }
   ],
   "source_dock": {
-    "inner_margin_x": 8.0,
-    "header_timeline_gap": 4.0,
-    "header_item_gap": 8.0,
     "clip_label_fallback": "—",
     "timecode_labels": [
       "@source.in",
@@ -149,8 +104,7 @@
         ]
       },
       "statements_pool": {
-        "title": "@pool.tab.sot",
-        "width": 190
+        "title": "@pool.tab.sot"
       },
       "right_panel": "transcript_panel",
       "right_panel_tabs": [

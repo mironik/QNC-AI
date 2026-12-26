@@ -12,7 +12,9 @@ pub const MODULE_ID: &str = "qnc.module.media-overlay";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The share of the screen the window takes.
-const SCREEN_SHARE: f32 = 0.92;
+fn style_screen_share() -> f32 {
+    qnc_style::size("media_window.screen_share")
+}
 
 fn open_id() -> Id {
     Id::new("qnc-media-overlay-open")
@@ -51,11 +53,12 @@ pub fn show<R>(ctx: &egui::Context, theme: &Theme, title: &str, draw: impl FnOnc
     }
     let screen = ctx.screen_rect();
     let size = window_size(screen.size());
-    let frame = egui::Frame::window(&ctx.style()).fill(theme.bg).stroke(egui::Stroke::new(1.0, theme.border_soft));
+    let frame = egui::Frame::window(&ctx.style()).fill(theme.bg).stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border_soft));
     // Always in the middle of the screen and never larger than its share: what is drawn in it
     // gets exactly that body (user 2026-11-03: the window went past the screen's edges).
     let shown = egui::Window::new(title)
         .id(Id::new("qnc-media-overlay-window"))
+        .order(egui::Order::Foreground)
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -76,7 +79,7 @@ pub fn show<R>(ctx: &egui::Context, theme: &Theme, title: &str, draw: impl FnOnc
 
 /// The body of the window: a share of the screen.
 fn window_size(screen: Vec2) -> Vec2 {
-    screen * SCREEN_SHARE - Vec2::new(0.0, 40.0)
+    screen * style_screen_share() - Vec2::new(0.0, 40.0)
 }
 
 #[cfg(test)]

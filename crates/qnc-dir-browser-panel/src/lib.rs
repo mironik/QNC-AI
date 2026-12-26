@@ -8,11 +8,19 @@ use eframe::egui::{self, Color32, Label, RichText, ScrollArea, Sense, Ui, Vec2};
 
 pub const MODULE_ID: &str = "qnc.module.dir-browser-panel";
 
-const UP_WIDTH: f32 = 42.0;
-const DISKS_WIDTH: f32 = 58.0;
-const NAV_GAP: f32 = 12.0;
+fn style_up_width() -> f32 {
+    qnc_style::size("dir_browser.up_width")
+}
+fn style_disks_width() -> f32 {
+    qnc_style::size("dir_browser.disks_width")
+}
+fn style_nav_gap() -> f32 {
+    qnc_style::size("dir_browser.nav_gap")
+}
 /// The folders line up under the path, after Up and Disks.
-const TREE_OFFSET: f32 = UP_WIDTH + NAV_GAP + DISKS_WIDTH + NAV_GAP;
+fn style_tree_offset() -> f32 {
+    style_up_width() + style_nav_gap() + style_disks_width() + style_nav_gap()
+}
 /// Between the steps of a path.
 const CRUMB_SEPARATOR: &str = "\\";
 
@@ -201,7 +209,7 @@ pub fn show(ui: &mut Ui, input: BrowserInput<'_>, labels: &BrowserLabels<'_>, st
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.label(text(labels.sources, style.muted, style));
-            ui.add_space(12.0);
+            ui.add_space(qnc_style::size("space.wider"));
             for (index, label) in input.kinds.iter().enumerate() {
                 let selected = input.kind == index;
                 let response = qnc_media_pool_head::tab(ui, label, selected, &tab_style);
@@ -213,24 +221,24 @@ pub fn show(ui: &mut Ui, input: BrowserInput<'_>, labels: &BrowserLabels<'_>, st
             }
         },
     );
-    ui.add_space(8.0);
+    ui.add_space(qnc_style::size("space.normal"));
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        if fixed_link(ui, labels.up, input.can_up, UP_WIDTH, style).clicked() {
+        if fixed_link(ui, labels.up, input.can_up, style_up_width(), style).clicked() {
             action = Some(BrowserAction::Parent);
         }
-        ui.add_space(NAV_GAP);
-        if fixed_link(ui, labels.disks, input.can_disks && !input.busy, DISKS_WIDTH, style).clicked() {
+        ui.add_space(style_nav_gap());
+        if fixed_link(ui, labels.disks, input.can_disks && !input.busy, style_disks_width(), style).clicked() {
             action = Some(BrowserAction::Roots);
         }
-        ui.add_space(NAV_GAP);
+        ui.add_space(style_nav_gap());
         nav(ui, &input, style, &mut action);
     });
     if let Some(error) = input.error {
-        ui.add_space(4.0);
+        ui.add_space(qnc_style::size("space.tight"));
         ui.label(text(error, style.danger, style));
     }
-    ui.add_space(6.0);
+    ui.add_space(qnc_style::size("space.small"));
     let room = ui.available_height().max(40.0);
     let height = input.max_tree_height.map_or(room, |max| room.min(max).max(40.0));
     ScrollArea::vertical()
@@ -301,14 +309,14 @@ fn body(ui: &mut Ui, input: &BrowserInput<'_>, labels: &BrowserLabels<'_>, style
         }
         Body::Folders if input.entries.is_empty() => {
             ui.horizontal(|ui| {
-                ui.add_space(TREE_OFFSET);
+                ui.add_space(style_tree_offset());
                 ui.label(text(labels.empty_folder, style.muted, style));
             });
         }
         Body::Folders => {
             for (index, entry) in input.entries.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.add_space(TREE_OFFSET);
+                    ui.add_space(style_tree_offset());
                     let response = link(ui, entry.name, true, style);
                     paint_focus(ui, response.rect, input.focused_entry == Some(index), style);
                     if response.clicked() {

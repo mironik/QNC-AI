@@ -63,7 +63,7 @@ impl SearchOverlay {
                 if std::mem::take(&mut self.focus) {
                     field.request_focus();
                 }
-                ui.add_space(6.0);
+                ui.add_space(qnc_style::size("space.small"));
                 if let Some(error) = &self.error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
@@ -86,7 +86,7 @@ impl SearchOverlay {
                         if !hit.lines.is_empty() {
                             ui.label(RichText::new(hit.lines.join(" · ")).italics());
                         }
-                        ui.add_space(4.0);
+                        ui.add_space(qnc_style::size("space.tight"));
                         ui.separator();
                     }
                 });

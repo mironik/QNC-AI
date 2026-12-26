@@ -8,6 +8,8 @@ use std::sync::mpsc::Receiver;
 #[cfg(windows)]
 mod alert;
 #[cfg(windows)]
+mod look;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 mod menu_look;

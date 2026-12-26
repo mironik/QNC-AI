@@ -100,10 +100,9 @@ pub(crate) fn scan_source(
         if !readers.is_empty() {
             let files = qnc_scanner::scan_files(source, selected, &readers, Default::default())?;
             if !files.complete() {
-                send.send(Event::Warning(format!(
-                    "Pojedinacne datoteke: greske citanja {}, blokirane {}.",
-                    files.issues.len(),
-                    files.grouping.blocked.len()
+                send.send(Event::Warning(qnc_ui_text::fill(
+                    "ingest.msg.single_files",
+                    &[("errors", &files.issues.len().to_string()), ("blocked", &files.grouping.blocked.len().to_string())],
                 )))?;
             }
             scan_complete = files.issues.is_empty();
@@ -138,7 +137,7 @@ fn inventory(
         }
         let next = page.last().unwrap().clip_id.clone();
         if after.as_ref().is_some_and(|last| last >= &next) {
-            return Err("Neispravan DB inventory.".into());
+            return Err("Invalid database inventory.".into());
         }
         after = Some(next);
         for clip in page {

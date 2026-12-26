@@ -307,7 +307,7 @@ impl DiagnosticsApp {
                 self.status = "Diagnostics provjera je pokrenuta.".into();
             }
             Err(error) => {
-                self.status = format!("Pokretanje diagnostics provjere nije uspjelo: {error}")
+                self.status = format!("The diagnostics check did not start: {error}")
             }
         }
     }
@@ -382,7 +382,7 @@ impl DiagnosticsApp {
             if ui
                 .add_enabled(
                     !running,
-                    qnc_ui_kit::sized_button("Pokreni odabrane", Vec2::new(142.0, 28.0)),
+                    qnc_ui_kit::sized_button("Run the selected", Vec2::new(142.0, 28.0)),
                 )
                 .clicked()
             {

@@ -11,9 +11,6 @@ use serde::Deserialize;
 pub use qnc_desktop_theme as theme;
 pub use qnc_desktop_theme::{ShellColors, ShellLayoutContract, ShellThemeMetrics};
 
-// QNC-AI's own colours (user 2026-11-15: clean, no decoration): the shell contract's copy with a
-// graphite palette and one colour only, red, for IN/OUT; QNC's own shell contract stays as it is.
-const SHELL_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/ai-shell.layout.json");
 const EDITORIAL_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/ai-editorial.layout.json");
 const KEYBOARD_SHORTCUTS_JSON: &str =
     include_str!("../../../contracts/qnc-keyboard-shortcuts.json");
@@ -27,21 +24,28 @@ pub struct EditorialContracts {
     pub group: String,
 }
 
+/// The layout, its texts in the language of this computer and its sizes and colours from the style.
+fn dressed() -> Result<serde_json::Value, String> {
+    let mut layout = qnc_ui_text::resolve_contract(EDITORIAL_LAYOUT_JSON)?;
+    qnc_style::dress(&mut layout, "editorial");
+    Ok(layout)
+}
+
 impl EditorialContracts {
     pub fn load(group: &str) -> Result<Self, String> {
         report_to_result(qnc_contracts::validate_ui_layout_contract_json(
-            "contracts/ui/ai-shell.layout.json",
-            SHELL_LAYOUT_JSON,
+            "contracts/ui/shell.layout.json",
+            &qnc_desktop_theme::shell_layout_json(),
         ))?;
         report_to_result(qnc_contracts::validate_ui_layout_contract_json(
             "contracts/ui/ai-editorial.layout.json",
             EDITORIAL_LAYOUT_JSON,
         ))?;
 
-        let shell: ShellLayoutContract = serde_json::from_str(SHELL_LAYOUT_JSON)
+        let shell: ShellLayoutContract = serde_json::from_str(&qnc_desktop_theme::shell_layout_json())
             .map_err(|error| format!("shell layout parse error: {error}"))?;
         // The texts of the contract are codes, in the language of this computer (qnc-ui-text).
-        let editorial: EditorialLayoutContract = serde_json::from_value(qnc_ui_text::resolve_contract(EDITORIAL_LAYOUT_JSON)?)
+        let editorial: EditorialLayoutContract = serde_json::from_value(dressed()?)
             .map_err(|error| format!("editorial layout parse error: {error}"))?;
         let shortcuts = ShortcutCatalog::from_json_str(KEYBOARD_SHORTCUTS_JSON)
             .map_err(|error| format!("keyboard shortcut catalog parse error: {error}"))?;
@@ -137,32 +141,49 @@ impl EditorialContracts {
             + timeline_height
     }
 
-    /// The blocks of Media Assist and Story in the places of the standard layout.
-    pub fn board_names(&self) -> qnc_board::BoardNames<'static> {
-        qnc_board::BoardNames {
-            monitor: "preview",
-            head: "pool-head",
-            body: "clip-cards",
-            right: "right-panel",
-            dock: "source-dock",
-        }
-    }
-
-    /// The board of this group: the standard layout with the row under the monitor in two
-    /// places, the pool tabs (`pool-head`) and the transport panel (`transport`).
-    /// Under the clip cards the group's pool action bar (`pool-actions`) while one of its
-    /// tabs is open (`tab_selected` tells the open tab).
-    pub fn board_layout(&self, tab_selected: impl Fn(&str) -> bool) -> qnc_board::Layout {
-        let height = qnc_action_bar_panel::height(self.shell.theme_metrics.chrome_control_height, self.editorial.board.block_pad);
+    /// The panels of this group and where they stand in `room` before the user moves them (user
+    /// 2026-12-26: the panels float inside the desktop, their places are the user's style): the monitor
+    /// with its transport, the clips with their tabs and, while one of its tabs is open (`tab_selected`
+    /// tells the open tab), the pool's action bar; the group's right panel, the statements while there
+    /// are any (`statements`), the source timeline.
+    pub fn panels(&self, room: eframe::egui::Rect, tab_selected: impl Fn(&str) -> bool, statements: bool) -> Vec<qnc_float_panels::FormPanel> {
+        use qnc_board::Layout;
+        let composition = self.composition();
+        let panel = |name: &str, title: &str, place, layout: Layout| qnc_float_panels::FormPanel { key: format!("{}.{name}", self.group), title: title.to_string(), place, layout };
+        let right = match composition.right_panel.as_str() {
+            "transcript_panel" | "transcript_search_panel" => qnc_ui_text::text("panel.name.transcript"),
+            kind if kind.ends_with("segment_panel") => qnc_ui_text::text("panel.name.segments"),
+            _ => qnc_ui_text::text("panel.name.script"),
+        };
+        let right_panel = Layout::block("right-panel").with_face("right");
         // A group with the media overlay (form G, user 2026-11-01): its right panel is the whole
         // form; the panel opens the overlay.
-        if self.composition().media_overlay.is_some() {
-            return qnc_board::Layout::block("right-panel").with_face("right");
+        if composition.media_overlay.is_some() {
+            return vec![panel("right", right, room, right_panel)];
         }
-        let layout = self.media_layout(self.board_sizes().standard_layout(&self.board_names()));
-        let bar = &self.composition().pool_actions;
+        let (sizes, pool) = (self.board_sizes(), composition.statements_pool.as_ref().filter(|_| statements));
+        let mut tiles = qnc_float_panels::tiles(room, &sizes, pool.map(|pool| pool.width));
+        let alone = composition.right_panel == "none";
+        if alone {
+            // No panel of its own: the clips have the right side.
+            tiles.monitor.max.y = tiles.under.max.y;
+            tiles.under = tiles.right;
+        }
+        let monitor = Layout::block("preview").split_place_below("preview", "transport", sizes.head_height).with_face("left");
+        let clips = Layout::block("clip-cards").split_place_above("clip-cards", "pool-head", sizes.head_height).with_face("left");
+        let bar = &composition.pool_actions;
         let shown = !bar.actions.is_empty() && bar.tabs.iter().any(|tab| tab_selected(tab));
-        if shown { layout.split_place_below("clip-cards", POOL_ACTIONS, height) } else { layout }
+        let height = qnc_action_bar_panel::height(self.shell.theme_metrics.chrome_control_height, self.editorial.board.block_pad);
+        let clips = if shown { clips.split_place_below("clip-cards", POOL_ACTIONS, height) } else { clips };
+        let mut panels = vec![panel("monitor", qnc_ui_text::text("panel.name.monitor"), tiles.monitor, monitor), panel("clips", qnc_ui_text::text("panel.name.clips"), tiles.under, clips)];
+        if !alone {
+            panels.push(panel("right", right, tiles.right, right_panel));
+        }
+        if let Some((pool, place)) = pool.zip(tiles.column) {
+            panels.push(panel("statements", &pool.title, place, Layout::block(STATEMENT_CARDS).split_place_above(STATEMENT_CARDS, STATEMENTS_HEAD, sizes.head_height).with_face("right")));
+        }
+        panels.push(panel("timeline", qnc_ui_text::text("panel.name.timeline"), tiles.dock, Layout::block("source-dock").with_face("bg")));
+        panels
     }
 
     /// The layout in the media overlay of a group that has one (form G, user 2026-11-01): one
@@ -207,39 +228,6 @@ impl EditorialContracts {
         let bar = &self.composition().pool_actions;
         let shown = !bar.actions.is_empty() && bar.tabs.iter().any(|tab| tab_selected(tab));
         Some(if shown { layout.split_place_below("clip-cards", POOL_ACTIONS, height) } else { layout })
-    }
-
-    /// The board with the statements made in a column of their own on the right of the group's
-    /// panel, only while there are any (user 2026-11-14: "vratiti stari izgled, a na desnoj strani
-    /// ostaviti izjave, ako postoje"); without statements, or for a group without the column, the
-    /// standard board.
-    /// The panels as the user dragged them (`sizes`, user 2026-11-14: "neka ostane mogucnost
-    /// promjene dimenzija svih panela, a trenutni neka bude default"); `PanelSizes::default()` is
-    /// this layout as the contract gives it.
-    pub fn board_layout_with(&self, tab_selected: impl Fn(&str) -> bool, statements: bool, sizes: PanelSizes) -> qnc_board::Layout {
-        if self.composition().media_overlay.is_some() {
-            return self.board_layout(tab_selected);
-        }
-        let mut board = self.board_sizes();
-        if let Some(left) = sizes.left {
-            board.left_ratio = left.clamp(0.15, 0.8);
-        }
-        if let Some(height) = sizes.monitor {
-            // A monitor height of the user's: a fixed height instead of the picture shape.
-            board.monitor_aspect = None;
-            board.monitor_height = height.max(80.0);
-        }
-        let height = qnc_action_bar_panel::height(self.shell.theme_metrics.chrome_control_height, self.editorial.board.block_pad);
-        let layout = self.media_layout(board.standard_layout(&self.board_names()));
-        let bar = &self.composition().pool_actions;
-        let layout = if !bar.actions.is_empty() && bar.tabs.iter().any(|tab| tab_selected(tab)) { layout.split_place_below("clip-cards", POOL_ACTIONS, height) } else { layout };
-        match self.composition().statements_pool.as_ref().filter(|_| statements) {
-            Some(pool) => {
-                let width = sizes.statements.unwrap_or(pool.width).max(160.0);
-                layout.split_place("right-panel", STATEMENT_CARDS, width).split_place_above(STATEMENT_CARDS, STATEMENTS_HEAD, self.shell.theme_metrics.chrome_row_height)
-            }
-            None => layout,
-        }
     }
 
     /// The title of the statements' column, when the group has one.
@@ -466,18 +454,6 @@ pub struct StatementsPool {
     pub width: f32,
 }
 
-/// The sizes of the panels as the user dragged their borders; `None`: as the contract gives it.
-/// A choice of the view, kept by the form while it runs, never in a database.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct PanelSizes {
-    /// The left column's share of the board's width.
-    pub left: Option<f32>,
-    /// The monitor's height in pixels.
-    pub monitor: Option<f32>,
-    /// The statements' column width in pixels.
-    pub statements: Option<f32>,
-}
-
 /// The places of the statements' column (`statements_pool`).
 pub const STATEMENTS_HEAD: &str = "statements-head";
 pub const STATEMENT_CARDS: &str = "statement-cards";
@@ -606,7 +582,9 @@ mod tests {
         };
         let script = EditorialContracts::load("g").expect("the group g layout");
         assert_eq!(script.composition().right_panel, "script_writer_panel");
-        assert_eq!(blocks(&script.board_layout(|_| false)), ["right-panel"]);
+        let room = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, eframe::egui::vec2(1600.0, 900.0));
+        let names = |of: &EditorialContracts, statements| of.panels(room, |_| false, statements).iter().flat_map(|panel| blocks(&panel.layout)).collect::<Vec<_>>();
+        assert_eq!(names(&script, true), ["right-panel"]);
         let overlay = script.media_overlay_layout(|_| false).expect("the media overlay");
         assert_eq!(blocks(&overlay), ["preview", "pool-head", "transport", "clip-cards", "transcript_search_panel", "script_clip_bar", "source-dock"]);
         assert_eq!(script.panel_at("transcript_search_panel").map(|(kind, _)| kind), Some("transcript_search_panel"));
@@ -615,6 +593,8 @@ mod tests {
         assert!(script.panel_at("clip-cards").is_none());
         let audio = EditorialContracts::load("h").expect("MA Audio, group h");
         assert!(audio.media_overlay_layout(|_| false).is_none(), "MA Audio keeps the media on its board");
-        assert!(blocks(&audio.board_layout(|_| false)).contains(&"clip-cards".to_string()));
+        assert_eq!(names(&audio, false), ["preview", "transport", "pool-head", "clip-cards", "right-panel", "source-dock"]);
+        let assist = EditorialContracts::load("e").expect("AI Media Assist, group e");
+        assert!(names(&assist, true).contains(&STATEMENT_CARDS.to_string()) && !names(&assist, false).contains(&STATEMENT_CARDS.to_string()), "the statements only while there are any");
     }
 }

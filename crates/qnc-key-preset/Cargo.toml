@@ -7,4 +7,5 @@ description = "QNC public block: the keyboard preset the keys follow: the user's
 [dependencies]
 qnc-user-settings = { workspace = true }
 qnc-active-project-read = { workspace = true }
+qnc-dev-diagnostics = { workspace = true }
 serde_json = { workspace = true }

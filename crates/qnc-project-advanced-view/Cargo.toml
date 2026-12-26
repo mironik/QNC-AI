@@ -5,6 +5,7 @@ edition.workspace = true
 description = "QNC-AI group of the Project and Settings forms: the Advanced settings of a project (its bar and its sections from the layout contract), drawn with the settings style block"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-application-selection = { workspace = true }
 qnc-desktop-theme = { workspace = true }

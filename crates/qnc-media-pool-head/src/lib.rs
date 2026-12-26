@@ -185,7 +185,7 @@ fn chrome_row(ui: &mut egui::Ui, style: &PoolHeadStyle, add_contents: impl FnOnc
     ui.painter().hline(
         r.x_range(),
         r.bottom() - 0.5,
-        egui::Stroke::new(1.0, style.border),
+        egui::Stroke::new(qnc_style::size("line.thin"), style.border),
     );
 }
 
@@ -241,7 +241,7 @@ fn link_tab(ui: &mut egui::Ui, style: &PoolHeadStyle, label: &str, active: bool)
         ui.painter().hline(
             r.left()..=r.right(),
             r.bottom() + 1.0,
-            egui::Stroke::new(2.0, style.accent),
+            egui::Stroke::new(qnc_style::size("line.strong"), style.accent),
         );
     }
     resp

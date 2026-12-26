@@ -9,7 +9,7 @@
     },
     {
       "tab": "user",
-      "groups": ["user", "habits"]
+      "groups": ["user", "style", "keyboard", "habits"]
     },
     {
       "tab": "project",

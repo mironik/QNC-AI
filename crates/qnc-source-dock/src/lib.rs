@@ -107,7 +107,7 @@ pub fn show_dock(
                                     .strong()
                                     .size(style.font_ui),
                             );
-                            ui.add_space(10.0);
+                            ui.add_space(qnc_style::size("space.wide"));
                             timecode_label(
                                 ui,
                                 style,
@@ -135,7 +135,7 @@ pub fn show_dock(
     ui.painter().hline(
         dock_rect.x_range(),
         dock_rect.top(),
-        egui::Stroke::new(1.0, style.border),
+        egui::Stroke::new(qnc_style::size("line.thin"), style.border),
     );
     action
 }
@@ -171,7 +171,7 @@ fn chrome_row(ui: &mut egui::Ui, style: &DockStyle, add_contents: impl FnOnce(&m
     ui.painter().hline(
         r.x_range(),
         r.bottom() - 0.5,
-        egui::Stroke::new(1.0, style.border),
+        egui::Stroke::new(qnc_style::size("line.thin"), style.border),
     );
 }
 

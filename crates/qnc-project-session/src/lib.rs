@@ -354,7 +354,7 @@ impl ProjectSession {
         }
     }
 
-    fn refresh_projects(&mut self) {
+    pub fn refresh_projects(&mut self) {
         self.component.request(Request::LoadProjects);
     }
 
@@ -636,6 +636,13 @@ impl ProjectSession {
             .set_settings(&state.draft_settings);
         self.selected_template_id = state.selected_template_id;
         self.templates = state.templates;
+        // A template QNC comes with is said in the language of the interface; an own one as its user named it.
+        for template in self.templates.iter_mut().filter(|template| template.system) {
+            let said = |part: &str| qnc_ui_text::host().ok()?.get(&format!("{}.{part}", template.template_id)).ok().map(str::to_string);
+            let (name, description) = (said("name"), said("description"));
+            template.name = name.unwrap_or(std::mem::take(&mut template.name));
+            template.description = description.unwrap_or(std::mem::take(&mut template.description));
+        }
         self.draft_settings = state.draft_settings;
         self.projects_root.dirty = false;
         self.export_dir.dirty = false;

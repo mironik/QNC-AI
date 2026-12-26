@@ -11,7 +11,9 @@ pub const MODULE_ID: &str = "qnc.module.action-bar-panel";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// The minimum width of a button, as Select of the Ingest browser.
-const BUTTON_WIDTH: f32 = 120.0;
+fn style_button_width() -> f32 {
+    qnc_style::size("action_bar.button_width")
+}
 
 /// One button of the bar.
 pub struct BarAction<'a> {
@@ -40,7 +42,7 @@ pub fn show<'a>(
         let inner = egui::UiBuilder::new().max_rect(rect.shrink(pad)).layout(egui::Layout::right_to_left(egui::Align::Center));
         ui.scope_builder(inner, |ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.spacing_mut().interact_size = Vec2::new(BUTTON_WIDTH, theme.chrome_control_height);
+            ui.spacing_mut().interact_size = Vec2::new(style_button_width(), theme.chrome_control_height);
             for (index, action) in actions.iter().enumerate() {
                 let on = enabled(action.action_id);
                 let response = if index == 0 {

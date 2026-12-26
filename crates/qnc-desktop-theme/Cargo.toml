@@ -8,3 +8,5 @@ description = "QNC public component: the one desktop theme (shell colours and ch
 eframe = { workspace = true }
 qnc-board = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
+qnc-style = { workspace = true }

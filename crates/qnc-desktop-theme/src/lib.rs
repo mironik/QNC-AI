@@ -7,6 +7,31 @@ use eframe::egui::{self, Color32, FontFamily, FontId, Stroke, TextStyle, Visuals
 
 use serde::Deserialize;
 
+/// The shell layout with the style laid into it (`qnc-style`; user 2026-12-26: "moras imati definiran stil
+/// za sve na jednom mjestu"): the layout says what there is, the style how it looks.
+pub fn shell_layout_json() -> String {
+    let mut shell: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/ui/shell.layout.json")).unwrap_or_else(|error| panic!("contracts/ui/shell.layout.json: {error}"));
+    shell["colors"] = qnc_style::part("colors");
+    shell["theme_metrics"] = qnc_style::part("controls");
+    qnc_style::dress(&mut shell["shell_metrics"], "footer");
+    shell.to_string()
+}
+
+/// The look as the style says it now; read again only when the style changed (while it is edited).
+pub fn shell() -> &'static ShellLayoutContract {
+    static SHELL: std::sync::Mutex<Option<(u64, &'static ShellLayoutContract)>> = std::sync::Mutex::new(None);
+    let version = qnc_style::version();
+    let mut read = SHELL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match *read {
+        Some((of, shell)) if of == version => shell,
+        _ => {
+            let shell: &'static ShellLayoutContract = Box::leak(Box::new(serde_json::from_str(&shell_layout_json()).unwrap_or_else(|error| panic!("the shell layout: {error}"))));
+            *read = Some((version, shell));
+            shell
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Theme {
     pub bg: Color32,
@@ -47,7 +72,7 @@ impl Theme {
             text_muted: rgb(colors.muted),
             accent: rgb(colors.accent),
             focus: rgb(colors.focus),
-            danger: danger(),
+            danger: rgb(colors.danger),
             input_bg: rgb(colors.surface),
             surface: rgb(colors.surface),
             surface_alt: rgb(colors.raised),
@@ -65,24 +90,24 @@ impl Theme {
 
 /// The colour of an error line (one for every form; the Project form had its own).
 pub fn danger() -> Color32 {
-    Color32::from_rgb(239, 68, 68)
+    rgb(shell().colors.danger)
 }
 
 /// The background of text between IN and OUT: a dark, half transparent orange-yellow, white
 /// text on it well seen (user 2026-11-20: grey under white letters had little contrast).
 pub fn text_marked() -> Color32 {
-    Color32::from_rgba_unmultiplied(196, 120, 0, 140)
+    rgba(shell().colors.text_marked)
 }
 
 /// The colour of a status line that says work is done (an export written).
 pub fn done() -> Color32 {
-    Color32::from_rgb(34, 197, 94)
+    rgb(shell().colors.done)
 }
 
 /// The colour of the total length of a story in the head of the segment panel (gui-kit C15: it
 /// was the panel's own).
 pub fn total_text() -> Color32 {
-    Color32::from_rgb(255, 120, 120)
+    rgb(shell().colors.total_text)
 }
 
 pub fn apply(ctx: &egui::Context, theme: &Theme) {
@@ -119,17 +144,17 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
     visuals.extreme_bg_color = theme.black;
     visuals.faint_bg_color = theme.input_bg;
     visuals.hyperlink_color = theme.accent;
-    visuals.window_stroke = Stroke::new(1.0, theme.focus);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, theme.text);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, theme.text_muted);
+    visuals.window_stroke = Stroke::new(qnc_style::size("line.thin"), theme.focus);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text_muted);
     visuals.widgets.inactive.bg_fill = theme.input_bg;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, theme.border);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, theme.text);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
     visuals.widgets.hovered.bg_fill = theme.surface_alt;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, theme.border);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, theme.text);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
+    visuals.widgets.active.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
     visuals.widgets.active.bg_fill = theme.accent;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0, theme.accent);
+    visuals.widgets.active.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
     style.visuals = visuals;
     style.spacing.item_spacing = egui::vec2(8.0, 6.0);
     style.spacing.button_padding = egui::vec2(theme.chrome_pad_x, theme.chrome_pad_y);
@@ -161,31 +186,36 @@ pub fn apply_settings_look(ctx: &egui::Context, theme: &Theme) {
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_fill = theme.surface;
     widgets.noninteractive.weak_bg_fill = theme.surface_alt;
-    widgets.noninteractive.fg_stroke = Stroke::new(1.0, theme.text_muted);
-    widgets.noninteractive.bg_stroke = Stroke::new(1.0, theme.border);
+    widgets.noninteractive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text_muted);
+    widgets.noninteractive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
     widgets.inactive.bg_fill = theme.surface_alt;
     widgets.inactive.weak_bg_fill = theme.surface;
-    widgets.inactive.fg_stroke = Stroke::new(1.0, theme.text);
-    widgets.inactive.bg_stroke = Stroke::new(1.0, theme.border);
+    widgets.inactive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
+    widgets.inactive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
     widgets.hovered.bg_fill = theme.surface_alt;
     widgets.hovered.weak_bg_fill = theme.surface_alt;
-    widgets.hovered.fg_stroke = Stroke::new(1.0, theme.text);
-    widgets.hovered.bg_stroke = Stroke::new(1.0, theme.accent);
+    widgets.hovered.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
+    widgets.hovered.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
     widgets.active.bg_fill = theme.accent;
     widgets.active.weak_bg_fill = theme.accent;
-    widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
-    widgets.active.bg_stroke = Stroke::new(1.0, theme.accent);
+    widgets.active.fg_stroke = Stroke::new(qnc_style::size("line.thin"), Color32::WHITE);
+    widgets.active.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
     visuals.selection.bg_fill = theme.accent.linear_multiply(0.35);
-    visuals.selection.stroke = Stroke::new(1.0, theme.accent);
+    visuals.selection.stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
     visuals.hyperlink_color = theme.accent;
     // The text cursor in the text colour: egui's light look draws it dark blue, unseen on a dark field.
-    visuals.text_cursor.stroke = Stroke::new(2.0, theme.text);
+    visuals.text_cursor.stroke = Stroke::new(qnc_style::size("line.strong"), theme.text);
     ctx.set_style(style);
 }
 
 /// A colour of a layout contract (`[r, g, b]`) as egui draws it; the one conversion of the gui-kit.
 pub fn rgb(value: [u8; 3]) -> Color32 {
     Color32::from_rgb(value[0], value[1], value[2])
+}
+
+/// The same with its opacity (`[r, g, b, a]`).
+pub fn rgba([r, g, b, a]: [u8; 4]) -> Color32 {
+    Color32::from_rgba_unmultiplied(r, g, b, a)
 }
 
 
@@ -224,6 +254,14 @@ pub struct ShellColors {
     pub muted: [u8; 3],
     pub accent: [u8; 3],
     pub focus: [u8; 3],
+    /// An error, work done, the text between IN and OUT, the total length of a story.
+    pub danger: [u8; 3],
+    pub done: [u8; 3],
+    pub text_marked: [u8; 4],
+    pub total_text: [u8; 3],
+    pub window: WindowLook,
+    pub timeline: TimelineColors,
+    pub card: CardColors,
     /// The colours of media (QNC-AI gives them; without them QNC's own).
     #[serde(default)]
     pub media: Option<MediaColors>,
@@ -297,5 +335,55 @@ impl Default for MediaColors {
             lane_quiet: false,
             press_feedback: false,
         }
+    }
+}
+
+/// The look of every QNC-AI window (user 2026-12-26: "postavke prozor se stopio sa desktopom"): its
+/// title bar stands out of what is under it and a line goes round a window that is not maximized.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowLook {
+    pub title_bar: [u8; 3],
+    pub border: [u8; 3],
+    pub border_width: f32,
+    pub close_hover: [u8; 3],
+    pub close_mark: [u8; 3],
+}
+
+/// The marks of a timeline.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimelineColors {
+    pub shot_range: [u8; 3],
+    pub in_out_dim: [u8; 4],
+    pub used: [u8; 4],
+    pub lane_silent: [u8; 3],
+    pub marker_hover: [u8; 3],
+    pub cut: [u8; 3],
+    pub cut_side: [u8; 3],
+    pub unheard: [u8; 4],
+}
+
+/// The tick and the remove button of a media card.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardColors {
+    pub check_mark: [u8; 3],
+    pub check_off: [u8; 4],
+    pub check_off_rim: [u8; 4],
+    pub remove_fill: [u8; 4],
+    pub remove_mark: [u8; 4],
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_stands_out_of_what_is_under_it() {
+        let colors = &shell().colors;
+        let light = |c: [u8; 3]| c.iter().map(|v| i32::from(*v)).sum::<i32>() / 3;
+        assert!(light(colors.window.title_bar) - light(colors.bg) >= 25, "the title bar");
+        assert!(light(colors.window.border) - light(colors.bg) >= 80 && colors.window.border_width >= 1.0, "the line round it");
     }
 }

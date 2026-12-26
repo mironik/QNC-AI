@@ -306,7 +306,7 @@ impl Store {
             return Err(qnc_ui_text::text("story.msg.subclip_not_found").into());
         }
         if !matches!(status, "ready" | "failed" | "pending") {
-            return Err("Neispravan status slicica virtualnog kadra.".into());
+            return Err("Invalid state of a statement's pictures.".into());
         }
         if let Some(uri) = in_uri {
             qnc_contracts::parse_qnc_uri(uri).map_err(err)?;

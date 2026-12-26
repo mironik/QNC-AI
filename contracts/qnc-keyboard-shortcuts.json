@@ -2,897 +2,902 @@
   "version": 1,
   "active_preset": "default",
   "actions": {
-    "shell_next_group": { "label": "Otvori sljedecu odabranu grupu" },
-    "project_workflow_group_select": { "label": "Odaberi jednu aplikaciju u grupi radnog toka" },
+    "shell_next_group": { "label": "@key.shell_next_group" },
+    "settings_open": { "label": "@key.settings_open" },
+    "archive_search_open": { "label": "@key.archive_search_open" },
+    "window_minimize": { "label": "@key.window_minimize" },
+    "window_maximize": { "label": "@key.window_maximize" },
+    "window_close": { "label": "@key.window_close" },
+    "project_workflow_group_select": { "label": "@key.project_workflow_group_select" },
     "play_pause": {
-      "label": "Play / Pauza"
+      "label": "@key.play_pause"
     },
     "step_back_frame": {
-      "label": "Playhead −1 frame (točan rez IN/OUT)"
+      "label": "@key.step_back_frame"
     },
     "step_forward_frame": {
-      "label": "Playhead +1 frame (točan rez IN/OUT)"
+      "label": "@key.step_forward_frame"
     },
     "navigate_prev_object": {
-      "label": "Prethodni timeline objekt"
+      "label": "@key.navigate_prev_object"
     },
     "navigate_next_object": {
-      "label": "Sljedeći timeline objekt"
+      "label": "@key.navigate_next_object"
     },
     "step_prev_part": {
-      "label": "Prethodni blok"
+      "label": "@key.step_prev_part"
     },
     "step_next_part": {
-      "label": "Sljedeći blok"
+      "label": "@key.step_next_part"
     },
     "mark_in": {
-      "label": "Mark IN"
+      "label": "@key.mark_in"
     },
     "mark_out": {
-      "label": "Mark OUT"
+      "label": "@key.mark_out"
     },
     "save_virtual_shot": {
-      "label": "Spremi virtualni kadar"
+      "label": "@key.save_virtual_shot"
     },
     "add_marker": {
-      "label": "Dodaj marker"
+      "label": "@key.add_marker"
     },
     "add_marker_continue": {
-      "label": "Dodaj marker (nastavak)"
+      "label": "@key.add_marker_continue"
     },
     "step_prev_marker_slot": {
-      "label": "Prethodni odsječak (M–M)"
+      "label": "@key.step_prev_marker_slot"
     },
     "step_next_marker_slot": {
-      "label": "Sljedeći odsječak (M–M)"
+      "label": "@key.step_next_marker_slot"
     },
     "quick_overwrite_cover": {
-      "label": "Quick B pokrivanje"
+      "label": "@key.quick_overwrite_cover"
     },
     "overwrite_cover": {
-      "label": "Pokrivalice"
+      "label": "@key.overwrite_cover"
     },
     "cover_mode_covers": {
-      "label": "B-roll (Cover slot, Overwrite)"
+      "label": "@key.cover_mode_covers"
     },
     "cover_mode_sync": {
-      "label": "Sync/B-roll pokrivalice"
+      "label": "@key.cover_mode_sync"
     },
     "monitor_auto": {
-      "label": "Monitor Auto (bez slike dok radi HDMI izlaz)"
+      "label": "@key.monitor_auto"
     },
     "monitor_on": {
-      "label": "Monitor On (slika i uz HDMI izlaz)"
+      "label": "@key.monitor_on"
     },
     "delete_part": {
-      "label": "Obriši story segment"
+      "label": "@key.delete_part"
     },
     "close_player": {
-      "label": "Zatvori plejer"
+      "label": "@key.close_player"
     },
     "add_off_segment": {
-      "label": "Voice over"
+      "label": "@key.add_off_segment"
     },
     "add_ton_segment": {
-      "label": "Talking Head"
+      "label": "@key.add_ton_segment"
     },
     "record_toggle": {
-      "label": "Snimi / zaustavi OFF audio"
+      "label": "@key.record_toggle"
     },
     "delete_segment": {
-      "label": "Obriši OFF segment"
+      "label": "@key.delete_segment"
     },
     "save_off": {
-      "label": "Spremi OFF priču"
+      "label": "@key.save_off"
     },
     "step_prev_segment": {
-      "label": "Prethodni OFF segment"
+      "label": "@key.step_prev_segment"
     },
     "step_next_segment": {
-      "label": "Sljedeći OFF segment"
+      "label": "@key.step_next_segment"
     },
     "ai_tab_audio": {
-      "label": "Tab Audio AI desnog panela"
+      "label": "@key.ai_tab_audio"
     },
     "ai_tab_video": {
-      "label": "Tab Video AI desnog panela"
+      "label": "@key.ai_tab_video"
     },
     "shot_cue": {
-      "label": "Playhead na pocetak kadra (Video AI)"
+      "label": "@key.shot_cue"
     },
     "shot_open_part": {
-      "label": "Upotrebljivi dio kao IN/OUT na source timelineu (Video AI)"
+      "label": "@key.shot_open_part"
     },
     "transcribe_marks": {
-      "label": "Transkribiraj IN-OUT (bez oznaka cijeli klip)"
+      "label": "@key.transcribe_marks"
     },
     "transcribe_repass": {
-      "label": "Ponovni prijepis IN-OUT hrvatskim modelom (wav2vec2)"
+      "label": "@key.transcribe_repass"
     },
     "transcript_cut_word": {
-      "label": "Rez na rijeci transkripta (dvoklik: IN na pocetku, OUT na kraju)"
+      "label": "@key.transcript_cut_word"
     },
     "transcript_cue_word": {
-      "label": "Playhead na rijec transkripta"
+      "label": "@key.transcript_cue_word"
     },
     "statement_add_part": {
-      "label": "IN/OUT kao novi dio izabrane izjave (slozena izjava)"
+      "label": "@key.statement_add_part"
     },
     "statement_join": {
-      "label": "Vrsta reza novog dijela slozene izjave (Cut, Smooth, Blic)"
+      "label": "@key.statement_join"
     },
     "statement_join_cancel": {
-      "label": "Odustani od novog dijela slozene izjave"
+      "label": "@key.statement_join_cancel"
     },
     "statement_overwrite": {
-      "label": "Ista izjava vec postoji: prepisi je"
+      "label": "@key.statement_overwrite"
     },
     "statement_cancel": {
-      "label": "Ista izjava vec postoji: odustani"
+      "label": "@key.statement_cancel"
     },
     "transcript_open_clip": {
-      "label": "Otvori transkribirani klip (iz popisa transkripta)"
+      "label": "@key.transcript_open_clip"
     },
     "transcript_add_quote": {
-      "label": "Dodaj tekst IN-OUT u izjave"
+      "label": "@key.transcript_add_quote"
     },
     "transcript_open_quote": {
-      "label": "Otvori izjavu (klip s njezinim IN-OUT)"
+      "label": "@key.transcript_open_quote"
     },
     "transcript_delete_quote": {
-      "label": "Ukloni izjavu s popisa"
+      "label": "@key.transcript_delete_quote"
     },
     "script_editor_text": {
-      "label": "Tekst editora scenarija"
+      "label": "@key.script_editor_text"
     },
     "script_editor_note": {
-      "label": "Kadrovi koje novinar zeli ispod OFF-a u editoru"
+      "label": "@key.script_editor_note"
     },
     "script_add_text": {
-      "label": "Dodaj tekst iz editora kao blok izabrane vrste profila"
+      "label": "@key.script_add_text"
     },
     "script_replace_text": {
-      "label": "Zamijeni tekst izabranog bloka"
+      "label": "@key.script_replace_text"
     },
     "script_editor_clear": {
-      "label": "Isprazni editor scenarija"
+      "label": "@key.script_editor_clear"
     },
     "script_save_text": {
-      "label": "Spremi tekst editora u scenarij (zamijeni izabrani blok ili dodaj blok vrste)"
+      "label": "@key.script_save_text"
     },
     "script_subsegment": {
-      "label": "SubSegment: IN-OUT klipa kao sljedeci dio izabranog bloka izjave, ili novi blok"
+      "label": "@key.script_subsegment"
     },
     "go_to_script": {
-      "label": "Otvori MA Script (pisanje OFF-a)"
+      "label": "@key.go_to_script"
     },
     "script_add_clip": {
-      "label": "Dodaj IN-OUT klipa kao blok izabrane vrste profila"
+      "label": "@key.script_add_clip"
     },
     "script_add_quote": {
-      "label": "Dodaj izjavu s popisa u scenarij"
+      "label": "@key.script_add_quote"
     },
     "script_add_statement": {
-      "label": "Izjava iz Media Assista koja čeka ide u priču"
+      "label": "@key.script_add_statement"
     },
     "script_skeleton": {
-      "label": "Sve izjave koje čekaju idu u priču (kostur)"
+      "label": "@key.script_skeleton"
     },
     "script_select": {
-      "label": "Izaberi blok scenarija"
+      "label": "@key.script_select"
     },
     "script_move_up": {
-      "label": "Blok scenarija gore"
+      "label": "@key.script_move_up"
     },
     "script_move_down": {
-      "label": "Blok scenarija dolje"
+      "label": "@key.script_move_down"
     },
     "script_remove": {
-      "label": "Ukloni blok iz scenarija"
+      "label": "@key.script_remove"
     },
     "statement_update": {
-      "label": "Spremi promjenu IN/OUT otvorene izjave"
+      "label": "@key.statement_update"
     },
     "statement_caption_edit": {
-      "label": "Uredi potpis izabrane izjave"
+      "label": "@key.statement_caption_edit"
     },
     "short_remove": {
-      "label": "Obrisi izjavu ili SubClip s kartice"
+      "label": "@key.short_remove"
     },
     "transcript_forget_clip": {
-      "label": "Obrisi prijepis klipa s kartice"
+      "label": "@key.transcript_forget_clip"
     },
     "script_field_text": {
-      "label": "Tekst polja bloka scenarija"
+      "label": "@key.script_field_text"
     },
     "story_header_open": {
-      "label": "Otvori zaglavlje priloga"
+      "label": "@key.story_header_open"
     },
     "story_header_text": {
-      "label": "Tekst polja zaglavlja priloga"
+      "label": "@key.story_header_text"
     },
     "story_header_name": {
-      "label": "Ime u polju imena zaglavlja priloga"
+      "label": "@key.story_header_name"
     },
     "story_header_remove_name": {
-      "label": "Ukloni ime iz zaglavlja priloga"
+      "label": "@key.story_header_remove_name"
     },
     "story_header_confirm": {
-      "label": "Spremi zaglavlje priloga i otvori pisanje"
+      "label": "@key.story_header_confirm"
     },
     "story_header_cancel": {
-      "label": "Zatvori zaglavlje priloga bez spremanja"
+      "label": "@key.story_header_cancel"
     },
     "script_field_commit": {
-      "label": "Spremi polja bloka scenarija"
+      "label": "@key.script_field_commit"
     },
     "script_field_set": {
-      "label": "Izaberi vrijednost polja bloka scenarija"
+      "label": "@key.script_field_set"
     },
     "script_voice_take": {
-      "label": "Izaberi snimku OFF-a (kanal zapisa glasa)"
+      "label": "@key.script_voice_take"
     },
     "script_export": {
-      "label": "Izvezi scenarij (tekst, A/V, MOS)"
+      "label": "@key.script_export"
     },
     "script_draft": {
-      "label": "Draft price (FCP7 XML: snimljeni OFF-ovi i izjave)"
+      "label": "@key.script_draft"
     },
     "script_send_story": {
-      "label": "Posalji kostur price u S-Story (na kraj)"
+      "label": "@key.script_send_story"
     },
     "script_suggest_broll": {
-      "label": "Predlozi pokrivalice za OFF-ove (najprije zeljeni kadrovi, zatim po rijecima)"
+      "label": "@key.script_suggest_broll"
     },
     "script_accept_broll": {
-      "label": "Prihvati predlozene pokrivalice (svi OFF-ovi, jedan korak)"
+      "label": "@key.script_accept_broll"
     },
     "script_drop_broll": {
-      "label": "Odbaci predlozene pokrivalice"
+      "label": "@key.script_drop_broll"
     },
     "story_send_draft": {
-      "label": "Posalji pricu S-Storyja u Story (na kraj)"
+      "label": "@key.story_send_draft"
     },
     "script_open_export": {
-      "label": "Otvori izvezeni scenarij"
+      "label": "@key.script_open_export"
     },
     "script_open": {
-      "label": "Otvori klip izjave scenarija"
+      "label": "@key.script_open"
     },
     "subsegment_cue": {
-      "label": "Playhead SubSegmenta na kliknutu sliku"
+      "label": "@key.subsegment_cue"
     },
     "subsegment_select": {
-      "label": "Odaberi dio SubSegmenta (klik na traku s duljinom)"
+      "label": "@key.subsegment_select"
     },
     "zoom_pick_side": {
-      "label": "Zoom reza: strana reza u fokusu (klik na sliku prije ili poslije reza)"
+      "label": "@key.zoom_pick_side"
     },
     "zoom_take_slot": {
-      "label": "Zoom reza: slot slike (klik na traku trajanja)"
+      "label": "@key.zoom_take_slot"
     },
     "zoom_cut_element": {
-      "label": "Zoom reza: element (traka slota ripple, M marker roll, slika ili ton reza)"
+      "label": "@key.zoom_cut_element"
     },
     "zoom_slot_open": {
-      "label": "Zoom slota: otvori bez uzetog (desni klik unutar slota na Wrap retku)"
+      "label": "@key.zoom_slot_open"
     },
     "subsegment_take": {
-      "label": "Uzmi dio SubSegmenta cijeli kao slot (desni klik na traku s duljinom)"
+      "label": "@key.subsegment_take"
     },
     "subsegment_zoom_word": {
-      "label": "Uzeti rub dijela SubSegmenta na rijec kliknutu u zoomu"
+      "label": "@key.subsegment_zoom_word"
     },
     "script_word_cue": {
-      "label": "Playhead na rijec izjave u scenariju"
+      "label": "@key.script_word_cue"
     },
     "script_word_cut": {
-      "label": "Rez po tekstu: dvoklik na dvije rijeci postavlja IN i OUT dijela"
+      "label": "@key.script_word_cut"
     },
     "script_word_pick": {
-      "label": "Shift+desni klik na rijec ili slovo izjave: uzeto se prosiri do nje (Delete ih izreze iz videa)"
+      "label": "@key.script_word_pick"
     },
     "script_mark_at": {
-      "label": "Desni klik (Ctrl+) izmedu dvije rijeci OFF-a: M marker tamo; na postojecem ga uzme (Delete ga brise)"
+      "label": "@key.script_mark_at"
     },
     "script_word_take": {
-      "label": "Desni klik (Ctrl+) na rijec ili slovo izjave: uzme ga (Delete ga izreze iz videa)"
+      "label": "@key.script_word_take"
     },
     "script_text_cut": {
-      "label": "Uredeni tekst izjave: ono sto je obrisano u tekstu izreze se iz tona i slike (Enter)"
+      "label": "@key.script_text_cut"
     },
     "script_text_revert": {
-      "label": "Uredeni tekst izjave vraca se kakav je bio (Esc)"
+      "label": "@key.script_text_revert"
     },
     "script_text_draft": {
-      "label": "Tekst izjave dok se ureduje: drzi ga scenarij do Entera ili Esc"
+      "label": "@key.script_text_draft"
     },
     "subsegment_join_gap": {
-      "label": "Razmak prije dijela SubSegmenta (slika vise ili manje)"
+      "label": "@key.subsegment_join_gap"
     },
     "subsegment_join_cut": {
-      "label": "Spoj dijela SubSegmenta: rez ili crossfade"
+      "label": "@key.subsegment_join_cut"
     },
     "subsegment_join_smooth": {
-      "label": "Spoj dijela SubSegmenta: smooth (AI meduslike oko reza)"
+      "label": "@key.subsegment_join_smooth"
     },
     "subsegment_close": {
-      "label": "Zatvori SubSegment, vrati source timeline"
+      "label": "@key.subsegment_close"
     },
     "subsegment_take_edge": {
-      "label": "Uzmi rub dijela SubSegmenta (desni klik: najblizi IN ili OUT)"
+      "label": "@key.subsegment_take_edge"
     },
     "subsegment_drag_edge": {
-      "label": "Povuci uzeti rub dijela SubSegmenta misem (pustanje sprema)"
+      "label": "@key.subsegment_drag_edge"
     },
     "subsegment_slide_drag": {
-      "label": "Povuci uzeti dio SubSegmenta misem po izjavi"
+      "label": "@key.subsegment_slide_drag"
     },
     "subsegment_part_channel": {
-      "label": "Kanal kamere na A1 za dio SubSegmenta"
+      "label": "@key.subsegment_part_channel"
     },
     "subsegment_part_level": {
-      "label": "Razina A1 dijela SubSegmenta (1 dB gore ili dolje)"
+      "label": "@key.subsegment_part_level"
     },
     "subsegment_part_off": {
-      "label": "A1 dijela SubSegmenta iskljucen ili ukljucen"
+      "label": "@key.subsegment_part_off"
     },
     "subsegment_part_move": {
-      "label": "Dio SubSegmenta mijenja mjesto s prethodnim ili sljedecim"
+      "label": "@key.subsegment_part_move"
     },
     "subsegment_part_remove": {
-      "label": "Obrisi dio SubSegmenta"
+      "label": "@key.subsegment_part_remove"
     },
     "transcribe_fast": {
-      "label": "Transkribiraj brzo (procesor)"
+      "label": "@key.transcribe_fast"
     },
     "transcribe_best": {
-      "label": "Transkribiraj kvalitetno"
+      "label": "@key.transcribe_best"
     },
     "transcribe_mark": {
-      "label": "Oznaci klip za transkripciju"
+      "label": "@key.transcribe_mark"
     },
     "translate_transcript": {
-      "label": "Prevedi transkript (IN–OUT ako je označen)"
+      "label": "@key.translate_transcript"
     },
     "select_mark_in": {
-      "label": "Selektiraj IN marker"
+      "label": "@key.select_mark_in"
     },
     "select_mark_out": {
-      "label": "Selektiraj OUT marker"
+      "label": "@key.select_mark_out"
     },
     "select_segment_start": {
-      "label": "Uzmi početak segmenta pod playheadom (Segmenti)"
+      "label": "@key.select_segment_start"
     },
     "select_segment_end": {
-      "label": "Uzmi kraj segmenta pod playheadom (Segmenti)"
+      "label": "@key.select_segment_end"
     },
     "select_marker": {
-      "label": "Selektiraj M marker"
+      "label": "@key.select_marker"
     },
     "select_audio_a1": {
-      "label": "Uzmi A1: gore/dolje kanal, lijevo iskljuci, desno ukljuci, Ctrl+lijevo/desno razina, Enter sprema"
+      "label": "@key.select_audio_a1"
     },
     "select_audio_a2": {
-      "label": "Uzmi A2: gore/dolje kanal, lijevo iskljuci, desno ukljuci, Ctrl+lijevo/desno razina, Enter sprema"
+      "label": "@key.select_audio_a2"
     },
     "wheel_source_back": {
-      "label": "Kotacic iznad source timelinea ili monitora: kao strelica lijevo"
+      "label": "@key.wheel_source_back"
     },
     "wheel_source_forward": {
-      "label": "Kotacic iznad source timelinea ili monitora: kao strelica desno"
+      "label": "@key.wheel_source_forward"
     },
     "wheel_segments_back": {
-      "label": "Kotacic iznad panela Segmenti dok je nesto uzeto (Ctrl+): kao strelica lijevo"
+      "label": "@key.wheel_segments_back"
     },
     "wheel_segments_forward": {
-      "label": "Kotacic iznad panela Segmenti dok je nesto uzeto (Ctrl+): kao strelica desno"
+      "label": "@key.wheel_segments_forward"
     },
     "wheel_source_ctrl_back": {
-      "label": "Ctrl+kotacic iznad source timelinea: razina uzete trake A1/A2 nize"
+      "label": "@key.wheel_source_ctrl_back"
     },
     "wheel_source_ctrl_forward": {
-      "label": "Ctrl+kotacic iznad source timelinea: razina uzete trake A1/A2 vise"
+      "label": "@key.wheel_source_ctrl_forward"
     },
     "wheel_segments_ctrl_back": {
-      "label": "Ctrl+kotacic iznad panela Segmenti: razina uzetog zvuka segmenta ili pokrivalice nize"
+      "label": "@key.wheel_segments_ctrl_back"
     },
     "wheel_segments_ctrl_forward": {
-      "label": "Ctrl+kotacic iznad panela Segmenti: razina uzetog zvuka segmenta ili pokrivalice vise"
+      "label": "@key.wheel_segments_ctrl_forward"
     },
     "export_open": {
-      "label": "Export: prozor s Export to XML i svim postavkama exporta projekta"
+      "label": "@key.export_open"
     },
     "export_choose": {
-      "label": "Export: odabir postavke u prozoru exporta"
+      "label": "@key.export_choose"
     },
     "export_tab": {
-      "label": "Export: tab PAL ili NTSC u prozoru exporta (strelice lijevo i desno)"
+      "label": "@key.export_tab"
     },
     "export_confirm": {
-      "label": "Export: izvezi odabranim"
+      "label": "@key.export_confirm"
     },
     "export_cancel": {
-      "label": "Export: zatvori prozor"
+      "label": "@key.export_cancel"
     },
     "toggle_loudness_normalize": {
-      "label": "Preview: glasnoca A1 i A2 price na cilj projekta (EBU R 128) ili kako je montirano"
+      "label": "@key.toggle_loudness_normalize"
     },
     "toggle_sound_assist": {
-      "label": "Pomoćnik tona (AI): stišava pokrivalice pod govorom i izjednačava govor segmenata, ili ton kako je montiran"
+      "label": "@key.toggle_sound_assist"
     },
     "sound_assist_keep": {
-      "label": "Zadrži prijedlog pomoćnika tona kao svoje krivulje razine (jedan korak Undo), pa ih uređuješ kao svaku krivulju"
+      "label": "@key.sound_assist_keep"
     },
     "shuttle_back": {
-      "label": "Shuttle: unazad 1x, ponovno 2x, 4x, 8x"
+      "label": "@key.shuttle_back"
     },
     "shuttle_stop": {
-      "label": "Shuttle: stani"
+      "label": "@key.shuttle_stop"
     },
     "shuttle_forward": {
-      "label": "Shuttle: naprijed 1x (play), ponovno 2x, 4x, 8x"
+      "label": "@key.shuttle_forward"
     },
     "trim_play_around": {
-      "label": "Trim: play oko uzetog reza (2 s prije, 2 s poslije, ukrug); K zaustavlja i uzeti rub ide na playhead"
+      "label": "@key.trim_play_around"
     },
     "toggle_snapping": {
-      "label": "Snapping: povuceni rub ili marker se lijepi za rez, marker i playhead (ukljuci/iskljuci)"
+      "label": "@key.toggle_snapping"
     },
     "select_slip": {
-      "label": "Slip: segment ili dio izjave pusta svoj klip kasnije ili ranije, iste duljine na istom mjestu (strelice, Enter sprema, Esc odustaje)"
+      "label": "@key.select_slip"
     },
     "match_frame": {
-      "label": "Match frame: iz price na isti kadar izvora, iz izvora na mjesto u prici (ponovo: sljedece mjesto)"
+      "label": "@key.match_frame"
     },
     "toggle_wrap_video": {
-      "label": "Wrap redovi: filmstrip ili uska video traka (Ctrl+klik na V)"
+      "label": "@key.toggle_wrap_video"
     },
     "lane_level_down": {
-      "label": "Uzeta traka A1/A2: razina 1 dB nize"
+      "label": "@key.lane_level_down"
     },
     "lane_level_up": {
-      "label": "Uzeta traka A1/A2: razina 1 dB vise"
+      "label": "@key.lane_level_up"
     },
     "select_level_a1": {
-      "label": "Uzmi krivulju razine A1 segmenta (desni klik na liniju): gore/dolje razina tocke na playheadu, Delete je brise, Enter sprema"
+      "label": "@key.select_level_a1"
     },
     "select_level_a2": {
-      "label": "Uzmi krivulju razine A2 pokrivalice (desni klik na liniju): gore/dolje razina tocke na playheadu, Delete je brise, Enter sprema"
+      "label": "@key.select_level_a2"
     },
     "select_current_marker_slot": {
-      "label": "Selektiraj M–M slot pod playheadom"
+      "label": "@key.select_current_marker_slot"
     },
     "focus_next": {
-      "label": "Fokus naprijed"
+      "label": "@key.focus_next"
     },
     "focus_prev": {
-      "label": "Fokus natrag"
+      "label": "@key.focus_prev"
     },
     "clear_focus": {
-      "label": "Makni fokus (playhead)"
+      "label": "@key.clear_focus"
     },
     "delete_marker": {
-      "label": "Obriši M marker"
+      "label": "@key.delete_marker"
     },
     "mark_in_fit_duration": {
-      "label": "Mark IN + OUT iz trajanja slota"
+      "label": "@key.mark_in_fit_duration"
     },
     "focus_empty_slot": {
-      "label": "Fokus prvi prazni M–M slot (kopiraj trajanje)"
+      "label": "@key.focus_empty_slot"
     },
     "undo_object": {
-      "label": "Poništi odabrani Story objekt"
+      "label": "@key.undo_object"
     },
     "undo_selected": {
-      "label": "Ponisti zadnju izmjenu odabranog objekta (segment, M marker, pokrivalica), bez obzira kad je bila"
+      "label": "@key.undo_selected"
     },
     "redo_selected": {
-      "label": "Vrati izmjenu odabranog objekta koju je ponistio Undo selected"
+      "label": "@key.redo_selected"
     },
     "redo_object": {
-      "label": "Vrati poništeni Story objekt"
+      "label": "@key.redo_object"
     },
     "toggle_cheatsheet": {
-      "label": "Prikaži / sakrij tipkovnički pregled"
+      "label": "@key.toggle_cheatsheet"
     },
     "toggle_source_wrap": {
-      "label": "Prebaci Source ↔ Wrap pregled"
+      "label": "@key.toggle_source_wrap"
     },
     "project_open_selected": {
-      "label": "Otvori odabrani projekt"
+      "label": "@key.project_open_selected"
     },
     "form_next_field": {
-      "label": "Sljedeće polje obrasca"
+      "label": "@key.form_next_field"
     },
     "transcript_search_next": {
-      "label": "Sljedeći nađeni pojam u prijepisu"
+      "label": "@key.transcript_search_next"
     },
     "transcript_search_term": {
-      "label": "Pojam koji se trazi u prijepisu (drzi ga prijepis)"
+      "label": "@key.transcript_search_term"
     },
     "zoom_search_term": {
-      "label": "Pojam u trazilici zooma (unutar izjave)"
+      "label": "@key.zoom_search_term"
     },
     "zoom_search_next": {
-      "label": "Sljedeci nalaz trazilice zooma, playhead na njega"
+      "label": "@key.zoom_search_next"
     },
     "zoom_history_open": {
-      "label": "Povijest zooma (popis izmjena klipa)"
+      "label": "@key.zoom_history_open"
     },
     "source_zoom_open": {
-      "label": "Otvori zoom slota bez uzete oznake (desni klik izmedu IN i OUT); player u sredini je aktivan, playhead ostaje; klik na lijevu ili desnu sliku uzima IN ili OUT"
+      "label": "@key.source_zoom_open"
     },
     "project_history_open": {
-      "label": "Povijest projekta (vrati projekt na trenutak)"
+      "label": "@key.project_history_open"
     },
     "project_history_restore": {
-      "label": "Vrati projekt na trenutak iz povijesti"
+      "label": "@key.project_history_restore"
     },
     "zoom_history_restore": {
-      "label": "Vrati klip na stanje iz povijesti"
+      "label": "@key.zoom_history_restore"
     },
     "project_open_row": {
-      "label": "Otvori projekt iz popisa"
+      "label": "@key.project_open_row"
     },
     "project_create": {
-      "label": "Kreiraj projekt"
+      "label": "@key.project_create"
     },
     "project_story_open": {
-      "label": "Otvori obrazac priloga otvorenog projekta"
+      "label": "@key.project_story_open"
     },
     "project_story_confirm": {
-      "label": "Kreiraj projekt ili spremi obrazac priloga"
+      "label": "@key.project_story_confirm"
     },
     "project_story_cancel": {
-      "label": "Zatvori obrazac priloga"
+      "label": "@key.project_story_cancel"
     },
     "project_delete_request": {
-      "label": "Zatraži uklanjanje projekta"
+      "label": "@key.project_delete_request"
     },
     "project_delete_cancel": {
-      "label": "Odustani od uklanjanja projekta"
+      "label": "@key.project_delete_cancel"
     },
     "project_delete_confirm": {
-      "label": "Potvrdi uklanjanje projekta"
+      "label": "@key.project_delete_confirm"
     },
     "project_template_select": {
-      "label": "Odaberi Project template"
+      "label": "@key.project_template_select"
     },
     "project_template_create_begin": {
-      "label": "Otvori kreiranje korisničkog templatea"
+      "label": "@key.project_template_create_begin"
     },
     "project_template_create_cancel": {
-      "label": "Odustani od kreiranja korisničkog templatea"
+      "label": "@key.project_template_create_cancel"
     },
     "project_template_save": {
-      "label": "Spremi korisnički template"
+      "label": "@key.project_template_save"
     },
     "project_template_delete_request": {
-      "label": "Zatraži uklanjanje korisničkog templatea"
+      "label": "@key.project_template_delete_request"
     },
     "project_template_delete_cancel": {
-      "label": "Odustani od uklanjanja korisničkog templatea"
+      "label": "@key.project_template_delete_cancel"
     },
     "project_template_delete_confirm": {
-      "label": "Potvrdi uklanjanje korisničkog templatea"
+      "label": "@key.project_template_delete_confirm"
     },
     "project_pick_projects_root": {
-      "label": "Odaberi lokaciju projekata"
+      "label": "@key.project_pick_projects_root"
     },
     "project_projects_root_browser_select_source": {
-      "label": "Promijeni izvor browsera lokacije projekata"
+      "label": "@key.project_projects_root_browser_select_source"
     },
     "project_projects_root_browser_open_path": {
-      "label": "Otvori mapu u browseru lokacije projekata"
+      "label": "@key.project_projects_root_browser_open_path"
     },
     "project_projects_root_browser_confirm": {
-      "label": "Potvrdi lokaciju projekata"
+      "label": "@key.project_projects_root_browser_confirm"
     },
     "project_projects_root_browser_cancel": {
-      "label": "Odustani od lokacije projekata"
+      "label": "@key.project_projects_root_browser_cancel"
     },
     "project_pick_export_dir": {
-      "label": "Odaberi export direktorij"
+      "label": "@key.project_pick_export_dir"
     },
     "project_export_dir_browser_select_source": {
-      "label": "Promijeni izvor browsera export direktorija"
+      "label": "@key.project_export_dir_browser_select_source"
     },
     "project_export_dir_browser_open_path": {
-      "label": "Otvori mapu u browseru export direktorija"
+      "label": "@key.project_export_dir_browser_open_path"
     },
     "project_export_dir_browser_confirm": {
-      "label": "Potvrdi export direktorij"
+      "label": "@key.project_export_dir_browser_confirm"
     },
     "project_export_dir_browser_cancel": {
-      "label": "Odustani od export direktorija"
+      "label": "@key.project_export_dir_browser_cancel"
     },
     "project_pick_bases_root": {
-      "label": "Odaberi mapu Ingest baza"
+      "label": "@key.project_pick_bases_root"
     },
     "project_bases_root_browser_select_source": {
-      "label": "Izvor preglednika mape Ingest baza"
+      "label": "@key.project_bases_root_browser_select_source"
     },
     "project_bases_root_browser_open_path": {
-      "label": "Otvori mapu u pregledniku Ingest baza"
+      "label": "@key.project_bases_root_browser_open_path"
     },
     "project_bases_root_browser_confirm": {
-      "label": "Potvrdi mapu Ingest baza"
+      "label": "@key.project_bases_root_browser_confirm"
     },
     "project_bases_root_browser_cancel": {
-      "label": "Odustani od mape Ingest baza"
+      "label": "@key.project_bases_root_browser_cancel"
     },
     "project_pick_ai_share": {
-      "label": "Odaberi zajednicki AI direktorij"
+      "label": "@key.project_pick_ai_share"
     },
     "project_ai_share_browser_select_source": {
-      "label": "Izvor preglednika AI direktorija"
+      "label": "@key.project_ai_share_browser_select_source"
     },
     "project_ai_share_browser_open_path": {
-      "label": "Otvori mapu u pregledniku AI direktorija"
+      "label": "@key.project_ai_share_browser_open_path"
     },
     "project_ai_share_browser_confirm": {
-      "label": "Potvrdi AI direktorij"
+      "label": "@key.project_ai_share_browser_confirm"
     },
     "project_ai_share_browser_cancel": {
-      "label": "Odustani od AI direktorija"
+      "label": "@key.project_ai_share_browser_cancel"
     },
     "ingest_source_kind_local": {
-      "label": "Ingest izvor Računalo"
+      "label": "@key.ingest_source_kind_local"
     },
     "ingest_source_kind_lan": {
-      "label": "Ingest izvor LAN"
+      "label": "@key.ingest_source_kind_lan"
     },
     "ingest_source_kind_bases": {
-      "label": "Ingest baze"
+      "label": "@key.ingest_source_kind_bases"
     },
     "ingest_source_kind_internet": {
-      "label": "Ingest izvor Internet"
+      "label": "@key.ingest_source_kind_internet"
     },
     "ingest_dir_up": {
-      "label": "Ingest browser Gore"
+      "label": "@key.ingest_dir_up"
     },
     "ingest_dir_roots": {
-      "label": "Ingest browser Diskovi"
+      "label": "@key.ingest_dir_roots"
     },
     "ingest_dir_open": {
-      "label": "Otvori mapu u Ingest browseru"
+      "label": "@key.ingest_dir_open"
     },
     "ingest_dir_confirm": {
-      "label": "Odaberi Ingest izvor"
+      "label": "@key.ingest_dir_confirm"
     },
     "ingest_dir_cancel": {
-      "label": "Odustani od Ingest izvora"
+      "label": "@key.ingest_dir_cancel"
     },
     "ingest_preview_focus": {
-      "label": "Fokusiraj Ingest klip"
+      "label": "@key.ingest_preview_focus"
     },
     "ingest_clip_toggle": {
-      "label": "Uključi/isključi Ingest klip"
+      "label": "@key.ingest_clip_toggle"
     },
     "ingest_select_all": {
-      "label": "Odaberi sve Ingest klipove"
+      "label": "@key.ingest_select_all"
     },
     "ingest_tab_all": {
-      "label": "Ingest pool: tab All"
+      "label": "@key.ingest_tab_all"
     },
     "ingest_import_skip_conflicts": {
-      "label": "Uvezi: uvezi ostale klipove, bez onih koji ne odgovaraju postavkama projekta"
+      "label": "@key.ingest_import_skip_conflicts"
     },
     "ingest_import_cancel": {
-      "label": "Uvezi: odustani"
+      "label": "@key.ingest_import_cancel"
     },
     "toggle_focused_item": {
-      "label": "Kvacica na kartici u fokusu (dodaj ili makni iz izbora)"
+      "label": "@key.toggle_focused_item"
     },
     "page_prev": {
-      "label": "Stranica gore (Media pool)"
+      "label": "@key.page_prev"
     },
     "page_next": {
-      "label": "Stranica dolje (Media pool)"
+      "label": "@key.page_next"
     },
     "editorial_tab_all": {
-      "label": "Pool: tab All"
+      "label": "@key.editorial_tab_all"
     },
     "editorial_tab_virtual": {
-      "label": "Pool: tab SubClip"
+      "label": "@key.editorial_tab_virtual"
     },
     "editorial_tab_broll": {
-      "label": "Pool: tab B-roll"
+      "label": "@key.editorial_tab_broll"
     },
     "editorial_tab_segment": {
-      "label": "Pool: tab Segment"
+      "label": "@key.editorial_tab_segment"
     },
     "editorial_tab_transcript": {
-      "label": "Pool: tab Transcript"
+      "label": "@key.editorial_tab_transcript"
     },
     "editorial_tab_subsegment": {
-      "label": "Pool: tab SubSegment"
+      "label": "@key.editorial_tab_subsegment"
     },
     "editorial_tab_voice": {
-      "label": "Pool: tab Voice"
+      "label": "@key.editorial_tab_voice"
     },
     "editorial_tab_stories": {
-      "label": "Pool: tab Stories"
+      "label": "@key.editorial_tab_stories"
     },
     "editorial_tab_ai_broll": {
-      "label": "Pool: tab AI B-roll"
+      "label": "@key.editorial_tab_ai_broll"
     },
     "ai_broll_open": {
-      "label": "Otvori dio AI pokrivalice"
+      "label": "@key.ai_broll_open"
     },
     "ai_broll_regroup": {
-      "label": "Druga grupa kadra AI pokrivalice"
+      "label": "@key.ai_broll_regroup"
     },
     "ai_broll_group": {
-      "label": "Daj kadru AI pokrivalice grupu"
+      "label": "@key.ai_broll_group"
     },
     "ai_broll_regroup_cancel": {
-      "label": "Odustani od grupe kadra"
+      "label": "@key.ai_broll_regroup_cancel"
     },
     "skeleton_open_version": {
-      "label": "Otvori verziju S-Storyja"
+      "label": "@key.skeleton_open_version"
     },
     "ingest_clear_selection": {
-      "label": "Očisti Ingest izbor"
+      "label": "@key.ingest_clear_selection"
     },
     "ingest_import_selected": {
-      "label": "Uvezi odabrane Ingest klipove"
+      "label": "@key.ingest_import_selected"
     },
     "ingest_reload": {
-      "label": "Osvježi Ingest prikaz"
+      "label": "@key.ingest_reload"
     },
     "ingest_set_clip_filter": {
-      "label": "Novi / Sve (New / All)"
+      "label": "@key.ingest_set_clip_filter"
     },
     "ingest_set_archive": {
-      "label": "Postavi kopiranje originala"
+      "label": "@key.ingest_set_archive"
     },
     "ingest_set_ai_mining": {
-      "label": "Postavi Ingest AI mining"
+      "label": "@key.ingest_set_ai_mining"
     },
     "source_drag_in": {
-      "label": "Povlacenje IN oznake misem na source timelineu"
+      "label": "@key.source_drag_in"
     },
     "source_drag_out": {
-      "label": "Povlacenje OUT oznake misem na source timelineu"
+      "label": "@key.source_drag_out"
     },
     "source_keep_mark": {
-      "label": "Lijevi klik na source timeline dok je IN/OUT ili A1/A2 uzet: sprema uzeto, zatim playhead na kliknutu sliku"
+      "label": "@key.source_keep_mark"
     },
     "segments_keep_edit": {
-      "label": "Lijevi klik na Wrap redak dok je nesto uzeto (rub slota, slot, marker, zvuk): sprema (kao Enter, bez prelaska na drugi panel), zatim playhead na kliknutu sliku"
+      "label": "@key.segments_keep_edit"
     },
     "source_choose_a1_channel": {
-      "label": "Kanal na A1 (klik u stupcu kanala uzete trake, na svakom timelineu)"
+      "label": "@key.source_choose_a1_channel"
     },
     "source_choose_a2_channel": {
-      "label": "Kanal na A2 (klik u stupcu kanala uzete trake, na svakom timelineu)"
+      "label": "@key.source_choose_a2_channel"
     },
     "timeline_cue_frame": {
-      "label": "Klik na timeline: playhead na kliknutu sliku"
+      "label": "@key.timeline_cue_frame"
     },
     "timeline_select_slot": {
-      "label": "Klik na traku pokrivalice: odabir slota, playhead na kliknutu sliku"
+      "label": "@key.timeline_select_slot"
     },
     "timeline_select_cover": {
-      "label": "Klik na pokrivalicu bez slota: odabir pokrivalice"
+      "label": "@key.timeline_select_cover"
     },
     "timeline_take_cover": {
-      "label": "Ctrl+klik na pokrivalicu: pokrivalica uzeta za Delete"
+      "label": "@key.timeline_take_cover"
     },
     "timeline_drag_marker": {
-      "label": "Povlacenje M markera misem"
+      "label": "@key.timeline_drag_marker"
     },
     "timeline_take_cut_edge": {
-      "label": "Klik na J ili L tona reza (A2, uzet ton M markera): ta strana se pomice sama"
+      "label": "@key.timeline_take_cut_edge"
     },
     "timeline_drag_cut_edge": {
-      "label": "Povlacenje J ili L tona reza misem"
+      "label": "@key.timeline_drag_cut_edge"
     },
     "timeline_select_slots": {
-      "label": "Povlacenje preko traka trajanja: odabir vise slotova"
+      "label": "@key.timeline_select_slots"
     },
     "source_cut": {
-      "label": "Rez (skare) na mjestu playheada na source timelineu: dva reza su IN i OUT, raniji IN, kasniji OUT"
+      "label": "@key.source_cut"
     },
     "segment_select": {
-      "label": "Panel Segmenti: klik na segment u popisu (odabir)"
+      "label": "@key.segment_select"
     },
     "segment_exclude": {
-      "label": "Panel Segmenti: iskljuci segment"
+      "label": "@key.segment_exclude"
     },
     "segment_include": {
-      "label": "Panel Segmenti: ukljuci iskljuceni segment"
+      "label": "@key.segment_include"
     },
     "segment_purge": {
-      "label": "Trajno izbriši isključeni segment (Ctrl+Delete ili dugme u tabu Segment)"
+      "label": "@key.segment_purge"
     },
     "segment_replace": {
-      "label": "Panel Segmenti: zamijeni segment oznacenim izvorom"
+      "label": "@key.segment_replace"
     },
     "wrap_zoom": {
-      "label": "Uvecaj na mjestu source timelinea ono pod Wrap playheadom (ili dvokliknuto): pokrivalicu sa susjedima po 15 % sirine, inace segment; Esc zatvara"
+      "label": "@key.wrap_zoom"
     },
     "program_zoom": {
-      "label": "Uvecaj cijeli program na mjestu source timelinea (dvoklik na redak programa); Esc zatvara"
+      "label": "@key.program_zoom"
     },
     "segment_edit": {
-      "label": "Panel Segmenti: uredi IN/OUT segmenta na source timelineu"
+      "label": "@key.segment_edit"
     },
     "segment_move_up": {
-      "label": "Panel Segmenti: segment gore"
+      "label": "@key.segment_move_up"
     },
     "segment_move_down": {
-      "label": "Panel Segmenti: segment dolje"
+      "label": "@key.segment_move_down"
     },
     "program_prev_marker": {
-      "label": "Panel Segmenti: prethodni M marker"
+      "label": "@key.program_prev_marker"
     },
     "program_next_marker": {
-      "label": "Panel Segmenti: sljedeci M marker"
+      "label": "@key.program_next_marker"
     },
     "activate_focused_item": {
-      "label": "Aktiviraj fokusirani element"
+      "label": "@key.activate_focused_item"
     },
     "playlist_input_start": {
-      "label": "Početak playlist inputa"
+      "label": "@key.playlist_input_start"
     },
     "go_to_mark_in": {
-      "label": "Playhead na IN (početak SubClipa)"
+      "label": "@key.go_to_mark_in"
     },
     "transcript_select_left": {
-      "label": "Prijepis: označi do prethodne riječi"
+      "label": "@key.transcript_select_left"
     },
     "transcript_select_right": {
-      "label": "Prijepis: označi do sljedeće riječi"
+      "label": "@key.transcript_select_right"
     },
     "transcript_select_up": {
-      "label": "Prijepis: označi do retka iznad"
+      "label": "@key.transcript_select_up"
     },
     "transcript_select_down": {
-      "label": "Prijepis: označi do retka ispod"
+      "label": "@key.transcript_select_down"
     },
-    "panel_left": { "label": "Panel lijevo" },
-    "panel_right": { "label": "Panel desno" },
-    "panel_up": { "label": "Panel iznad" },
-    "panel_down": { "label": "Panel ispod" },
-    "focus_panel": { "label": "Fokus na panel (klik u panel)" }
+    "panel_left": { "label": "@key.panel_left" },
+    "panel_right": { "label": "@key.panel_right" },
+    "panel_up": { "label": "@key.panel_up" },
+    "panel_down": { "label": "@key.panel_down" },
+    "focus_panel": { "label": "@key.focus_panel" }
   },
   "help": {
     "rules": [
-      { "keys": "Tipka", "meaning": "Radi odmah: postavlja ili pokreće (IN, OUT, marker, pokrivalica, Play)." },
-      { "keys": "Ctrl + tipka", "meaning": "Uzima kontrolu nad nečim što već postoji (IN, OUT, marker, slot, A1/A2). Uzeto mijenjaš strelicama, Enter potvrđuje, Esc odustaje." },
-      { "keys": "Lijevi klik mišem", "meaning": "Postavlja playhead. Na traci u boji pokrivalice bira slot. Ako je nešto uzeto, klik ga najprije sprema (kao Enter), pa postavlja playhead." },
-      { "keys": "Desni klik mišem", "meaning": "Isto kao Ctrl + tipka: uzima ono na što pokazuješ: bliži IN ili OUT, najbliži M marker (M je OUT i IN u jednoj oznaci; početni i završni se ne uzimaju), slot na traci u boji, A1/A2. Playhead ide na uzeto. Kotačić ili strelice mijenjaju uzeto, Enter ili lijevi klik sprema, Esc odustaje." },
-      { "keys": "Povlačenje mišem", "meaning": "Vuče samo ono što je uzeto (desnim klikom ili Ctrl + tipkom)." },
-      { "keys": "Rez M markera", "meaning": "Ctrl+M (ili desni klik) uzima najbliži marker: strelice i kotačić pomiču cijeli rez. U uvećanom slotu (dvoklik ili Ctrl+E), dok je rez uzet: Ctrl+I ili Ctrl+O pomiče samo sliku (ton ostaje), Ctrl+1 ili Ctrl+2 uzima ton A1 ili A2 reza; s uzetim tonom Ctrl+I je J (ton poslije reza počinje ranije), Ctrl+O je L (ton prije reza traje dulje), Ctrl+1 ili Ctrl+2 opet obje strane. Na Wrap retku marker se uvijek pomiče cijeli. Odmah se čuje i vidi, Enter sprema, Esc odustaje." },
-      { "keys": "Krivulja razine", "meaning": "Desni klik na liniju razine A1 ili A2 u Wrap retku (ili Ctrl+Shift+1 / Ctrl+Shift+2) uzima krivulju razine tog segmenta ili pokrivalice. Klik postavlja playhead i sprema; točka na liniji playheada je ona koja se kontrolira: gore/dolje, Ctrl+strelice ili Ctrl+kotačić za 1 dB (točka nastaje ako je nema), Delete je briše. Odmah se čuje, Enter sprema, Esc odustaje." },
-      { "keys": "Dvoklik", "meaning": "Na A1 segmenta u Wrap retku: otvara segment na source timelineu (Edit). Na slici ili A2: uvećava slot na mjestu source timelinea (Ctrl+E), Esc zatvara." },
-      { "keys": "Shift + lijevi klik", "meaning": "Kao Shift + M: dodaje M marker na mjesto klika." },
-      { "keys": "Srednja tipka / kotačić", "meaning": "Srednja tipka reže (IN i OUT na source timelineu, M marker u segmentima). Kotačić je kao strelice lijevo/desno, Ctrl + kotačić kao Ctrl + strelice." },
-      { "keys": "Shift + tipka", "meaning": "Dodaje nešto novo (segment, marker u nastavku, pokrivalica, IN i OUT po trajanju slota)." },
-      { "keys": "Tab + strelice", "meaning": "Drži Tab i pritisni strelicu: tipkovnica ide na panel lijevo, desno, iznad ili ispod trenutnog (nema kruga). Isto Alt + strelice. Tab pritisnut sam ide na sljedeći panel. Strelice rade unutar panela. Klik bilo gdje u panelu radi isto." },
-      { "keys": "Ctrl + Alt + strelice", "meaning": "Playhead skače na sljedeći objekt i ništa ne uzima: M marker ili početak segmenta; na source timelineu početak, IN, OUT; u složenoj izjavi rubovi dijelova." },
-      { "keys": "Strelice", "meaning": "Lijevo/desno za jedan frame, a kad je nešto uzeto mijenjaju to; gore/dolje prethodni ili sljedeći blok, a dok je rez uzet skok na prethodnu ili sljedeću ključnu sliku." },
-      { "keys": "J / K / L", "meaning": "J unazad, L naprijed (ponovno 2x, 4x, 8x), K stani. Shift+K: play oko uzetog reza ukrug; K tada zaustavlja i uzeti rub ide na playhead." },
-      { "keys": "Enter", "meaning": "Potvrda, uvijek u panelu u fokusu. U zoomu Enter (gumb Spremi) sprema uzeto, a prozor ostaje otvoren; Esc (gumb Zatvori) ga zatvara." },
-      { "keys": "Esc", "meaning": "Odustani od onoga što nije zapisano, jedno po pritisku: pusti uzeto, odbaci nacrt Synca, zatvori uređivanje segmenta, zatvori uvećani slot." },
-      { "keys": "Delete", "meaning": "Briše objekt, jedan po pritisku, samo ono uzeto (Ctrl ili desni klik): uzeti M marker, uzeti B-roll ili B-roll odabranog slota. Ctrl+Delete trajno briše isključeni segment." },
-      { "keys": "Backspace", "meaning": "Briše zadnju radnju (Undo); Shift+Backspace je vraća (Redo). Ctrl+Backspace poništava zadnju izmjenu odabranog objekta bez obzira kad je bila (Undo selected), Ctrl+Shift+Backspace je vraća. U polju za upis teksta briše slovo; u pregledniku lokacija Ingesta znači Gore." },
-      { "keys": "Tab / klik", "meaning": "Tipke djeluju samo na panel u fokusu; Tab ili klik mijenja panel." },
-      { "keys": "Tekst prijepisa", "meaning": "Klik na tekst stavlja tipkovnicu na tekst: kursor je riječ pod playheadom. Strelice lijevo/desno pomiču kursor za riječ, gore/dolje za redak; Shift + strelice označavaju tekst od riječi na kojoj je označavanje počelo (označeno je IN/OUT)." }
+      { "keys": "@key_help.1.keys", "meaning": "@key_help.1.meaning" },
+      { "keys": "@key_help.2.keys", "meaning": "@key_help.2.meaning" },
+      { "keys": "@key_help.3.keys", "meaning": "@key_help.3.meaning" },
+      { "keys": "@key_help.4.keys", "meaning": "@key_help.4.meaning" },
+      { "keys": "@key_help.5.keys", "meaning": "@key_help.5.meaning" },
+      { "keys": "@key_help.6.keys", "meaning": "@key_help.6.meaning" },
+      { "keys": "@key_help.7.keys", "meaning": "@key_help.7.meaning" },
+      { "keys": "@key_help.8.keys", "meaning": "@key_help.8.meaning" },
+      { "keys": "@key_help.9.keys", "meaning": "@key_help.9.meaning" },
+      { "keys": "@key_help.10.keys", "meaning": "@key_help.10.meaning" },
+      { "keys": "@key_help.11.keys", "meaning": "@key_help.11.meaning" },
+      { "keys": "@key_help.12.keys", "meaning": "@key_help.12.meaning" },
+      { "keys": "@key_help.13.keys", "meaning": "@key_help.13.meaning" },
+      { "keys": "@key_help.14.keys", "meaning": "@key_help.14.meaning" },
+      { "keys": "@key_help.15.keys", "meaning": "@key_help.15.meaning" },
+      { "keys": "@key_help.16.keys", "meaning": "@key_help.16.meaning" },
+      { "keys": "@key_help.17.keys", "meaning": "@key_help.17.meaning" },
+      { "keys": "@key_help.18.keys", "meaning": "@key_help.18.meaning" },
+      { "keys": "@key_help.19.keys", "meaning": "@key_help.19.meaning" },
+      { "keys": "@key_help.20.keys", "meaning": "@key_help.20.meaning" },
+      { "keys": "@key_help.21.keys", "meaning": "@key_help.21.meaning" }
     ],
     "groups": [
-      { "title": "Reprodukcija i playhead", "actions": ["play_pause", "shuttle_back", "shuttle_stop", "shuttle_forward", "trim_play_around", "step_back_frame", "step_forward_frame", "playlist_input_start", "go_to_mark_in", "match_frame"] },
-      { "title": "IN / OUT", "actions": ["mark_in", "mark_out", "select_mark_in", "select_mark_out", "mark_in_fit_duration", "save_virtual_shot"] },
-      { "title": "Prijepis", "actions": ["transcript_select_left", "transcript_select_right", "transcript_select_up", "transcript_select_down"] },
-      { "title": "Audio A1 / A2", "actions": ["select_audio_a1", "select_audio_a2", "lane_level_down", "lane_level_up", "select_level_a1", "select_level_a2", "toggle_loudness_normalize", "toggle_sound_assist", "sound_assist_keep"] },
-      { "title": "Segmenti", "actions": ["add_ton_segment", "add_off_segment", "step_prev_part", "step_next_part", "select_segment_start", "select_segment_end", "select_slip", "wrap_zoom", "segment_purge"] },
-      { "title": "Markeri i slotovi", "actions": ["add_marker", "add_marker_continue", "select_marker", "delete_marker", "select_current_marker_slot", "select_mark_in", "select_mark_out", "navigate_prev_object", "navigate_next_object"] },
-      { "title": "Pokrivalice", "actions": ["quick_overwrite_cover", "overwrite_cover", "cover_mode_covers", "cover_mode_sync"] },
-      { "title": "Pool i tabovi", "actions": ["save_virtual_shot", "page_prev", "page_next", "toggle_focused_item", "editorial_tab_all", "editorial_tab_virtual", "editorial_tab_broll", "editorial_tab_segment", "editorial_tab_transcript"] },
-      { "title": "Općenito", "actions": ["undo_object", "redo_object", "undo_selected", "redo_selected", "zoom_history_open", "source_zoom_open", "project_history_open", "toggle_snapping", "panel_left", "panel_right", "panel_up", "panel_down", "focus_next", "focus_prev", "toggle_cheatsheet"] }
+      { "title": "@key_group.1", "actions": ["play_pause", "shuttle_back", "shuttle_stop", "shuttle_forward", "trim_play_around", "step_back_frame", "step_forward_frame", "playlist_input_start", "go_to_mark_in", "match_frame"] },
+      { "title": "@key_group.2", "actions": ["mark_in", "mark_out", "select_mark_in", "select_mark_out", "mark_in_fit_duration", "save_virtual_shot"] },
+      { "title": "@key_group.3", "actions": ["transcript_select_left", "transcript_select_right", "transcript_select_up", "transcript_select_down"] },
+      { "title": "@key_group.4", "actions": ["select_audio_a1", "select_audio_a2", "lane_level_down", "lane_level_up", "select_level_a1", "select_level_a2", "toggle_loudness_normalize", "toggle_sound_assist", "sound_assist_keep"] },
+      { "title": "@key_group.5", "actions": ["add_ton_segment", "add_off_segment", "step_prev_part", "step_next_part", "select_segment_start", "select_segment_end", "select_slip", "wrap_zoom", "segment_purge"] },
+      { "title": "@key_group.6", "actions": ["add_marker", "add_marker_continue", "select_marker", "delete_marker", "select_current_marker_slot", "select_mark_in", "select_mark_out", "navigate_prev_object", "navigate_next_object"] },
+      { "title": "@key_group.7", "actions": ["quick_overwrite_cover", "overwrite_cover", "cover_mode_covers", "cover_mode_sync"] },
+      { "title": "@key_group.8", "actions": ["save_virtual_shot", "page_prev", "page_next", "toggle_focused_item", "editorial_tab_all", "editorial_tab_virtual", "editorial_tab_broll", "editorial_tab_segment", "editorial_tab_transcript"] },
+      { "title": "@key_group.9", "actions": ["undo_object", "redo_object", "undo_selected", "redo_selected", "zoom_history_open", "source_zoom_open", "project_history_open", "toggle_snapping", "panel_left", "panel_right", "panel_up", "panel_down", "focus_next", "focus_prev", "toggle_cheatsheet", "export_open", "settings_open", "archive_search_open", "window_minimize", "window_maximize", "window_close"] }
     ]
   },
   "presets": {
@@ -920,6 +925,13 @@
       "transcript_search": {
         "transcript_search_next": [{ "key": "Enter" }],
         "zoom_search_next": [{ "key": "Enter" }]
+      },
+      "desktop": {
+        "settings_open": [],
+        "archive_search_open": [],
+        "window_minimize": [],
+        "window_maximize": [],
+        "window_close": []
       },
       "project_history": {
         "step_prev_part": [{ "code": "ArrowUp", "key": "ArrowUp" }],
@@ -1069,6 +1081,7 @@
         "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
       },
       "storyboard": {
+        "export_open": [],
         "zoom_history_open": [{ "code": "KeyH", "ctrl": true, "shift": false }],
         "project_history_open": [{ "code": "KeyH", "ctrl": true, "shift": true }],
         "panel_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "alt": true }, { "code": "ArrowLeft", "key": "ArrowLeft", "tab": true }],
@@ -1612,2257 +1625,125 @@
         ]
       }
     },
-    "edius": {
-      "name": "Grass Valley EDIUS",
-      "description": "EDIUS raspored: V marker, ] overwrite, Space play",
-      "source_timeline": {
-        "play_pause": [{ "code": "Space" }, { "key": " " }],
-        "step_back_frame": [{ "code": "ArrowLeft", "key": "ArrowLeft" }],
-        "step_forward_frame": [{ "code": "ArrowRight", "key": "ArrowRight" }],
-        "mark_in": [{ "code": "KeyI", "shift": false }],
-        "mark_out": [{ "code": "KeyO", "shift": false }],
-        "select_mark_in": [{ "code": "KeyI", "ctrl": true, "shift": false }],
-        "select_mark_out": [{ "code": "KeyO", "ctrl": true, "shift": false }],
-        "clear_focus": [{ "key": "Escape" }],
-        "close_player": [{ "key": "Escape" }],
-        "step_prev_part": [{ "key": "ArrowUp" }],
-        "step_next_part": [{ "key": "ArrowDown" }],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "transcript_select_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "shift": true }],
-        "transcript_select_right": [{ "code": "ArrowRight", "key": "ArrowRight", "shift": true }],
-        "transcript_select_up": [{ "key": "ArrowUp", "shift": true }],
-        "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
-      },
-      "storyboard": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "v"
-          },
-          {
-            "key": "V"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_part": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "select_mark_in": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_mark_out": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_segment_start": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_segment_end": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_marker": [
-          {
-            "code": "KeyM",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "focus_next": [
-          {
-            "key": "Tab",
-            "shift": false
-          }
-        ],
-        "focus_prev": [
-          {
-            "key": "Tab",
-            "shift": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "timeline_modal": {
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "v"
-          },
-          {
-            "key": "V"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "off": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "record_toggle": [
-          {
-            "key": "r"
-          },
-          {
-            "key": "R"
-          }
-        ],
-        "delete_segment": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "save_off": [
-          {
-            "code": "KeyS",
-            "ctrl": true
-          }
-        ],
-        "step_prev_segment": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_segment": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
+    "premiere": {
+      "name": "Adobe Premiere Pro",
+      "description": "Premiere Pro defaults (Windows) on QNC functions; what Premiere does not say is QNC's",
+      "base": "default",
+      "keys": {
+        "undo_object": [{ "code": "KeyZ", "ctrl": true }],
+        "redo_object": [{ "code": "KeyZ", "shift": true, "ctrl": true }],
+        "delete_marker": [{ "code": "Delete" }, { "code": "Backspace" }],
+        "add_marker": [{ "code": "KeyM" }, { "code": "KeyK", "ctrl": true }],
+        "save_virtual_shot": [{ "code": "KeyU", "ctrl": true }],
+        "add_ton_segment": [{ "code": "Comma" }],
+        "quick_overwrite_cover": [{ "code": "Period" }],
+        "go_to_mark_in": [{ "code": "KeyI", "shift": true }],
+        "mark_in_fit_duration": [{ "code": "KeyI", "ctrl": true, "alt": true }],
+        "ingest_import_selected": [{ "code": "KeyI", "ctrl": true }],
+        "select_slip": [{ "code": "KeyY" }],
+        "select_marker": [{ "code": "KeyN" }],
+        "cover_mode_sync": [{ "code": "KeyY", "ctrl": true, "alt": true }],
+        "toggle_loudness_normalize": [{ "code": "KeyN", "ctrl": true, "alt": true }],
+        "export_open": [{ "code": "KeyM", "ctrl": true }],
+        "archive_search_open": [{ "code": "KeyF", "ctrl": true }],
+        "window_close": [{ "code": "KeyW", "ctrl": true }]
+      }
+    },
+    "finalcut": {
+      "name": "Final Cut Pro",
+      "description": "Final Cut Pro defaults on QNC functions (Command is Ctrl, Option is Alt); what Final Cut does not say is QNC's",
+      "base": "default",
+      "keys": {
+        "undo_object": [{ "code": "KeyZ", "ctrl": true }],
+        "redo_object": [{ "code": "KeyZ", "shift": true, "ctrl": true }],
+        "delete_marker": [{ "code": "Delete" }, { "code": "Backspace" }],
+        "add_marker": [{ "code": "KeyM" }, { "code": "KeyB", "ctrl": true }],
+        "add_ton_segment": [{ "code": "KeyW" }, { "code": "KeyE" }],
+        "quick_overwrite_cover": [{ "code": "KeyD" }, { "code": "KeyQ" }],
+        "go_to_mark_in": [{ "code": "KeyI", "shift": true }],
+        "mark_in_fit_duration": [{ "code": "KeyI", "ctrl": true, "alt": true }],
+        "ingest_import_selected": [{ "code": "KeyI", "ctrl": true }],
+        "navigate_prev_object": [{ "code": "Semicolon" }],
+        "navigate_next_object": [{ "code": "Quote" }],
+        "step_back_frame": [{ "code": "ArrowLeft" }, { "code": "Comma" }],
+        "step_forward_frame": [{ "code": "ArrowRight" }, { "code": "Period" }],
+        "match_frame": [{ "code": "KeyF", "shift": true }],
+        "trim_play_around": [{ "code": "Slash", "shift": true }],
+        "toggle_cheatsheet": [{ "code": "F1" }],
+        "toggle_snapping": [{ "code": "KeyN" }],
+        "toggle_loudness_normalize": [{ "code": "KeyN", "ctrl": true, "alt": true }],
+        "select_marker": [{ "code": "KeyT" }],
+        "export_open": [{ "code": "KeyE", "ctrl": true }],
+        "wrap_zoom": [{ "code": "KeyE", "ctrl": true, "alt": true }],
+        "source_zoom_open": [{ "code": "KeyE", "ctrl": true, "alt": true }],
+        "settings_open": [{ "code": "Comma", "ctrl": true }],
+        "archive_search_open": [{ "code": "KeyF", "ctrl": true }],
+        "window_minimize": [{ "code": "KeyM", "ctrl": true }]
       }
     },
     "resolve": {
       "name": "DaVinci Resolve",
-      "description": "M marker, I/O in-out, F10 overwrite, Space play",
-      "source_timeline": {
-        "play_pause": [{ "code": "Space" }, { "key": " " }],
-        "step_back_frame": [{ "code": "ArrowLeft", "key": "ArrowLeft" }],
-        "step_forward_frame": [{ "code": "ArrowRight", "key": "ArrowRight" }],
-        "mark_in": [{ "code": "KeyI", "shift": false }],
-        "mark_out": [{ "code": "KeyO", "shift": false }],
-        "select_mark_in": [{ "code": "KeyI", "ctrl": true, "shift": false }],
-        "select_mark_out": [{ "code": "KeyO", "ctrl": true, "shift": false }],
-        "clear_focus": [{ "key": "Escape" }],
-        "close_player": [{ "key": "Escape" }],
-        "step_prev_part": [{ "key": "ArrowUp" }],
-        "step_next_part": [{ "key": "ArrowDown" }],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "transcript_select_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "shift": true }],
-        "transcript_select_right": [{ "code": "ArrowRight", "key": "ArrowRight", "shift": true }],
-        "transcript_select_up": [{ "key": "ArrowUp", "shift": true }],
-        "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
-      },
-      "storyboard": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_part": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "select_mark_in": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_mark_out": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_segment_start": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_segment_end": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_marker": [
-          {
-            "code": "KeyM",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "focus_next": [
-          {
-            "key": "Tab",
-            "shift": false
-          }
-        ],
-        "focus_prev": [
-          {
-            "key": "Tab",
-            "shift": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "timeline_modal": {
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "off": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "record_toggle": [
-          {
-            "key": "r"
-          },
-          {
-            "key": "R"
-          }
-        ],
-        "delete_segment": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "save_off": [
-          {
-            "code": "KeyS",
-            "ctrl": true
-          }
-        ],
-        "step_prev_segment": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_segment": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
+      "description": "DaVinci Resolve defaults (Windows) on QNC functions; what Resolve does not say is QNC's",
+      "base": "default",
+      "keys": {
+        "undo_object": [{ "code": "KeyZ", "ctrl": true }],
+        "redo_object": [{ "code": "KeyZ", "shift": true, "ctrl": true }],
+        "delete_marker": [{ "code": "Delete" }, { "code": "Backspace" }],
+        "add_marker": [{ "code": "KeyM" }, { "code": "KeyB", "ctrl": true }, { "code": "Backslash", "ctrl": true }],
+        "add_ton_segment": [{ "code": "F9" }],
+        "quick_overwrite_cover": [{ "code": "F10" }, { "code": "F12" }],
+        "go_to_mark_in": [{ "code": "KeyI", "shift": true }],
+        "mark_in_fit_duration": [{ "code": "KeyI", "ctrl": true, "alt": true }],
+        "ingest_import_selected": [{ "code": "KeyI", "ctrl": true }],
+        "step_back_frame": [{ "code": "ArrowLeft" }, { "code": "Comma" }],
+        "step_forward_frame": [{ "code": "ArrowRight" }, { "code": "Period" }],
+        "trim_play_around": [{ "code": "Slash" }],
+        "toggle_snapping": [{ "code": "KeyN" }],
+        "toggle_loudness_normalize": [{ "code": "KeyN", "ctrl": true, "alt": true }],
+        "select_marker": [{ "code": "KeyT" }, { "code": "KeyV" }],
+        "export_open": [{ "code": "KeyE", "shift": true, "ctrl": true }],
+        "settings_open": [{ "code": "Comma", "ctrl": true }]
       }
     },
-    "premiere": {
-      "name": "Adobe Premiere Pro",
-      "description": "Premiere raspored: M marker, . overwrite, Space play",
-      "source_timeline": {
-        "play_pause": [{ "code": "Space" }, { "key": " " }],
-        "step_back_frame": [{ "code": "ArrowLeft", "key": "ArrowLeft" }],
-        "step_forward_frame": [{ "code": "ArrowRight", "key": "ArrowRight" }],
-        "mark_in": [{ "code": "KeyI", "shift": false }],
-        "mark_out": [{ "code": "KeyO", "shift": false }],
-        "select_mark_in": [{ "code": "KeyI", "ctrl": true, "shift": false }],
-        "select_mark_out": [{ "code": "KeyO", "ctrl": true, "shift": false }],
-        "clear_focus": [{ "key": "Escape" }],
-        "close_player": [{ "key": "Escape" }],
-        "step_prev_part": [{ "key": "ArrowUp" }],
-        "step_next_part": [{ "key": "ArrowDown" }],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "transcript_select_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "shift": true }],
-        "transcript_select_right": [{ "code": "ArrowRight", "key": "ArrowRight", "shift": true }],
-        "transcript_select_up": [{ "key": "ArrowUp", "shift": true }],
-        "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
-      },
-      "storyboard": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_part": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "select_mark_in": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_mark_out": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_segment_start": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_segment_end": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_marker": [
-          {
-            "code": "KeyM",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "focus_next": [
-          {
-            "key": "Tab",
-            "shift": false
-          }
-        ],
-        "focus_prev": [
-          {
-            "key": "Tab",
-            "shift": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "timeline_modal": {
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "off": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "record_toggle": [
-          {
-            "key": "r"
-          },
-          {
-            "key": "R"
-          }
-        ],
-        "delete_segment": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "save_off": [
-          {
-            "code": "KeyS",
-            "ctrl": true
-          }
-        ],
-        "step_prev_segment": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_segment": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      }
-    },
-    "finalcut": {
-      "name": "Final Cut Pro 11",
-      "description": "Final Cut raspored: M marker, D overwrite, Space play",
-      "source_timeline": {
-        "play_pause": [{ "code": "Space" }, { "key": " " }],
-        "step_back_frame": [{ "code": "ArrowLeft", "key": "ArrowLeft" }],
-        "step_forward_frame": [{ "code": "ArrowRight", "key": "ArrowRight" }],
-        "mark_in": [{ "code": "KeyI", "shift": false }],
-        "mark_out": [{ "code": "KeyO", "shift": false }],
-        "select_mark_in": [{ "code": "KeyI", "ctrl": true, "shift": false }],
-        "select_mark_out": [{ "code": "KeyO", "ctrl": true, "shift": false }],
-        "clear_focus": [{ "key": "Escape" }],
-        "close_player": [{ "key": "Escape" }],
-        "step_prev_part": [{ "key": "ArrowUp" }],
-        "step_next_part": [{ "key": "ArrowDown" }],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "transcript_select_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "shift": true }],
-        "transcript_select_right": [{ "code": "ArrowRight", "key": "ArrowRight", "shift": true }],
-        "transcript_select_up": [{ "key": "ArrowUp", "shift": true }],
-        "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
-      },
-      "storyboard": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_part": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "select_mark_in": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_mark_out": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_segment_start": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_segment_end": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_marker": [
-          {
-            "code": "KeyM",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "focus_next": [
-          {
-            "key": "Tab",
-            "shift": false
-          }
-        ],
-        "focus_prev": [
-          {
-            "key": "Tab",
-            "shift": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "timeline_modal": {
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "m"
-          },
-          {
-            "key": "M"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "off": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "record_toggle": [
-          {
-            "key": "r"
-          },
-          {
-            "key": "R"
-          }
-        ],
-        "delete_segment": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "save_off": [
-          {
-            "code": "KeyS",
-            "ctrl": true
-          }
-        ],
-        "step_prev_segment": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_segment": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
+    "edius": {
+      "name": "EDIUS",
+      "description": "EDIUS defaults on QNC functions; what EDIUS does not say is QNC's",
+      "base": "default",
+      "keys": {
+        "undo_object": [{ "code": "KeyZ", "ctrl": true }],
+        "redo_object": [{ "code": "KeyZ", "shift": true, "ctrl": true }, { "code": "KeyY", "ctrl": true }],
+        "delete_marker": [{ "code": "Delete" }, { "code": "Backspace" }],
+        "add_marker": [{ "code": "KeyV" }, { "code": "KeyC" }],
+        "add_ton_segment": [{ "code": "BracketLeft" }],
+        "quick_overwrite_cover": [{ "code": "BracketRight" }],
+        "go_to_mark_in": [{ "code": "KeyQ" }],
+        "navigate_prev_object": [{ "code": "KeyA" }],
+        "navigate_next_object": [{ "code": "KeyS" }],
+        "toggle_snapping": [{ "code": "KeyS", "ctrl": true, "alt": true }],
+        "trim_play_around": [{ "code": "Slash", "ctrl": true }],
+        "select_marker": [{ "code": "F6" }],
+        "export_open": [{ "code": "F11" }]
       }
     },
     "avid": {
       "name": "Avid Media Composer",
-      "description": "Avid raspored: ' marker, B overwrite, Space play",
-      "source_timeline": {
-        "play_pause": [{ "code": "Space" }, { "key": " " }],
-        "step_back_frame": [{ "code": "ArrowLeft", "key": "ArrowLeft" }],
-        "step_forward_frame": [{ "code": "ArrowRight", "key": "ArrowRight" }],
-        "mark_in": [{ "code": "KeyI", "shift": false }],
-        "mark_out": [{ "code": "KeyO", "shift": false }],
-        "select_mark_in": [{ "code": "KeyI", "ctrl": true, "shift": false }],
-        "select_mark_out": [{ "code": "KeyO", "ctrl": true, "shift": false }],
-        "clear_focus": [{ "key": "Escape" }],
-        "close_player": [{ "key": "Escape" }],
-        "step_prev_part": [{ "key": "ArrowUp" }],
-        "step_next_part": [{ "key": "ArrowDown" }],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "transcript_select_left": [{ "code": "ArrowLeft", "key": "ArrowLeft", "shift": true }],
-        "transcript_select_right": [{ "code": "ArrowRight", "key": "ArrowRight", "shift": true }],
-        "transcript_select_up": [{ "key": "ArrowUp", "shift": true }],
-        "transcript_select_down": [{ "key": "ArrowDown", "shift": true }]
-      },
-      "storyboard": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "step_prev_part": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_part": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "add_marker": [
-          {
-            "key": "'"
-          }
-        ],
-        "add_marker_continue": [
-          {
-            "code": "KeyM",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_part": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "select_mark_in": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_mark_out": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_segment_start": [
-          {
-            "code": "KeyI",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_segment_end": [
-          {
-            "code": "KeyO",
-            "ctrl": true,
-            "shift": true
-          }
-        ],
-        "select_marker": [
-          {
-            "code": "KeyM",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "select_audio_a1": [{ "code": "Digit1", "ctrl": true, "shift": false }],
-        "select_audio_a2": [{ "code": "Digit2", "ctrl": true, "shift": false }],
-        "lane_level_down": [{ "code": "ArrowLeft", "key": "ArrowLeft", "ctrl": true, "shift": false }],
-        "lane_level_up": [{ "code": "ArrowRight", "key": "ArrowRight", "ctrl": true, "shift": false }],
-        "focus_next": [
-          {
-            "key": "Tab",
-            "shift": false
-          }
-        ],
-        "focus_prev": [
-          {
-            "key": "Tab",
-            "shift": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "timeline_modal": {
-        "close_player": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "add_marker": [
-          {
-            "key": "'"
-          }
-        ],
-        "quick_overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": false,
-            "ctrl": false
-          }
-        ],
-        "overwrite_cover": [
-          {
-            "code": "KeyB",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "delete_marker": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          },
-          {
-            "key": "Delete",
-            "ctrl": true
-          },
-          {
-            "key": "Backspace",
-            "ctrl": true
-          }
-        ],
-        "clear_focus": [
-          {
-            "key": "Escape"
-          }
-        ],
-        "mark_in_fit_duration": [
-          {
-            "code": "KeyI",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "focus_empty_slot": [
-          {
-            "code": "KeyS",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "step_prev_marker_slot": [
-          {
-            "key": "["
-          },
-          {
-            "code": "BracketLeft"
-          }
-        ],
-        "step_next_marker_slot": [
-          {
-            "key": "]"
-          },
-          {
-            "code": "BracketRight"
-          }
-        ],
-        "undo_object": [
-          {
-            "code": "KeyZ",
-            "ctrl": true,
-            "shift": false
-          }
-        ],
-        "toggle_cheatsheet": [
-          {
-            "key": "F1"
-          },
-          {
-            "code": "Slash",
-            "shift": true
-          }
-        ],
-        "toggle_source_wrap": [
-          {
-            "code": "KeyW",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
-      },
-      "off": {
-        "play_pause": [
-          {
-            "code": "Space"
-          },
-          {
-            "key": " "
-          }
-        ],
-        "mark_in": [
-          {
-            "code": "KeyI",
-            "shift": false
-          }
-        ],
-        "mark_out": [
-          {
-            "code": "KeyO",
-            "shift": false
-          }
-        ],
-        "save_virtual_shot": [
-          {
-            "key": "Enter"
-          }
-        ],
-        "step_back_frame": [ { "code": "ArrowLeft", "key": "ArrowLeft" } ],
-        "step_forward_frame": [ { "code": "ArrowRight", "key": "ArrowRight" } ],
-        "record_toggle": [
-          {
-            "key": "r"
-          },
-          {
-            "key": "R"
-          }
-        ],
-        "delete_segment": [
-          {
-            "key": "Delete"
-          },
-          {
-            "key": "Backspace"
-          }
-        ],
-        "save_off": [
-          {
-            "code": "KeyS",
-            "ctrl": true
-          }
-        ],
-        "step_prev_segment": [
-          {
-            "key": "ArrowUp"
-          }
-        ],
-        "step_next_segment": [
-          {
-            "key": "ArrowDown"
-          }
-        ],
-        "add_ton_segment": [
-          {
-            "code": "KeyT",
-            "shift": true,
-            "ctrl": false
-          }
-        ],
-        "add_off_segment": [
-          {
-            "code": "KeyV",
-            "shift": true,
-            "ctrl": false
-          }
-        ]
+      "description": "Media Composer defaults (Windows) on QNC functions; what Avid does not say is QNC's",
+      "base": "default",
+      "keys": {
+        "mark_in": [{ "code": "KeyI" }, { "code": "KeyE" }],
+        "mark_out": [{ "code": "KeyO" }, { "code": "KeyR" }],
+        "go_to_mark_in": [{ "code": "KeyQ" }],
+        "navigate_prev_object": [{ "code": "KeyA" }],
+        "navigate_next_object": [{ "code": "KeyS" }],
+        "toggle_snapping": [{ "code": "KeyS", "ctrl": true, "alt": true }],
+        "step_back_frame": [{ "code": "ArrowLeft" }, { "code": "Digit3" }, { "code": "Comma" }],
+        "step_forward_frame": [{ "code": "ArrowRight" }, { "code": "Digit4" }, { "code": "Period" }],
+        "play_pause": [{ "code": "Space" }, { "code": "Digit5" }],
+        "add_ton_segment": [{ "code": "KeyV" }],
+        "select_marker": [{ "code": "KeyU" }],
+        "settings_open": [{ "code": "Equal", "ctrl": true }],
+        "archive_search_open": [{ "code": "KeyF", "ctrl": true }],
+        "window_close": [{ "code": "KeyW", "ctrl": true }]
       }
     }
   }

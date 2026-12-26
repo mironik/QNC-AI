@@ -30,13 +30,13 @@ pub fn header(ui: &mut egui::Ui, content_w: f32, advanced: &AdvancedSettings, t:
     ui.set_max_width(content_w);
     let summary = egui::Frame::NONE
         .fill(t.surface_alt)
-        .stroke(egui::Stroke::new(1.0, t.border))
+        .stroke(egui::Stroke::new(qnc_style::size("line.thin"), t.border))
         .inner_margin(egui::Margin::symmetric(8, 8))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(&advanced.title).size(13.0).strong().color(t.text));
+                ui.label(RichText::new(&advanced.title).size(qnc_style::size("text.label")).strong().color(t.text));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(if *open { "▲" } else { "▼" }).size(11.0).color(t.text_muted));
+                    ui.label(RichText::new(if *open { "▲" } else { "▼" }).size(qnc_style::size("text.small")).color(t.text_muted));
                 });
             });
         });

@@ -385,7 +385,7 @@ pub fn validate_keyboard_catalog_json(
             };
 
             for (scope, bindings_by_action) in preset_object {
-                if scope == "name" || scope == "description" {
+                if scope == "name" || scope == "description" || scope == "base" {
                     continue;
                 }
 

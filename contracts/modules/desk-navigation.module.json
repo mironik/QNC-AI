@@ -15,6 +15,6 @@
   "database_write_policy": "no_db_writes",
   "runtime_crate": "qnc-desk-navigation",
   "input": "The items (contracts/desk-navigation.json), the one chosen, the place and the colours.",
-  "output": "The navigation drawn there and the item clicked. It does nothing with the answer.",
+  "output": "The navigation drawn there and the system action (catalog code) of the item clicked. It does nothing with the answer.",
   "specification": "User 2026-12-26: the desktop has its navigation on top, at the bottom or down a side; the user sets it in Settings."
 }

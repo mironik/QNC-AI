@@ -55,10 +55,11 @@ pub fn show(
     now: &ImportBarNow<'_>,
     enabled: impl Fn(&str) -> bool,
 ) -> Option<ImportBarAction> {
-    let mut asked = None;
-    ui.add_space(10.0);
+    let (mut asked, mut status_width) = (None, 0.0);
+    ui.add_space(qnc_style::size("space.wide"));
     if spec.show_import_actions && !now.status.is_empty() {
-        ui.label(RichText::new(now.status).color(theme.text_muted)).on_hover_text(now.detail.0);
+        let status = ui.label(RichText::new(now.status).color(theme.text_muted)).on_hover_text(now.detail.0);
+        status_width = status.rect.width() + 2.0 * qnc_style::size("space.wide");
     }
     if let Some(action) = now.detail.1.and_then(|choice| qnc_choice_box::show(ui.ctx(), theme, choice)) {
         asked = Some(ImportBarAction::Action(action));
@@ -92,6 +93,7 @@ pub fn show(
         if qnc_ui_kit::check_box(ui, &mut ai, tick(spec.ai_label), false).changed() {
             asked = Some(ImportBarAction::AiMining(ai));
         }
+        qnc_source_timeline_view::header_takes(ui, ui.min_rect().width() + status_width);
     });
     asked
 }

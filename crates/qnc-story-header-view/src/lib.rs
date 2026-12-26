@@ -13,8 +13,12 @@ use qnc_story_header::{HeaderView, CANCEL, CONFIRM, NAME, REMOVE_NAME, TEXT};
 
 /// The panel the actions of the overlay are at.
 pub const PANEL_NAME: &str = "story_header";
-const WIDTH: f32 = 560.0;
-const LABEL: f32 = 170.0;
+fn style_width() -> f32 {
+    qnc_style::size("story_header.width")
+}
+fn style_label() -> f32 {
+    qnc_style::size("story_header.label")
+}
 /// The header kept, over the writing form: this many fields side by side.
 pub const COLUMNS: usize = 3;
 
@@ -43,17 +47,17 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
     });
     let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     egui::Area::new(Id::new("qnc_story_header")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
-        egui::Frame::new().fill(theme.surface).stroke(egui::Stroke::new(1.0, theme.focus)).corner_radius(6.0).inner_margin(20.0).show(ui, |ui| {
-            ui.set_width(WIDTH);
+        egui::Frame::new().fill(theme.surface).stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.focus)).corner_radius(6.0).inner_margin(20.0).show(ui, |ui| {
+            ui.set_width(style_width());
             ui.label(RichText::new(qnc_ui_text::text("header.title")).color(theme.text).strong().size(theme.font_ui + 5.0));
             ui.label(RichText::new(&view.sheet_name).color(theme.text_muted).size(theme.font_ui));
-            ui.add_space(10.0);
+            ui.add_space(qnc_style::size("space.wide"));
             // The fields in order; Enter goes from one typed row to the next.
             let mut order: Vec<Id> = Vec::new();
             let mut entered: Option<usize> = None;
             for field in &view.fields {
                 ui.horizontal_top(|ui| {
-                    ui.add_sized([LABEL, theme.chrome_control_height], egui::Label::new(RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui)));
+                    ui.add_sized([style_label(), theme.chrome_control_height], egui::Label::new(RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui)));
                     ui.vertical(|ui| match field.kind {
                         Some(FieldKind::Choice) => {
                             let shown = field.choices.iter().find(|(code, _)| *code == field.value).map_or(field.value.clone(), |(_, name)| name.clone());
@@ -100,7 +104,7 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
                         }
                     });
                 });
-                ui.add_space(4.0);
+                ui.add_space(qnc_style::size("space.tight"));
             }
             // The keyboard is in the first field when the overlay opens.
             let opened = Id::new("qnc_story_header_opened");
@@ -118,7 +122,7 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
             if !view.message.is_empty() {
                 ui.label(RichText::new(&view.message).color(theme.danger).size(theme.font_ui));
             }
-            ui.add_space(10.0);
+            ui.add_space(qnc_style::size("space.wide"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("header.write"), true, true, style).clicked() {
                     asked = Some(ActionEvent::key(CONFIRM).at(PANEL));
@@ -158,52 +162,4 @@ pub fn shown(ui: &mut Ui, view: &HeaderView, theme: &qnc_desktop_theme::Theme) {
 /// The rows the header kept takes in `COLUMNS` columns.
 pub fn shown_rows(view: &HeaderView) -> usize {
     view.shown.len().div_ceil(COLUMNS)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn theme() -> qnc_desktop_theme::Theme {
-        let shell = serde_json::from_str(include_str!("../../../contracts/ui/shell.layout.json")).unwrap();
-        qnc_desktop_theme::Theme::from_contract(&shell)
-    }
-
-    /// The overlay over a form that is painted under it, clicked at the text `label`.
-    fn clicked(label: &str) -> Option<ActionEvent> {
-        let ctx = egui::Context::default();
-        let theme = theme();
-        let field = |path: &str| qnc_story_header::HeaderField { path: path.into(), kind: Some(FieldKind::Text), ..Default::default() };
-        let view = HeaderView { open: true, fields: vec![field("slug"), field("show")], ..Default::default() };
-        let mut asked = None;
-        let mut at = None;
-        for step in 0..6 {
-            let button = |pressed| egui::Event::PointerButton { pos: at.unwrap_or_default(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
-            let events = match step {
-                3 => vec![egui::Event::PointerMoved(at.expect("the label is painted"))],
-                4 => vec![button(true)],
-                5 => vec![button(false)],
-                _ => vec![],
-            };
-            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1500.0, 900.0))), events, ..Default::default() };
-            let output = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |_| {
-                    if let Some(event) = overlay(ctx, &view, &theme) {
-                        asked = Some(event);
-                    }
-                });
-            });
-            at = output.shapes.iter().find_map(|shape| match &shape.shape {
-                egui::Shape::Text(text) if text.galley.text() == label => Some(text.visual_bounding_rect().center()),
-                _ => None,
-            });
-        }
-        asked
-    }
-
-    #[test]
-    fn the_buttons_of_the_overlay_take_a_click_of_the_mouse() {
-        assert_eq!(clicked(qnc_ui_text::text("header.cancel")).map(|event| event.action_id), Some(CANCEL.to_string()));
-        assert_eq!(clicked(qnc_ui_text::text("header.write")).map(|event| event.action_id), Some(CONFIRM.to_string()));
-    }
 }

@@ -5,7 +5,9 @@ edition.workspace = true
 description = "QNC public passive UI component: the navigation of the desktop, drawn in the title bar, along the bottom or down a side; a click is answered with the item"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
+qnc-action-event = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 qnc-desk-place = { workspace = true }

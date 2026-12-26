@@ -24,7 +24,7 @@ pub fn paint_level_marks(painter: &egui::Painter, rect: Rect, gain: f32, colors:
             continue;
         }
         for y in [mid - amp * half, mid + amp * half] {
-            painter.line_segment([egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)], Stroke::new(0.5, color));
+            painter.line_segment([egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)], Stroke::new(qnc_style::size("line.faint"), color));
         }
     }
 }

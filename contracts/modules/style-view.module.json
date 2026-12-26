@@ -1,0 +1,20 @@
+{
+  "module_id": "qnc.module.style-view",
+  "module_name": "Styles in Settings",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["style.choose", "style.save"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.decode", "source.scan", "business.workflow", "player.command", "database.read", "database.write"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner", "qnc.module.content-store"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-style-view",
+  "input": "The styles of the user and what is changed in the one in use.",
+  "output": "The style chosen, saved or deleted, through qnc-style (data/users/<user>/styles/<id>.qncstyle, data/users/<user>/style.json).",
+  "specification": "User 2026-12-26: the style keeps the panels too; the settings of the user have the way back to the original and the loading of a saved style. The original is locked."
+}

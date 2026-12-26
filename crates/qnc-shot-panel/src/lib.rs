@@ -50,7 +50,7 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
         } else {
             ui.add(egui::Label::new(muted(qnc_ui_text::text("shots.parts_hint"))).wrap());
         }
-        ui.add_space(4.0);
+        ui.add_space(qnc_style::size("space.tight"));
         let lit = view.part_at_playhead();
         for (index, part) in analysis.parts.iter().enumerate() {
             let camera = match part.camera.as_str() {
@@ -69,7 +69,7 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
                 asked = Some(ActionEvent::key(OPEN_PART).with_target(index.to_string()).at(PANEL));
             }
         }
-        ui.add_space(10.0);
+        ui.add_space(qnc_style::size("space.wide"));
         ui.label(RichText::new(qnc_ui_text::text("shots.title")).color(theme.text).strong());
         let lit = view.shot_at_playhead();
         for (index, shot) in analysis.shots.iter().enumerate() {
@@ -78,7 +78,7 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
                 asked = Some(ActionEvent::key(CUE_SHOT).with_target(shot.from.to_string()).at(PANEL));
             }
         }
-        ui.add_space(6.0);
+        ui.add_space(qnc_style::size("space.small"));
         let summary = qnc_ui_text::fill(
             "shots.summary",
             &[
@@ -98,7 +98,7 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
 /// true when clicked.
 fn row(ui: &mut egui::Ui, theme: &qnc_desktop_theme::Theme, (index, lit, band): (usize, Option<usize>, Option<egui::Color32>), span: &str, what: &str, caption: Option<&str>) -> bool {
     let fill = if lit == Some(index) { theme.focus.gamma_multiply(0.35) } else if index % 2 == 0 { theme.surface_alt } else { egui::Color32::TRANSPARENT };
-    let stroke = band.map_or(egui::Stroke::NONE, |colour| egui::Stroke::new(2.0, colour));
+    let stroke = band.map_or(egui::Stroke::NONE, |colour| egui::Stroke::new(qnc_style::size("line.strong"), colour));
     let frame = egui::Frame::new().fill(fill).stroke(stroke).inner_margin(egui::Margin::symmetric(4, 3)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {

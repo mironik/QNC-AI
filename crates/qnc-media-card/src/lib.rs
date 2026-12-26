@@ -263,7 +263,7 @@ pub fn paint_media_card(
         paint_corner(ui, thumb_rect, style, corner);
     }
     if !input.overlay_label.trim().is_empty() {
-        let font = egui::FontId::proportional(11.0);
+        let font = egui::FontId::proportional(qnc_style::size("text.small"));
         let galley = painter.layout_no_wrap(input.overlay_label.to_string(), font, style.text);
         let position = egui::pos2(thumb_rect.left() + 6.0, thumb_rect.top() + 4.0);
         painter.rect_filled(
@@ -360,7 +360,7 @@ fn paint_corner(ui: &egui::Ui, thumb_rect: Rect, style: &CardStyle, corner: qnc_
     let rect = remove_rect(thumb_rect);
     let painter = ui.painter_at(thumb_rect);
     let hover = ui.rect_contains_pointer(rect);
-    let (mark, stroke) = (rect.shrink(6.5), egui::Stroke::new(2.0, style.remove_mark));
+    let (mark, stroke) = (rect.shrink(6.5), egui::Stroke::new(qnc_style::size("line.strong"), style.remove_mark));
     match corner {
         qnc_clip_row::Corner::Remove => {
             painter.rect_filled(rect, 3.0, if hover { style.remove_hover } else { style.remove_fill });
@@ -471,21 +471,21 @@ fn paint_selection_check(ui: &egui::Ui, thumb_rect: Rect, checked: bool, style: 
         painter.rect_stroke(
             check_rect,
             3.0,
-            egui::Stroke::new(1.5, fill),
+            egui::Stroke::new(qnc_style::size("line.medium"), fill),
             egui::StrokeKind::Inside,
         );
         let c = check_rect.center();
         let dark = style.check_mark;
         painter.line_segment(
             [egui::pos2(c.x - 3.5, c.y), egui::pos2(c.x - 1.0, c.y + 3.0)],
-            egui::Stroke::new(2.0, dark),
+            egui::Stroke::new(qnc_style::size("line.strong"), dark),
         );
         painter.line_segment(
             [
                 egui::pos2(c.x - 1.0, c.y + 3.0),
                 egui::pos2(c.x + 4.0, c.y - 3.0),
             ],
-            egui::Stroke::new(2.0, dark),
+            egui::Stroke::new(qnc_style::size("line.strong"), dark),
         );
     } else {
         painter.rect_filled(
@@ -496,7 +496,7 @@ fn paint_selection_check(ui: &egui::Ui, thumb_rect: Rect, checked: bool, style: 
         painter.rect_stroke(
             check_rect,
             3.0,
-            egui::Stroke::new(1.5, style.check_off_rim),
+            egui::Stroke::new(qnc_style::size("line.medium"), style.check_off_rim),
             egui::StrokeKind::Inside,
         );
     }
@@ -716,7 +716,7 @@ fn grid(
             ui.set_min_width(available_w);
             if cards.is_empty() {
                 ui.vertical_centered(|ui| {
-                    ui.add_space(24.0);
+                    ui.add_space(qnc_style::size("space.section"));
                     ui.colored_label(muted, input.empty_message);
                 });
                 return;
@@ -776,7 +776,7 @@ fn grid(
                         if let Some(key) = key.as_ref().filter(|key| key.index == index) {
                             // The keyboard is here: a thick frame of the focus colour around the card, outside
                             // the red frame of the chosen clip, so both show.
-                            ui.painter().rect_stroke(rect.expand(1.0), 0.0, egui::Stroke::new(3.0, key.color), egui::StrokeKind::Outside);
+                            ui.painter().rect_stroke(rect.expand(1.0), 0.0, egui::Stroke::new(qnc_style::size("line.heavy"), key.color), egui::StrokeKind::Outside);
                         }
                         if resp.hovered() {
                             pointed = Some(card.id.to_string());

@@ -59,7 +59,7 @@ pub fn paint_monitor(ui: &mut Ui, rect: Rect, surface: MonitorSurface<'_>) -> Mo
     ui.painter().rect_stroke(
         rect,
         0.0,
-        Stroke::new(1.0, surface.chrome.border),
+        Stroke::new(qnc_style::size("line.thin"), surface.chrome.border),
         StrokeKind::Inside,
     );
 

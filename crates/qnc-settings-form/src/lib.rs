@@ -351,7 +351,7 @@ fn labelled(ui: &mut egui::Ui, width: f32, label: &str, style: &GridStyle, body:
         |ui| {
             ui.set_width(width);
             ui.label(RichText::new(label).size(style.label_size).color(style.label_color));
-            ui.add_space(6.0);
+            ui.add_space(qnc_style::size("space.small"));
             body(ui);
         },
     );

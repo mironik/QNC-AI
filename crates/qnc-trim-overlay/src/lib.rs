@@ -22,42 +22,70 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PICK_SIDE: &str = qnc_edit_verbs::PICK_SIDE;
 
 /// The largest picture (16:9) and the gaps of the window.
-const MAX_PICTURE: Vec2 = Vec2::new(480.0, 270.0);
-const GAP: f32 = 10.0;
-const MARGIN: f32 = 14.0;
-const LABEL_HEIGHT: f32 = 22.0;
+fn style_max_picture() -> Vec2 {
+    Vec2::new(qnc_style::size("zoom.max_picture_x"), qnc_style::size("zoom.max_picture_y"))
+}
+fn style_gap() -> f32 {
+    qnc_style::size("zoom.gap")
+}
+fn style_margin() -> f32 {
+    qnc_style::size("zoom.margin")
+}
+fn style_label_height() -> f32 {
+    qnc_style::size("zoom.label_height")
+}
 /// One lane of the zoom's sound and the gap above the lanes.
-const LANE_HEIGHT: f32 = 64.0;
-const LANES_GAP: f32 = 8.0;
+fn style_lane_height() -> f32 {
+    qnc_style::size("zoom.lane_height")
+}
+fn style_lanes_gap() -> f32 {
+    qnc_style::size("zoom.lanes_gap")
+}
 /// The row of the words said on A1, under its wave (user 2026-10-26).
-const WORDS_HEIGHT: f32 = 22.0;
+fn style_words_height() -> f32 {
+    qnc_style::size("zoom.words_height")
+}
 /// The sides of the taken cut's sound on A2 (user 2026-10-29), as red as on the Wrap row; a
 /// click within `SIDE_REACH` pixels takes a side.
 const SIDE_REACH: f32 = 40.0;
 /// A lane's label button in the zoom.
-const LABEL_SIZE: Vec2 = Vec2::new(30.0, 20.0);
+fn style_label_size() -> Vec2 {
+    Vec2::new(qnc_style::size("zoom.label_size_x"), qnc_style::size("zoom.label_size_y"))
+}
 /// The row of Undo, Save and Cancel under the pictures, centred on the cut (user 2026-10-30:
 /// "so placing the playhead and saving are not confused"); each is its key's action.
-const BUTTONS_HEIGHT: f32 = 30.0;
-const BUTTON_SIZE: Vec2 = Vec2::new(78.0, 24.0);
+fn style_buttons_height() -> f32 {
+    qnc_style::size("zoom.buttons_height")
+}
+fn style_button_size() -> Vec2 {
+    Vec2::new(qnc_style::size("zoom.button_size_x"), qnc_style::size("zoom.button_size_y"))
+}
 /// Save is Enter (it saves and the zoom stays open, user 2026-11-25); Close is Escape.
 const BUTTONS: [(&str, &str); 4] = [("zoom.play", PLAY), ("zoom.cancel", qnc_edit_verbs::UNDO), ("common.save", qnc_edit_verbs::KEEP), ("zoom.close", qnc_edit_verbs::DROP)];
 /// Play/Pause of the zoom's transport (docs/zoom-skeleton.md [D]): the action of Space.
 const PLAY: &str = "play_pause";
 /// The window's top bar (docs/zoom-skeleton.md [A]): held to move the window; its ✕ is Close.
-const HEADER_HEIGHT: f32 = 26.0;
+fn style_header_height() -> f32 {
+    qnc_style::size("zoom.header_height")
+}
 /// The width of the history drop-down button in the top bar.
-const HISTORY_WIDTH: f32 = 130.0;
+fn style_history_width() -> f32 {
+    qnc_style::size("zoom.history_width")
+}
 pub use qnc_edit_verbs::{HISTORY_OPEN, HISTORY_RESTORE};
 /// The status bar at the bottom ([H]): the message on the left, the search of a statement's text on
 /// the right (its place is kept; the search comes in a later step).
-const STATUS_HEIGHT: f32 = 24.0;
+fn style_status_height() -> f32 {
+    qnc_style::size("zoom.status_height")
+}
 /// The field of the status bar's search, drawn by the caller (the zoom draws, the caller's piece knows
 /// the text it searches): it gives what was typed or Enter as a system action.
 pub type Search<'a> = &'a mut dyn FnMut(&mut egui::Ui) -> Option<ActionEvent>;
 
 /// The share of the screen width the window may take.
-const SCREEN_SHARE: f32 = 0.92;
+fn style_screen_share() -> f32 {
+    qnc_style::size("zoom.screen_share")
+}
 
 /// Shows the trim zoom over everything while `segments` has edit pictures (the Wrap
 /// rows' or, for a segment edge, the source timeline's).
@@ -72,16 +100,15 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
     let mut turned = None;
     let count = stills.len() as f32;
     let screen = ctx.screen_rect();
-    let width = ((screen.width() * SCREEN_SHARE - 2.0 * MARGIN - GAP * (count - 1.0)) / count).min(MAX_PICTURE.x);
+    let width = ((screen.width() * style_screen_share() - 2.0 * style_margin() - style_gap() * (count - 1.0)) / count).min(style_max_picture().x);
     let picture = Vec2::new(width.max(16.0), width.max(16.0) * 9.0 / 16.0);
     let sound = segments.zoom_sound.as_ref().filter(|sound| sound.to > sound.from);
-    let lanes = if sound.is_some() { LANES_GAP + 2.0 * LANE_HEIGHT + GAP / 2.0 + WORDS_HEIGHT } else { 0.0 };
+    let lanes = if sound.is_some() { style_lanes_gap() + 2.0 * style_lane_height() + style_gap() / 2.0 + style_words_height() } else { 0.0 };
     // The elements under the edge pictures of a Story zoom (AGENTS 3a): the strip, A1 and A2.
-    let below = picture.y + if stills.iter().any(|still| still.elements.is_some()) { ELEMENTS_HEIGHT } else { 0.0 };
-    let size = Vec2::new(count * picture.x + GAP * (count - 1.0), below + LABEL_HEIGHT + BUTTONS_HEIGHT + lanes) + Vec2::splat(2.0 * MARGIN) + Vec2::new(0.0, HEADER_HEIGHT + STATUS_HEIGHT);
-    // Where the user moved the window by its top bar, kept while the application runs.
-    let moved_id = egui::Id::new("qnc_trim_overlay_moved");
-    let moved = ctx.data(|data| data.get_temp::<Vec2>(moved_id)).unwrap_or_default();
+    let below = picture.y + if stills.iter().any(|still| still.elements.is_some()) { style_elements_height() } else { 0.0 };
+    let size = Vec2::new(count * picture.x + style_gap() * (count - 1.0), below + style_label_height() + style_buttons_height() + lanes) + Vec2::splat(2.0 * style_margin()) + Vec2::new(0.0, style_header_height() + style_status_height());
+    // Where the user moved the window by its top bar, kept in the user's style.
+    let moved = Vec2::new(qnc_style::panel("zoom.x").unwrap_or(0.0), qnc_style::panel("zoom.y").unwrap_or(0.0));
     egui::Area::new(egui::Id::new("qnc_trim_overlay"))
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, moved)
@@ -95,17 +122,17 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
             ui.painter().rect_filled(rect, 6.0, visuals.window_fill);
             ui.painter().rect_stroke(rect, 6.0, visuals.window_stroke, StrokeKind::Inside);
             // [A] The top bar: the window is moved by it; its ✕ is Close (Esc).
-            let header = Rect::from_min_size(rect.min, Vec2::new(rect.width(), HEADER_HEIGHT));
-            if let Some(closed) = paint_header(ui, header, moved_id, &visuals, segments.zoom_history.as_ref(), panel) {
+            let header = Rect::from_min_size(rect.min, Vec2::new(rect.width(), style_header_height()));
+            if let Some(closed) = paint_header(ui, header, moved, &visuals, segments.zoom_history.as_ref(), panel) {
                 turned = Some(closed);
             }
             // [H] The status bar.
-            let status = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - STATUS_HEIGHT), rect.max);
+            let status = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - style_status_height()), rect.max);
             if let Some(searched) = paint_status(ui, status, &segments.message, &visuals, search) {
                 turned = Some(searched);
             }
-            let top = rect.min + Vec2::new(MARGIN, MARGIN + HEADER_HEIGHT);
-            let row_width = size.x - 2.0 * MARGIN;
+            let top = rect.min + Vec2::new(style_margin(), style_margin() + style_header_height());
+            let row_width = size.x - 2.0 * style_margin();
             let (mut gap_at, mut gap_at_cut) = (None, false);
             // The side in focus (user 2026-11-04): its pictures framed red, the same in every zoom.
             let focus = sound.and_then(|sound| sound.focus_side);
@@ -118,7 +145,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
             // A Story zoom (AGENTS 3a): the window with the player is never greyed, the others are.
             let elements_zoom = stills.iter().any(|still| still.elements.is_some());
             for (index, still) in stills.iter().enumerate() {
-                let left = top.x + index as f32 * (picture.x + GAP);
+                let left = top.x + index as f32 * (picture.x + style_gap());
                 let pane = Rect::from_min_size(egui::pos2(left, top.y), picture);
                 if elements_zoom {
                     if let Some(clicked) = paint_window(ui, pane, still, index, panel, &visuals, theme) {
@@ -138,7 +165,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
                 // The slot's length strip at the bottom of the picture (user 2026-11-05), as on the
                 // timeline: a right click on it takes the slot, a right click on the picture
                 // outside it the marker of the cut (a right click is Ctrl+, everywhere).
-                let strip_rect = still.strip.as_ref().map(|_| Rect::from_min_max(egui::pos2(pane.left(), pane.bottom() - STRIP_HEIGHT), pane.max));
+                let strip_rect = still.strip.as_ref().map(|_| Rect::from_min_max(egui::pos2(pane.left(), pane.bottom() - style_strip_height()), pane.max));
                 let response = ui.interact(pane, ui.id().with(("still", index)), Sense::click());
                 let at = response.interact_pointer_pos();
                 let on_strip = strip_rect.zip(at).is_some_and(|(strip, at)| strip.contains(at));
@@ -170,14 +197,14 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
                 // (the player in the middle is passed over: the cut lies between the two sides)
                 let previous = stills[..index].iter().rev().find(|still| !still.middle);
                 if !still.middle && still.after && previous.is_some_and(|previous| !previous.after) {
-                    let x = left - GAP / 2.0;
+                    let x = left - style_gap() / 2.0;
                     // The cut's line goes through the gap at the taken cut (four pictures: two gaps).
                     if !gap_at_cut && (still.cut || previous.is_some_and(|previous| previous.cut)) {
                         (gap_at, gap_at_cut) = (Some(x), true);
                     }
                     gap_at.get_or_insert(x);
                     let accent = visuals.selection.bg_fill;
-                    ui.painter().line_segment([egui::pos2(x, pane.top() - 4.0), egui::pos2(x, pane.bottom() + 4.0)], Stroke::new(3.0, accent));
+                    ui.painter().line_segment([egui::pos2(x, pane.top() - 4.0), egui::pos2(x, pane.bottom() + 4.0)], Stroke::new(qnc_style::size("line.heavy"), accent));
                 }
             }
             // V over the pictures while a cut is taken (user 2026-10-30: J and L of the picture
@@ -188,7 +215,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
                 }
             }
             if let Some(sound) = sound {
-                let area = Rect::from_min_size(egui::pos2(top.x, top.y + below + LABEL_HEIGHT + BUTTONS_HEIGHT + LANES_GAP), Vec2::new(row_width, 2.0 * LANE_HEIGHT + GAP / 2.0 + WORDS_HEIGHT));
+                let area = Rect::from_min_size(egui::pos2(top.x, top.y + below + style_label_height() + style_buttons_height() + style_lanes_gap()), Vec2::new(row_width, 2.0 * style_lane_height() + style_gap() / 2.0 + style_words_height()));
                 // The side the next action is on, plainly (user 2026-11-05: "the A1 of the clip
                 // before or of the next one, so the user sees what the action is on"): its half
                 // of the sound under a faint red, framed red as its pictures.
@@ -198,7 +225,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
                     let half = if after { Rect::from_min_max(egui::pos2(x, area.top()), area.max) } else { Rect::from_min_max(area.min, egui::pos2(x, area.bottom())) };
                     if half.width() > 1.0 {
                         ui.painter().rect_filled(half, 0.0, theme.cut.gamma_multiply(28.0 / 255.0));
-                        ui.painter().rect_stroke(half, 0.0, Stroke::new(2.0, theme.cut), StrokeKind::Inside);
+                        ui.painter().rect_stroke(half, 0.0, Stroke::new(qnc_style::size("line.strong"), theme.cut), StrokeKind::Inside);
                     }
                 }
                 // The level curves of the zoom's owner on its axis, as its timeline draws them
@@ -215,7 +242,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
                 // A Story zoom: the lanes under the IN and OUT windows are those edges' sound.
                 if elements_zoom {
                     let columns: Vec<(f32, f32)> = (0..stills.len()).map(|index| {
-                        let left = top.x + index as f32 * (picture.x + GAP);
+                        let left = top.x + index as f32 * (picture.x + style_gap());
                         (left, left + picture.x)
                     }).collect();
                     if let Some(picked) = paint_lane_fields(ui, area, stills, &columns, panel, theme) {
@@ -225,7 +252,7 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
             }
             // The buttons stand in the middle of the window (user 2026-11-04: "the buttons ran
             // away, not centred" when the cut lay at the edge of the window).
-            let row = Rect::from_min_size(egui::pos2(top.x, top.y + below + LABEL_HEIGHT), Vec2::new(row_width, BUTTONS_HEIGHT));
+            let row = Rect::from_min_size(egui::pos2(top.x, top.y + below + style_label_height()), Vec2::new(row_width, style_buttons_height()));
             if let Some(pressed) = paint_buttons(ui, row, row.center().x) {
                 turned = Some(pressed);
             }
@@ -235,21 +262,22 @@ pub fn show(ctx: &egui::Context, segments: &SegmentsView, theme: &TimelineTheme,
 
 /// The top bar: the zoom's name on the left, ✕ on the right (Close, the action of Escape); a drag
 /// anywhere else on it moves the window.
-fn paint_header(ui: &mut egui::Ui, bar: Rect, moved_id: egui::Id, visuals: &egui::Visuals, history: Option<&qnc_program_view::ZoomHistory>, panel: &str) -> Option<ActionEvent> {
+fn paint_header(ui: &mut egui::Ui, bar: Rect, moved: Vec2, visuals: &egui::Visuals, history: Option<&qnc_program_view::ZoomHistory>, panel: &str) -> Option<ActionEvent> {
     ui.painter().rect_filled(bar, egui::CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, visuals.faint_bg_color);
-    let close = Rect::from_center_size(egui::pos2(bar.right() - HEADER_HEIGHT / 2.0 - 4.0, bar.center().y), Vec2::splat(HEADER_HEIGHT - 6.0));
+    let close = Rect::from_center_size(egui::pos2(bar.right() - style_header_height() / 2.0 - 4.0, bar.center().y), Vec2::splat(style_header_height() - 6.0));
     // The history of the clip (user 2026-11-25): its drop-down left of the cross.
-    let listed = history.map(|_| Rect::from_min_size(egui::pos2(close.left() - 4.0 - HISTORY_WIDTH, close.top()), Vec2::new(HISTORY_WIDTH, close.height())));
+    let listed = history.map(|_| Rect::from_min_size(egui::pos2(close.left() - 4.0 - style_history_width(), close.top()), Vec2::new(style_history_width(), close.height())));
     let drag_end = listed.map_or(close.left(), |listed| listed.left());
     let drag = ui.interact(Rect::from_min_max(bar.min, egui::pos2(drag_end - 4.0, bar.bottom())), ui.id().with("header"), Sense::drag());
     if drag.dragged() {
-        let delta = drag.drag_delta();
-        ui.ctx().data_mut(|data| *data.get_temp_mut_or_default::<Vec2>(moved_id) += delta);
+        let (at, room) = (moved + drag.drag_delta(), ui.ctx().screen_rect().size() / 2.0);
+        qnc_style::move_panel("zoom.x", at.x.clamp(-room.x, room.x));
+        qnc_style::move_panel("zoom.y", at.y.clamp(-room.y, room.y));
     }
     if drag.hovered() || drag.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
     }
-    ui.painter().text(egui::pos2(bar.left() + MARGIN, bar.center().y), Align2::LEFT_CENTER, qnc_ui_text::text("zoom.title"), FontId::proportional(14.0), visuals.text_color());
+    ui.painter().text(egui::pos2(bar.left() + style_margin(), bar.center().y), Align2::LEFT_CENTER, qnc_ui_text::text("zoom.title"), FontId::proportional(qnc_style::size("text.normal")), visuals.text_color());
     let chosen = history.zip(listed).and_then(|(history, listed)| paint_history(ui, listed, history, visuals, panel));
     let pressed = ui.put(close, qnc_ui_kit::sized_button("×", close.size())).clicked();
     chosen.or_else(|| pressed.then(|| ActionEvent::key(qnc_edit_verbs::DROP)))
@@ -265,7 +293,7 @@ fn paint_history(ui: &mut egui::Ui, button: Rect, history: &qnc_program_view::Zo
         return chosen;
     }
     let row_height = 22.0;
-    let width = HISTORY_WIDTH * 2.4;
+    let width = style_history_width() * 2.4;
     egui::Area::new(ui.id().with("history"))
         .order(egui::Order::Tooltip)
         .fixed_pos(egui::pos2(button.right() - width, button.bottom() + 2.0))
@@ -275,7 +303,7 @@ fn paint_history(ui: &mut egui::Ui, button: Rect, history: &qnc_program_view::Zo
             ui.painter().rect_filled(rect, 4.0, visuals.window_fill);
             ui.painter().rect_stroke(rect, 4.0, visuals.window_stroke, StrokeKind::Inside);
             if history.rows.is_empty() {
-                ui.painter().text(rect.left_center() + Vec2::new(8.0, 0.0), Align2::LEFT_CENTER, qnc_ui_text::text("zoom.history_empty"), FontId::proportional(13.0), visuals.weak_text_color());
+                ui.painter().text(rect.left_center() + Vec2::new(8.0, 0.0), Align2::LEFT_CENTER, qnc_ui_text::text("zoom.history_empty"), FontId::proportional(qnc_style::size("text.label")), visuals.weak_text_color());
                 return;
             }
             let first = history.at.saturating_sub(13);
@@ -285,7 +313,7 @@ fn paint_history(ui: &mut egui::Ui, button: Rect, history: &qnc_program_view::Zo
                 if index == history.at || response.hovered() {
                     ui.painter().rect_filled(row.shrink(1.0), 3.0, visuals.selection.bg_fill);
                 }
-                ui.painter().with_clip_rect(row).text(row.left_center() + Vec2::new(8.0, 0.0), Align2::LEFT_CENTER, text, FontId::proportional(13.0), visuals.text_color());
+                ui.painter().with_clip_rect(row).text(row.left_center() + Vec2::new(8.0, 0.0), Align2::LEFT_CENTER, text, FontId::proportional(qnc_style::size("text.label")), visuals.text_color());
                 if response.clicked() {
                     chosen = Some(ActionEvent::key(HISTORY_RESTORE).with_value(*id).at(panel));
                 }
@@ -299,12 +327,12 @@ fn paint_history(ui: &mut egui::Ui, button: Rect, history: &qnc_program_view::Zo
 fn paint_status(ui: &mut egui::Ui, bar: Rect, message: &str, visuals: &egui::Visuals, search: Option<Search<'_>>) -> Option<ActionEvent> {
     ui.painter().rect_filled(bar, egui::CornerRadius { nw: 0, ne: 0, sw: 6, se: 6 }, visuals.faint_bg_color);
     if !message.is_empty() {
-        let shown = ui.painter().layout_no_wrap(message.to_string(), FontId::proportional(13.0), visuals.weak_text_color());
+        let shown = ui.painter().layout_no_wrap(message.to_string(), FontId::proportional(qnc_style::size("text.label")), visuals.weak_text_color());
         let clip = Rect::from_min_max(bar.min, egui::pos2(bar.center().x, bar.max.y));
-        ui.painter().with_clip_rect(clip).galley(egui::pos2(bar.left() + MARGIN, bar.center().y - shown.size().y / 2.0), shown, visuals.weak_text_color());
+        ui.painter().with_clip_rect(clip).galley(egui::pos2(bar.left() + style_margin(), bar.center().y - shown.size().y / 2.0), shown, visuals.weak_text_color());
     }
     let search = search?;
-    let right = Rect::from_min_max(egui::pos2(bar.center().x, bar.top() + 1.0), egui::pos2(bar.right() - MARGIN, bar.bottom() - 1.0));
+    let right = Rect::from_min_max(egui::pos2(bar.center().x, bar.top() + 1.0), egui::pos2(bar.right() - style_margin(), bar.bottom() - 1.0));
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::left_to_right(egui::Align::Center)));
     row.set_clip_rect(right);
     search(&mut row)
@@ -313,13 +341,13 @@ fn paint_status(ui: &mut egui::Ui, bar: Rect, message: &str, visuals: &egui::Vis
 /// Undo, Save and Close in one row in the middle of the window; a press is the system action of
 /// Backspace, of saving what is taken (it stays taken) or of Escape on the panel in focus.
 fn paint_buttons(ui: &mut egui::Ui, row: Rect, centre: f32) -> Option<ActionEvent> {
-    let width = BUTTONS.len() as f32 * BUTTON_SIZE.x + (BUTTONS.len() as f32 - 1.0) * GAP;
+    let width = BUTTONS.len() as f32 * style_button_size().x + (BUTTONS.len() as f32 - 1.0) * style_gap();
     let left = (centre - width / 2.0).clamp(row.left(), (row.right() - width).max(row.left()));
     let mut pressed = None;
     for (index, (text, action)) in BUTTONS.iter().enumerate() {
-        let at = egui::pos2(left + index as f32 * (BUTTON_SIZE.x + GAP), row.center().y - BUTTON_SIZE.y / 2.0);
-        let button = qnc_ui_kit::sized_button(qnc_ui_text::text(text), BUTTON_SIZE);
-        if ui.put(Rect::from_min_size(at, BUTTON_SIZE), button).clicked() {
+        let at = egui::pos2(left + index as f32 * (style_button_size().x + style_gap()), row.center().y - style_button_size().y / 2.0);
+        let button = qnc_ui_kit::sized_button(qnc_ui_text::text(text), style_button_size());
+        if ui.put(Rect::from_min_size(at, style_button_size()), button).clicked() {
             pressed = Some(ActionEvent::key(*action));
         }
     }
@@ -353,15 +381,15 @@ fn paint_sound(ui: &mut egui::Ui, area: Rect, sound: &ZoomSound, gap_at: Option<
     let cut_x = cut_line_x(area, sound);
     let x_of = |frame: u64| area.left() + area.width() * (frame.saturating_sub(sound.from)) as f32 / span;
     for lane in 0..2 {
-        let top = area.top() + lane as f32 * (LANE_HEIGHT + GAP / 2.0 + WORDS_HEIGHT);
+        let top = area.top() + lane as f32 * (style_lane_height() + style_gap() / 2.0 + style_words_height());
         if lane == 1 {
-            word = paint_words(ui, Rect::from_min_size(egui::pos2(area.left(), top - WORDS_HEIGHT - GAP / 4.0), Vec2::new(area.width(), WORDS_HEIGHT)), sound, &x_of, visuals, theme);
+            word = paint_words(ui, Rect::from_min_size(egui::pos2(area.left(), top - style_words_height() - style_gap() / 4.0), Vec2::new(area.width(), style_words_height())), sound, &x_of, visuals, theme);
         }
-        let band = Rect::from_min_size(egui::pos2(area.left(), top), Vec2::new(area.width(), LANE_HEIGHT));
+        let band = Rect::from_min_size(egui::pos2(area.left(), top), Vec2::new(area.width(), style_lane_height()));
         ui.painter().rect_filled(band, 2.0, theme.audio_primary_background);
         let peaks = &sound.peaks[lane];
         let middle = band.center().y;
-        let half = LANE_HEIGHT / 2.0 - 2.0;
+        let half = style_lane_height() / 2.0 - 2.0;
         if !peaks.is_empty() {
             let step = band.width() / peaks.len() as f32;
             for (column, peak) in peaks.iter().enumerate() {
@@ -405,7 +433,7 @@ fn paint_sound(ui: &mut egui::Ui, area: Rect, sound: &ZoomSound, gap_at: Option<
             }
             // A left click on the wave is the sound of the cut on this lane; on the sound already
             // taken, the side of it clicked (the J after the cut, the L before it).
-            let left = ui.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten()).filter(|pos| band.contains(*pos) && pos.x > band.left() + LABEL_SIZE.x + 6.0);
+            let left = ui.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten()).filter(|pos| band.contains(*pos) && pos.x > band.left() + style_label_size().x + 6.0);
             if let (Some(pos), None) = (left, side.as_ref()) {
                 let verb = if taken_lane { Verb::PickSide { cut: cut.to_string(), side: Side::of(pos.x >= x_of(sound.cut)) } } else { Verb::TakeSound { cut: cut.to_string(), lane: lane_of(lane) } };
                 side = Some(verb.event(panel));
@@ -432,11 +460,11 @@ fn paint_sound(ui: &mut egui::Ui, area: Rect, sound: &ZoomSound, gap_at: Option<
     // While the player plays the window follows it (user 2026-10-30): the cut line only
     // while the cut is in the window, and the playhead, white, through both waves.
     if (sound.from..=sound.to).contains(&sound.cut) {
-        ui.painter().line_segment([egui::pos2(cut_x, from_top), egui::pos2(cut_x, area.bottom())], Stroke::new(1.5, theme.cut));
+        ui.painter().line_segment([egui::pos2(cut_x, from_top), egui::pos2(cut_x, area.bottom())], Stroke::new(qnc_style::size("line.medium"), theme.cut));
     }
     if let Some(playhead) = sound.playhead.filter(|frame| (sound.from..=sound.to).contains(frame)) {
         let x = x_of(playhead);
-        ui.painter().line_segment([egui::pos2(x, area.top()), egui::pos2(x, area.bottom())], Stroke::new(1.5, visuals.strong_text_color()));
+        ui.painter().line_segment([egui::pos2(x, area.top()), egui::pos2(x, area.bottom())], Stroke::new(qnc_style::size("line.medium"), visuals.strong_text_color()));
     }
     (word, side)
 }
@@ -456,7 +484,7 @@ fn paint_lane_tools(
 ) -> Option<ActionEvent> {
     let text = if lane == 0 { "A1" } else { "A2" };
     let look = qnc_timeline::LaneLook { label_background: visuals.window_fill, silent: theme.cut, taken: theme.lane_taken, text: visuals.text_color(), accent: theme.cut_side, quiet: if theme.lane_quiet { theme.muted } else { visuals.text_color() } };
-    let label = Rect::from_min_size(band.left_top() + Vec2::new(2.0, 2.0), LABEL_SIZE);
+    let label = Rect::from_min_size(band.left_top() + Vec2::new(2.0, 2.0), style_label_size());
     // The sound of the taken cut on this lane shows as a taken lane.
     let shown = choice.or(cut_sound_taken.then_some(ChannelChoice { selected: 0, count: 0, open: true, off: false, level_db: 0, heard_db: 0 }));
     qnc_timeline::paint_lane_button_of(ui, label, text, shown, look);
@@ -519,7 +547,7 @@ fn paint_take_button(ui: &mut egui::Ui, corner: egui::Pos2, text: &str, event: A
     let frame = if taken { theme.cut_side } else if response.hovered() { visuals.strong_text_color() } else { visuals.text_color() };
     ui.painter().rect_filled(rect, 2.0, visuals.window_fill);
     ui.painter().rect_stroke(rect, 2.0, Stroke::new(if taken { 2.0 } else { 1.0 }, frame), egui::StrokeKind::Inside);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, FontId::proportional(12.0), visuals.text_color());
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, FontId::proportional(qnc_style::size("text.note")), visuals.text_color());
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -542,7 +570,7 @@ fn paint_cut_sound(ui: &mut egui::Ui, band: Rect, sound: &ZoomSound, cut_sound: 
     }
     // Joined at the picture's edge of the lane: the bottom of A1, the top of A2.
     let edge = if a1 { band.bottom() } else { band.top() };
-    ui.painter().line_segment([egui::pos2(left, edge), egui::pos2(right, edge)], Stroke::new(1.0, theme.cut_side));
+    ui.painter().line_segment([egui::pos2(left, edge), egui::pos2(right, edge)], Stroke::new(qnc_style::size("line.thin"), theme.cut_side));
     let response = ui.interact(band, ui.id().with(("cut_sound", a1)), Sense::click_and_drag());
     let span = (sound.to - sound.from).max(1) as f32;
     let frame_at = |x: f32| sound.from + (((x - band.left()) / band.width()).clamp(0.0, 1.0) * span).round() as u64;
@@ -575,14 +603,14 @@ fn paint_cut_sound(ui: &mut egui::Ui, band: Rect, sound: &ZoomSound, cut_sound: 
 /// A double click on a word gives its frames (user 2026-10-26: as on the transcript, a cut).
 fn paint_words(ui: &mut egui::Ui, row: Rect, sound: &ZoomSound, x_of: &dyn Fn(u64) -> f32, visuals: &egui::Visuals, theme: &TimelineTheme) -> Option<(u64, u64)> {
     let mut clicked = None;
-    let font = FontId::proportional(13.0);
+    let font = FontId::proportional(qnc_style::size("text.label"));
     // Voice no word was heard for (user 2026-10-26): red, so a word the transcript missed is seen.
     for &(from, to) in &sound.unheard {
         let (left, right) = (x_of(from).max(row.left()), x_of(to).min(row.right()));
         if right > left {
             let span = Rect::from_min_max(egui::pos2(left, row.top() + 2.0), egui::pos2(right, row.bottom() - 2.0));
             ui.painter().rect_filled(span, 2.0, theme.unheard);
-            ui.painter().rect_stroke(span, 2.0, Stroke::new(1.0, theme.cut), StrokeKind::Inside);
+            ui.painter().rect_stroke(span, 2.0, Stroke::new(qnc_style::size("line.thin"), theme.cut), StrokeKind::Inside);
             ui.painter().with_clip_rect(span).text(span.center(), Align2::CENTER_CENTER, "?", font.clone(), theme.cut);
         }
     }
@@ -592,7 +620,7 @@ fn paint_words(ui: &mut egui::Ui, row: Rect, sound: &ZoomSound, x_of: &dyn Fn(u6
         let end = x_of(word.to).clamp(left, right);
         let said = Rect::from_min_max(egui::pos2(left, row.top() + 2.0), egui::pos2(end.max(left + 1.0), row.bottom() - 2.0));
         ui.painter().rect_filled(said, 2.0, visuals.faint_bg_color);
-        ui.painter().line_segment([egui::pos2(left, row.top()), egui::pos2(left, row.bottom())], Stroke::new(1.0, visuals.weak_text_color()));
+        ui.painter().line_segment([egui::pos2(left, row.top()), egui::pos2(left, row.bottom())], Stroke::new(qnc_style::size("line.thin"), visuals.weak_text_color()));
         let cell = Rect::from_min_max(egui::pos2(left + 3.0, row.top()), egui::pos2(right, row.bottom()));
         // With its letters laid (user 2026-11-05: letters in the zoom too) every letter stands
         // where it is said, with a tick at its start; a click is on the letter under the mouse.
@@ -606,15 +634,15 @@ fn paint_words(ui: &mut egui::Ui, row: Rect, sound: &ZoomSound, x_of: &dyn Fn(u6
             // The whole word stays in its row; its letters are written on the A1 wave, each where
             // it is said (user 2026-11-20: "letters on the wave"), in its middle, black.
             ui.painter().with_clip_rect(cell).text(egui::pos2(cell.left(), row.center().y), Align2::LEFT_CENTER, word.text.trim(), font.clone(), visuals.text_color());
-            let wave = Rect::from_min_max(egui::pos2(left, row.top() - GAP / 4.0 - LANE_HEIGHT), egui::pos2(right, row.top() - GAP / 4.0));
+            let wave = Rect::from_min_max(egui::pos2(left, row.top() - style_gap() / 4.0 - style_lane_height()), egui::pos2(right, row.top() - style_gap() / 4.0));
             let painter = ui.painter().with_clip_rect(wave);
             for &(letter, (a, b), _) in &letters {
                 let lit = under.is_some_and(|(_, (ua, _), _)| ua == a);
                 if lit {
                     painter.rect_filled(Rect::from_min_max(egui::pos2(a, wave.center().y - 8.0), egui::pos2(b.max(a + 2.0), wave.center().y + 8.0)), 1.0, visuals.selection.bg_fill);
                 }
-                painter.line_segment([egui::pos2(a, wave.top()), egui::pos2(a, wave.bottom())], Stroke::new(1.0, visuals.weak_text_color().gamma_multiply(0.5)));
-                painter.text(egui::pos2(a + 2.0, wave.center().y), Align2::LEFT_CENTER, letter, FontId::proportional(14.0), Color32::BLACK);
+                painter.line_segment([egui::pos2(a, wave.top()), egui::pos2(a, wave.bottom())], Stroke::new(qnc_style::size("line.thin"), visuals.weak_text_color().gamma_multiply(0.5)));
+                painter.text(egui::pos2(a + 2.0, wave.center().y), Align2::LEFT_CENTER, letter, FontId::proportional(qnc_style::size("text.normal")), Color32::BLACK);
             }
         }
         if response.hovered() {
@@ -631,10 +659,16 @@ fn paint_words(ui: &mut egui::Ui, row: Rect, sound: &ZoomSound, x_of: &dyn Fn(u6
 }
 
 /// The height of a slot's length strip at the bottom of a zoom picture.
-const STRIP_HEIGHT: f32 = 24.0;
-const ROW_GAP: f32 = 3.0;
+fn style_strip_height() -> f32 {
+    qnc_style::size("zoom.strip_height")
+}
+fn style_row_gap() -> f32 {
+    qnc_style::size("zoom.row_gap")
+}
 /// The strip under an edge picture (the sound is the zoom's own lanes, user 2026-11-26).
-const ELEMENTS_HEIGHT: f32 = ROW_GAP + STRIP_HEIGHT;
+fn style_elements_height() -> f32 {
+    style_row_gap() + style_strip_height()
+}
 
 /// One window of a Story zoom (AGENTS 3a "Model reza i zoom", user 2026-11-26): the picture and,
 /// on an edge picture, the slot's strip under it and the M marker column on the outer edge,
@@ -648,7 +682,7 @@ fn paint_window(ui: &mut egui::Ui, pane: Rect, still: &EditStill, index: usize, 
     // The M marker is the OUT/IN pair (user 2026-11-26): one wide bar under both pictures of the
     // pair (each draws its half, so they join), in the row of the strip.
     let picture_rect = pane;
-    let bar = marker.map(|_| Rect::from_min_size(egui::pos2(pane.left() - GAP / 2.0, pane.bottom() + ROW_GAP), Vec2::new(pane.width() + GAP, STRIP_HEIGHT)));
+    let bar = marker.map(|_| Rect::from_min_size(egui::pos2(pane.left() - style_gap() / 2.0, pane.bottom() + style_row_gap()), Vec2::new(pane.width() + style_gap(), style_strip_height())));
     // The picture: red when it is chosen; the middle red while it plays with nothing chosen.
     let framed = if still.middle { still.cut && !marker.is_some_and(|marker| marker.chosen) } else { elements.map_or(still.cut, |elements| elements.picture) };
     paint_still(ui, picture_rect, still, framed, greyed, visuals, theme);
@@ -663,7 +697,7 @@ fn paint_window(ui: &mut egui::Ui, pane: Rect, still: &EditStill, index: usize, 
         }
     };
     // The slot's strip under the picture: the ripple of this edge.
-    let strip_rect = Rect::from_min_size(egui::pos2(picture_rect.left(), picture_rect.bottom() + ROW_GAP), Vec2::new(picture_rect.width(), STRIP_HEIGHT));
+    let strip_rect = Rect::from_min_size(egui::pos2(picture_rect.left(), picture_rect.bottom() + style_row_gap()), Vec2::new(picture_rect.width(), style_strip_height()));
     if let Some(strip) = still.strip.as_ref() {
         paint_strip(ui, strip_rect, strip, elements.strip, ui.rect_contains_pointer(strip_rect), theme);
         veil(ui, strip_rect);
@@ -677,8 +711,8 @@ fn paint_window(ui: &mut egui::Ui, pane: Rect, still: &EditStill, index: usize, 
         let fill = if marker.chosen { theme.cut } else if hovered { visuals.widgets.hovered.bg_fill } else { visuals.widgets.inactive.bg_fill };
         ui.painter().rect_filled(bar, 3.0, fill);
         // The letter on the joint of the pair.
-        let joint = egui::pos2(if still.after { bar.left() + GAP / 2.0 } else { bar.right() - GAP / 2.0 }, bar.center().y);
-        ui.painter().text(joint, Align2::CENTER_CENTER, "M", FontId::proportional(18.0), if marker.chosen { Color32::WHITE } else { visuals.text_color() });
+        let joint = egui::pos2(if still.after { bar.left() + style_gap() / 2.0 } else { bar.right() - style_gap() / 2.0 }, bar.center().y);
+        ui.painter().text(joint, Align2::CENTER_CENTER, "M", FontId::proportional(qnc_style::size("text.title")), if marker.chosen { Color32::WHITE } else { visuals.text_color() });
         veil(ui, bar);
         if ui.interact(bar, ui.id().with(("window-marker", index)), Sense::click()).clicked() {
             turned = Some(event_of(&marker.action, panel));
@@ -697,12 +731,12 @@ fn paint_lane_fields(ui: &mut egui::Ui, area: Rect, stills: &[EditStill], column
         let (Some(elements), Some(&(left, right))) = (still.elements.as_ref(), columns.get(window)) else { continue };
         for (lane, sound) in elements.sounds.iter().enumerate() {
             let Some(sound) = sound else { continue };
-            let top = area.top() + lane as f32 * (LANE_HEIGHT + GAP / 2.0 + WORDS_HEIGHT);
-            let field = Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, top + LANE_HEIGHT));
+            let top = area.top() + lane as f32 * (style_lane_height() + style_gap() / 2.0 + style_words_height());
+            let field = Rect::from_min_max(egui::pos2(left, top), egui::pos2(right, top + style_lane_height()));
             if sound.chosen {
-                ui.painter().rect_stroke(field, 2.0, Stroke::new(3.0, theme.cut), StrokeKind::Inside);
+                ui.painter().rect_stroke(field, 2.0, Stroke::new(qnc_style::size("line.heavy"), theme.cut), StrokeKind::Inside);
             } else if ui.rect_contains_pointer(field) {
-                ui.painter().rect_stroke(field, 2.0, Stroke::new(1.5, theme.cut.gamma_multiply(0.6)), StrokeKind::Inside);
+                ui.painter().rect_stroke(field, 2.0, Stroke::new(qnc_style::size("line.medium"), theme.cut.gamma_multiply(0.6)), StrokeKind::Inside);
             }
             if ui.interact(field, ui.id().with(("lane-field", window, lane)), Sense::click()).clicked() {
                 turned = Some(event_of(&sound.action, panel));
@@ -718,11 +752,11 @@ fn paint_strip(ui: &egui::Ui, rect: Rect, strip: &qnc_program_view::StillStrip, 
     ui.painter().rect_filled(rect, 1.0, fill);
     // The side the next action is on: framed red as its pictures (user 2026-11-05).
     if focused {
-        ui.painter().rect_stroke(rect, 1.0, Stroke::new(3.0, theme.cut), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.heavy"), theme.cut), StrokeKind::Inside);
     } else if strip.chosen {
-        ui.painter().rect_stroke(rect, 1.0, Stroke::new(2.0, Color32::WHITE), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.strong"), Color32::WHITE), StrokeKind::Inside);
     }
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, &strip.label, FontId::proportional(12.0), Color32::BLACK);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, &strip.label, FontId::proportional(qnc_style::size("text.note")), Color32::BLACK);
 }
 
 fn paint_still(ui: &mut egui::Ui, pane: Rect, still: &EditStill, framed: bool, greyed: bool, visuals: &egui::Visuals, theme: &TimelineTheme) {
@@ -734,7 +768,7 @@ fn paint_still(ui: &mut egui::Ui, pane: Rect, still: &EditStill, framed: bool, g
         // Not active: lightly greyed (AGENTS 3a, user 2026-11-26), the picture still seen.
         ui.painter().rect_filled(pane, 0.0, Color32::from_black_alpha(120));
     }
-    ui.painter().rect_stroke(pane, 0.0, Stroke::new(1.0, visuals.widgets.noninteractive.bg_stroke.color), StrokeKind::Inside);
+    ui.painter().rect_stroke(pane, 0.0, Stroke::new(qnc_style::size("line.thin"), visuals.widgets.noninteractive.bg_stroke.color), StrokeKind::Inside);
     if let Some(edge) = still.clip_edge {
         // The clip ends here: a red line on that side (user 2026-10-13).
         // A band a sixteenth of the picture wide (at least 14 px), well seen at a glance.
@@ -751,10 +785,10 @@ fn paint_still(ui: &mut egui::Ui, pane: Rect, still: &EditStill, framed: bool, g
         ui.painter().rect_stroke(pane, 0.0, Stroke::new(4.0, theme.cut), StrokeKind::Inside);
     }
     ui.painter().text(
-        egui::pos2(pane.center().x, pane.bottom() + if still.elements.is_some() { ELEMENTS_HEIGHT } else { 0.0 } + LABEL_HEIGHT / 2.0 + 2.0),
+        egui::pos2(pane.center().x, pane.bottom() + if still.elements.is_some() { style_elements_height() } else { 0.0 } + style_label_height() / 2.0 + 2.0),
         Align2::CENTER_CENTER,
         &still.label,
-        FontId::proportional(14.0),
+        FontId::proportional(qnc_style::size("text.normal")),
         visuals.text_color(),
     );
 }

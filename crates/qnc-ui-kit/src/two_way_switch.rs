@@ -44,14 +44,14 @@ pub fn show_two_way_switch(
                     } else {
                         Color32::TRANSPARENT
                     })
-                    .stroke(Stroke::new(1.0, style.border))
+                    .stroke(Stroke::new(qnc_style::size("line.thin"), style.border))
                     .corner_radius(CornerRadius::same(0)),
                 );
                 if active {
                     ui.painter().hline(
                         response.rect.x_range().shrink(5.0),
                         response.rect.bottom() - 2.0,
-                        Stroke::new(2.0, style.primary_text),
+                        Stroke::new(qnc_style::size("line.strong"), style.primary_text),
                     );
                 }
                 if response.clicked() && !active {

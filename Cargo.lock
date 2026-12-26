@@ -3681,6 +3681,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-desktop-theme",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-ui-kit",
 ]
@@ -3720,6 +3721,7 @@ dependencies = [
  "eframe",
  "qnc-dev-diagnostics",
  "qnc-ingest-layout",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -3767,6 +3769,7 @@ dependencies = [
  "qnc-ingest-layout",
  "qnc-ingest-work-plan",
  "qnc-source-volumes",
+ "qnc-style",
  "qnc-title-bar",
  "qnc-tray",
  "qnc-tray-mode",
@@ -3803,11 +3806,13 @@ dependencies = [
  "qnc-board",
  "qnc-contracts",
  "qnc-desktop-theme",
+ "qnc-float-panels",
  "qnc-keyboard-shortcut",
  "qnc-media-card",
  "qnc-media-pool-panel",
  "qnc-pool-tabs",
  "qnc-segment-panel",
+ "qnc-style",
  "qnc-ui-text",
  "serde",
  "serde_json",
@@ -3863,6 +3868,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-dev-diagnostics",
  "qnc-ingest-base",
+ "qnc-tray",
  "qnc-work-settings",
 ]
 
@@ -3893,16 +3899,8 @@ dependencies = [
 name = "qnc-ai-projects"
 version = "0.1.0"
 dependencies = [
- "eframe",
  "qnc-ai-open",
  "qnc-dev-diagnostics",
- "qnc-form-look",
- "qnc-ingest-base",
- "qnc-project-desktop",
- "qnc-title-bar",
- "qnc-tray",
- "qnc-window-front",
- "qnc-wizard-text",
 ]
 
 [[package]]
@@ -3932,14 +3930,8 @@ dependencies = [
 name = "qnc-ai-settings"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
- "qnc-form-look",
- "qnc-ingest-base",
- "qnc-project-desktop",
- "qnc-title-bar",
- "qnc-tray",
- "qnc-wizard-text",
 ]
 
 [[package]]
@@ -4027,6 +4019,7 @@ dependencies = [
  "eframe",
  "qnc-desktop-theme",
  "qnc-notice",
+ "qnc-style",
 ]
 
 [[package]]
@@ -4047,13 +4040,10 @@ name = "qnc-app"
 version = "0.1.0"
 dependencies = [
  "eframe",
- "qnc-ai-open",
  "qnc-app-registry",
  "qnc-decoder-catalog",
  "qnc-desktop",
- "qnc-desktop-tabs",
  "qnc-dev-diagnostics",
- "qnc-form-window",
  "qnc-ingest-desktop-adapter",
  "qnc-ma-script-desktop-adapter",
  "qnc-media-assist-audio-ai-desktop-adapter",
@@ -4237,6 +4227,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-base-search",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-wizard-text",
 ]
@@ -4538,6 +4529,7 @@ dependencies = [
  "eframe",
  "qnc-gain",
  "qnc-lane-choice",
+ "qnc-style",
 ]
 
 [[package]]
@@ -4547,6 +4539,7 @@ dependencies = [
  "eframe",
  "qnc-desktop-theme",
  "qnc-notice",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-ui-kit",
 ]
@@ -4652,6 +4645,7 @@ name = "qnc-confirm-dialog"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -4823,13 +4817,48 @@ name = "qnc-desk"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-action-event",
+ "qnc-ai-open",
+ "qnc-decoder-catalog",
+ "qnc-desk-forms",
  "qnc-desk-navigation",
  "qnc-desk-place",
  "qnc-desktop-theme",
  "qnc-dev-diagnostics",
+ "qnc-form-look",
  "qnc-form-window",
+ "qnc-key-intents",
+ "qnc-keyboard-shortcut",
+ "qnc-style",
  "qnc-title-bar",
+ "qnc-tray",
+ "qnc-window-front",
  "serde_json",
+]
+
+[[package]]
+name = "qnc-desk-forms"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-ai-open",
+ "qnc-board",
+ "qnc-desktop-theme",
+ "qnc-dev-diagnostics",
+ "qnc-float-panels",
+ "qnc-form-look",
+ "qnc-ingest-base",
+ "qnc-ingest-desktop-adapter",
+ "qnc-ma-script-desktop-adapter",
+ "qnc-media-assist-audio-ai-desktop-adapter",
+ "qnc-media-assist-audio-desktop-adapter",
+ "qnc-media-assist-video-desktop-adapter",
+ "qnc-project-desktop",
+ "qnc-s-story-desktop-adapter",
+ "qnc-shell-desktop-api",
+ "qnc-story-desktop-adapter",
+ "qnc-style",
+ "qnc-wizard-text",
 ]
 
 [[package]]
@@ -4837,7 +4866,9 @@ name = "qnc-desk-navigation"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-action-event",
  "qnc-desk-place",
+ "qnc-style",
  "qnc-ui-text",
  "serde",
  "serde_json",
@@ -4857,11 +4888,9 @@ name = "qnc-desktop"
 version = "0.1.0"
 dependencies = [
  "eframe",
- "qnc-ai-open",
  "qnc-app-registry",
  "qnc-board",
  "qnc-contracts",
- "qnc-desktop-head",
  "qnc-desktop-tabs",
  "qnc-desktop-theme",
  "qnc-dev-diagnostics",
@@ -4871,8 +4900,8 @@ dependencies = [
  "qnc-shell-desktop-api",
  "qnc-shell-footer",
  "qnc-status-line",
+ "qnc-style",
  "qnc-theme-styles",
- "qnc-title-bar",
  "qnc-ui-text",
  "rusqlite",
  "serde",
@@ -4884,23 +4913,12 @@ name = "qnc-desktop-entry"
 version = "0.1.0"
 
 [[package]]
-name = "qnc-desktop-head"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "qnc-desktop-tabs",
- "qnc-shell-footer",
- "qnc-ui-text",
-]
-
-[[package]]
 name = "qnc-desktop-tabs"
 version = "0.1.0"
 dependencies = [
  "qnc-active-project-read",
- "qnc-ui-text",
- "serde",
- "serde_json",
+ "qnc-application-sequence",
+ "qnc-desktop-entry",
 ]
 
 [[package]]
@@ -4909,7 +4927,9 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-board",
+ "qnc-style",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4963,6 +4983,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-dir-browser",
  "qnc-media-pool-head",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -5071,6 +5092,7 @@ dependencies = [
  "qnc-clip-row",
  "qnc-dev-diagnostics",
  "qnc-editorial-application",
+ "qnc-float-panels",
  "qnc-media-card",
  "qnc-media-overlay",
  "qnc-media-pool-panel",
@@ -5082,6 +5104,7 @@ dependencies = [
  "qnc-segment-panel",
  "qnc-source-timeline",
  "qnc-source-timeline-view",
+ "qnc-style",
  "qnc-subsegment-panel",
  "qnc-theme-styles",
  "qnc-timeline",
@@ -5089,6 +5112,7 @@ dependencies = [
  "qnc-transcript-panel",
  "qnc-transport-panel",
  "qnc-ui-kit",
+ "qnc-ui-text",
 ]
 
 [[package]]
@@ -5103,9 +5127,11 @@ dependencies = [
  "qnc-editorial-application",
  "qnc-editorial-blocks",
  "qnc-form-host",
+ "qnc-form-look",
  "qnc-keyboard-shortcut",
  "qnc-paint-pace",
  "qnc-status-line",
+ "qnc-style",
  "qnc-timeline",
 ]
 
@@ -5153,6 +5179,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-export-choice",
  "qnc-media-pool-head",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-ui-kit",
  "qnc-ui-text",
@@ -5289,6 +5316,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-float-panels"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-board",
+ "qnc-style",
+]
+
+[[package]]
 name = "qnc-florence2"
 version = "0.1.0"
 dependencies = [
@@ -5330,9 +5366,10 @@ name = "qnc-form-look"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-desktop-theme",
  "qnc-dev-diagnostics",
+ "qnc-style",
  "qnc-wizard-text",
- "serde",
  "serde_json",
 ]
 
@@ -5453,9 +5490,8 @@ dependencies = [
 name = "qnc-ingest"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
- "qnc-form-window",
  "qnc-ingest-desktop",
  "qnc-ui-text",
 ]
@@ -5546,6 +5582,7 @@ dependencies = [
  "qnc-board",
  "qnc-clip-row",
  "qnc-dir-browser-panel",
+ "qnc-float-panels",
  "qnc-focus-walk",
  "qnc-ingest-application",
  "qnc-ingest-import-bar",
@@ -5556,8 +5593,10 @@ dependencies = [
  "qnc-monitor-panel",
  "qnc-pool-tabs-panel",
  "qnc-source-timeline-view",
+ "qnc-style",
  "qnc-transport-panel",
  "qnc-ui-kit",
+ "qnc-ui-text",
 ]
 
 [[package]]
@@ -5612,12 +5651,14 @@ dependencies = [
  "qnc-board",
  "qnc-dev-diagnostics",
  "qnc-form-host",
+ "qnc-form-look",
  "qnc-ingest-application",
  "qnc-ingest-blocks",
  "qnc-ingest-layout",
  "qnc-ingest-orchestrator",
  "qnc-paint-pace",
  "qnc-story-overlay",
+ "qnc-style",
 ]
 
 [[package]]
@@ -5638,6 +5679,7 @@ dependencies = [
  "qnc-choice-box",
  "qnc-desktop-theme",
  "qnc-source-timeline-view",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-ui-kit",
 ]
@@ -5700,6 +5742,7 @@ dependencies = [
  "qnc-contracts",
  "qnc-desktop-theme",
  "qnc-keyboard-shortcut",
+ "qnc-style",
  "qnc-ui-text",
  "serde",
  "serde_json",
@@ -5953,6 +5996,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-keyboard-shortcut",
+ "qnc-style",
  "qnc-ui-text",
 ]
 
@@ -5985,6 +6029,7 @@ name = "qnc-key-preset"
 version = "0.1.0"
 dependencies = [
  "qnc-active-project-read",
+ "qnc-dev-diagnostics",
  "qnc-user-settings",
  "serde_json",
 ]
@@ -5998,7 +6043,19 @@ name = "qnc-keyboard-shortcut"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-ui-text",
  "serde_json",
+]
+
+[[package]]
+name = "qnc-keyboard-view"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-key-preset",
+ "qnc-keyboard-shortcut",
+ "qnc-settings-block",
+ "qnc-wizard-text",
 ]
 
 [[package]]
@@ -6081,6 +6138,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-level-meter",
+ "qnc-style",
  "qnc-timeline",
  "qnc-ui-kit",
  "qnc-ui-text",
@@ -6099,6 +6157,7 @@ name = "qnc-level-meter"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-style",
 ]
 
 [[package]]
@@ -6158,6 +6217,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-dir-browser-panel",
  "qnc-location-field",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -6187,10 +6247,9 @@ dependencies = [
 name = "qnc-ma-script"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
@@ -6212,20 +6271,18 @@ version = "0.1.0"
 name = "qnc-media-assist-audio"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
 name = "qnc-media-assist-audio-ai"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
@@ -6254,10 +6311,9 @@ dependencies = [
 name = "qnc-media-assist-video"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
@@ -6279,6 +6335,7 @@ dependencies = [
  "qnc-clip-row",
  "qnc-key-list",
  "qnc-pool-pointer",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -6336,6 +6393,7 @@ dependencies = [
  "eframe",
  "qnc-board",
  "qnc-desktop-theme",
+ "qnc-style",
 ]
 
 [[package]]
@@ -6343,6 +6401,7 @@ name = "qnc-media-pool-head"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -6476,6 +6535,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-monitor-state",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -6538,6 +6598,7 @@ dependencies = [
  "qnc-keyboard-shortcut",
  "qnc-newsroom-sheet-model",
  "qnc-settings-form",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-ui-kit",
  "qnc-ui-text",
@@ -7147,6 +7208,7 @@ dependencies = [
  "qnc-settings-block",
  "qnc-settings-path",
  "qnc-settings-rows",
+ "qnc-style",
  "qnc-ui-kit",
  "serde_json",
 ]
@@ -7188,6 +7250,7 @@ dependencies = [
  "qnc-settings-block",
  "qnc-settings-rows",
  "qnc-settings-switches",
+ "qnc-style",
  "qnc-ui-text",
  "serde",
  "serde_json",
@@ -7219,6 +7282,7 @@ dependencies = [
  "qnc-project-blocks",
  "qnc-project-session",
  "qnc-settings-board",
+ "qnc-style",
 ]
 
 [[package]]
@@ -7256,6 +7320,7 @@ dependencies = [
  "eframe",
  "qnc-desktop-theme",
  "qnc-project-history",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -7343,6 +7408,7 @@ dependencies = [
  "qnc-project-session",
  "qnc-project-texts",
  "qnc-settings-block",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -7458,10 +7524,9 @@ dependencies = [
 name = "qnc-s-story"
 version = "0.1.0"
 dependencies = [
- "eframe",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
@@ -7603,6 +7668,7 @@ dependencies = [
  "qnc-script",
  "qnc-script-db",
  "qnc-settings-form",
+ "qnc-style",
  "qnc-text-source-editor",
  "qnc-transcript",
  "qnc-ui-kit",
@@ -7629,6 +7695,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-newsroom-sheet",
  "qnc-script-profile",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -7647,6 +7714,7 @@ dependencies = [
  "qnc-script-panel",
  "qnc-story-header",
  "qnc-story-header-view",
+ "qnc-style",
  "qnc-text-source-editor",
  "qnc-transcript-panel",
  "qnc-ui-kit",
@@ -7668,6 +7736,7 @@ dependencies = [
  "qnc-program-filmstrip",
  "qnc-program-view",
  "qnc-program-waveform",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-timeline",
  "qnc-trim-overlay",
@@ -7719,6 +7788,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-settings-form",
  "qnc-settings-rows",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-wizard-text",
  "serde_json",
@@ -7736,12 +7806,15 @@ dependencies = [
  "qnc-export-templates-view",
  "qnc-incoming-view",
  "qnc-ingest-orchestrator-view",
+ "qnc-keyboard-shortcut",
+ "qnc-keyboard-view",
  "qnc-locations-view",
  "qnc-project-blocks",
  "qnc-project-session",
  "qnc-project-texts",
  "qnc-settings-block",
  "qnc-settings-rows",
+ "qnc-style-view",
  "qnc-tray-settings-view",
  "qnc-user-settings-view",
  "qnc-wizard-text",
@@ -7757,6 +7830,7 @@ dependencies = [
  "qnc-field-spec",
  "qnc-key-row",
  "qnc-settings-path",
+ "qnc-style",
  "qnc-ui-kit",
  "serde",
  "serde_json",
@@ -7775,6 +7849,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-desktop-theme",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
  "serde",
@@ -7809,6 +7884,7 @@ dependencies = [
  "eframe",
  "qnc-desktop-theme",
  "qnc-status-line",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
 ]
@@ -8028,6 +8104,7 @@ dependencies = [
  "qnc-program-view",
  "qnc-segment-panel",
  "qnc-source-timecode",
+ "qnc-style",
  "qnc-ui-text",
 ]
 
@@ -8242,6 +8319,7 @@ dependencies = [
  "eframe",
  "qnc-filmstrip",
  "qnc-source-timecode",
+ "qnc-style",
  "qnc-timeline",
  "qnc-timeline-assets",
  "qnc-ui-kit",
@@ -8421,6 +8499,7 @@ dependencies = [
  "qnc-level-bar",
  "qnc-source-dock",
  "qnc-source-timeline",
+ "qnc-style",
  "qnc-theme-styles",
  "qnc-timeline",
  "qnc-timeline-assets",
@@ -8476,11 +8555,9 @@ version = "0.1.0"
 name = "qnc-story"
 version = "0.1.0"
 dependencies = [
- "eframe",
- "qnc-decoder-catalog",
+ "qnc-ai-open",
  "qnc-dev-diagnostics",
  "qnc-editorial-desktop",
- "qnc-form-window",
 ]
 
 [[package]]
@@ -8535,9 +8612,9 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-field-spec",
  "qnc-story-header",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-ui-text",
- "serde_json",
 ]
 
 [[package]]
@@ -8578,6 +8655,26 @@ dependencies = [
  "qnc-transcribe-jobs",
  "qnc-transcribe-run",
  "qnc-transcript-db",
+]
+
+[[package]]
+name = "qnc-style"
+version = "0.1.0"
+dependencies = [
+ "qnc-dev-diagnostics",
+ "qnc-user-settings",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-style-view"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-form-look",
+ "qnc-settings-block",
+ "qnc-style",
+ "qnc-wizard-text",
 ]
 
 [[package]]
@@ -8666,6 +8763,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-desktop-theme",
+ "qnc-style",
  "qnc-ui-kit",
 ]
 
@@ -8709,6 +8807,7 @@ dependencies = [
  "qnc-lane-choice",
  "qnc-mouse-map",
  "qnc-snap",
+ "qnc-style",
  "qnc-timeline-model",
  "qnc-touch-gestures",
  "qnc-touchpad",
@@ -8753,12 +8852,16 @@ name = "qnc-title-bar"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-action-event",
  "qnc-ai-open",
  "qnc-base-search-view",
+ "qnc-desktop-theme",
  "qnc-dev-diagnostics",
  "qnc-form-look",
+ "qnc-style",
  "qnc-wizard-text",
  "qnc-work-info",
+ "serde_json",
 ]
 
 [[package]]
@@ -8933,6 +9036,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-keyboard-shortcut",
  "qnc-source-timecode",
+ "qnc-style",
  "qnc-transcript",
  "qnc-ui-kit",
  "qnc-ui-text",
@@ -8985,6 +9089,7 @@ name = "qnc-tray"
 version = "0.1.0"
 dependencies = [
  "qnc-dev-diagnostics",
+ "qnc-style",
  "qnc-wizard-text",
  "windows-sys 0.59.0",
 ]
@@ -9030,6 +9135,7 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-edit-verbs",
  "qnc-program-view",
+ "qnc-style",
  "qnc-timeline",
  "qnc-touchpad",
  "qnc-ui-kit",
@@ -9066,6 +9172,7 @@ dependencies = [
  "eframe",
  "egui-wgpu",
  "qnc-dev-diagnostics",
+ "qnc-style",
  "wgpu",
 ]
 
@@ -9101,7 +9208,6 @@ dependencies = [
  "eframe",
  "qnc-desk-place",
  "qnc-edit-step",
- "qnc-key-preset",
  "qnc-settings-block",
  "qnc-ui-text",
  "qnc-user-settings",
@@ -9251,6 +9357,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-gain",
+ "qnc-style",
 ]
 
 [[package]]
@@ -9341,9 +9448,7 @@ dependencies = [
 name = "qnc-wizard-text"
 version = "0.1.0"
 dependencies = [
- "qnc-dev-diagnostics",
  "qnc-ui-text",
- "serde",
  "serde_json",
 ]
 
@@ -9356,6 +9461,7 @@ name = "qnc-work-info"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-wizard-text",
  "qnc-work-progress",
@@ -9388,6 +9494,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-form-look",
+ "qnc-style",
  "qnc-ui-kit",
  "qnc-wizard-text",
  "qnc-work-progress",

@@ -7,7 +7,7 @@
 //! - A right click takes the NEAREST marker, however far, never the locked start or end
 //!   marker, and the playhead goes to it (`marker_for_right_click`); on the colour strip it
 //!   takes the slot instead.
-//! - Only the taken marker has a zone for the mouse: within `MARKER_REACH` it is red under
+//! - Only the taken marker has a zone for the mouse: within `style_marker_reach()` it is red under
 //!   the pointer and a drag moves it (`marker_to_drag`). There is no zone before a marker is
 //!   taken (live 2026-10-20: a zone around every marker took the clicks on a short cover's
 //!   strip). The same for IN and OUT: only a taken one is dragged.
@@ -18,7 +18,9 @@ use crate::{x_for_frame, TimelineMarkerPin};
 
 /// The zone of the chosen marker: red under the pointer and dragged within this distance of
 /// its line (live 2026-10-18: 8, then 16, then 24 pixels were too narrow).
-pub(crate) const MARKER_REACH: f32 = 40.0;
+pub(crate) fn style_marker_reach() -> f32 {
+    qnc_style::size("timeline.marker_reach")
+}
 
 
 /// The marker a RIGHT click at `pos` takes: none on a cover's colour strip (the click takes
@@ -43,12 +45,12 @@ pub(crate) fn taken_marker_for_right_click<'a>(track: Rect, range_start: u64, du
 }
 
 /// The marker a drag at `pos` takes, and the one red under the pointer: only the taken
-/// marker, within `MARKER_REACH` of its line.
+/// marker, within `style_marker_reach()` of its line.
 pub(crate) fn marker_to_drag<'a>(track: Rect, range_start: u64, duration: u64, pos: egui::Pos2, markers: &'a [TimelineMarkerPin<'a>]) -> Option<&'a str> {
     markers
         .iter()
         .find(|marker| marker.taken && !marker.id.trim().is_empty())
-        .filter(|marker| (pos.x - x_for_frame(track, range_start, duration, marker.frame)).abs() <= MARKER_REACH)
+        .filter(|marker| (pos.x - x_for_frame(track, range_start, duration, marker.frame)).abs() <= style_marker_reach())
         .map(|marker| marker.id)
 }
 
@@ -62,7 +64,7 @@ pub(crate) fn nearest<'a>(track: Rect, range_start: u64, duration: u64, pos: egu
 }
 
 /// IN (`true`) or OUT the pointer at `pos` reaches on a source timeline, the nearer within
-/// `MARKER_REACH` (user 2026-10-18: the same zone as the M markers). Frames are the row's
+/// `style_marker_reach()` (user 2026-10-18: the same zone as the M markers). Frames are the row's
 /// own; a mark that is not set is not reached.
 pub(crate) fn source_mark_in_reach(track: Rect, range_start: u64, duration: u64, pos: egui::Pos2, (in_frame, in_set): (u64, bool), (out_frame, out_set): (u64, bool)) -> Option<bool> {
     let distance = |frame: u64| (pos.x - x_for_frame(track, range_start, duration, range_start + frame)).abs();
@@ -71,7 +73,7 @@ pub(crate) fn source_mark_in_reach(track: Rect, range_start: u64, duration: u64,
         .into_iter()
         .filter(|(_, _, set)| *set)
         .map(|(is_in, frame, _)| (is_in, distance(frame)))
-        .filter(|(_, distance)| *distance <= MARKER_REACH)
+        .filter(|(_, distance)| *distance <= style_marker_reach())
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(is_in, _)| is_in)
 }

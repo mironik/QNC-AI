@@ -466,7 +466,7 @@ impl Catalog {
             return Some("it has no picture in a known format".into());
         };
         if sounds.iter().any(Option::is_none) {
-            return Some("zvuk nepoznatog formata".into());
+            return Some("it has sound in an unknown format".into());
         }
         let declares = |a: &&Registration| {
             a.containers.iter().any(|c| c == container)

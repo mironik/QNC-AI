@@ -71,10 +71,10 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
     if !view.message.is_empty() {
         ui.label(RichText::new(&view.message).color(theme.text_muted).size(theme.font_ui));
     }
-    ui.add_space(6.0);
+    ui.add_space(qnc_style::size("space.small"));
     let quoted = if clean { None } else { quotes::show(&mut ui, view, theme, statements) };
     if !clean && !view.quotes.is_empty() {
-        ui.add_space(6.0);
+        ui.add_space(qnc_style::size("space.small"));
     }
     let early = quoted;
     let no_silences: &[(u64, u64)] = &[];
@@ -137,7 +137,7 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
 fn paint_silence(ui: &mut egui::Ui, from: &str, to: &str, theme: &qnc_desktop_theme::Theme) {
     let text = qnc_ui_text::fill("transcript.silence", &[("from", from), ("to", to)]);
     ui.label(RichText::new(text).color(theme.danger).size(theme.font_ui));
-    ui.add_space(4.0);
+    ui.add_space(qnc_style::size("space.tight"));
 }
 
 /// One line as one text wrapped at the panel's width (user 2026-10-26: "sentences go out of the
@@ -225,7 +225,7 @@ fn paint_line(ui: &mut egui::Ui, line: &Line, view: &TranscriptView, ends: Optio
     ui.painter().galley(rect.min, galley, base);
     if let Some((place, side)) = caret {
         let x = place.min.x + side * theme.font_ui * 0.15;
-        ui.painter().line_segment([egui::pos2(x, place.min.y), egui::pos2(x, place.max.y)], egui::Stroke::new(2.0, theme.text));
+        ui.painter().line_segment([egui::pos2(x, place.min.y), egui::pos2(x, place.max.y)], egui::Stroke::new(qnc_style::size("line.strong"), theme.text));
     }
     if let Some(cursor) = cursor {
         let seen = egui::Id::new("qnc-transcript-panel-cursor");

@@ -367,7 +367,7 @@ fn mux(unit: &RenderUnit, delivery: &Delivery, ffmpeg: &Path, video: &Path, audi
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|e| format!("Spajanje prerendera se ne moze pokrenuti: {e}"))?;
+        .map_err(|e| format!("The join of the prerender cannot start: {e}"))?;
     if !output.status.success() {
         return Err(format!("Spajanje prerendera: {}", String::from_utf8_lossy(&output.stderr).trim()));
     }
@@ -513,7 +513,7 @@ fn encode_picture(
     command.arg(video);
     command.stdin(if source.is_some() { Stdio::piped() } else { Stdio::null() });
     command.stdout(Stdio::null()).stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| format!("Koder prerendera se ne moze pokrenuti: {e}"))?;
+    let mut child = command.spawn().map_err(|e| format!("The encoder of the prerender cannot start: {e}"))?;
     // What the encoder says is read while it runs (audit 2026-11-29 A-V5): left unread, a full pipe
     // stopped the encoder and the feed below waited on it for ever.
     let said = child.stderr.take().map(|mut pipe| {

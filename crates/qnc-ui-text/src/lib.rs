@@ -1,13 +1,15 @@
-//! The words of the QNC user interface (user decision 2026-10-14: everything in English,
-//! every text with a code, so the language can be chosen). The layout contracts write a
-//! text as `@code`; this block replaces it with the text of the chosen language from the
-//! dictionaries in `contracts/text`. The language is a setting of the user signed in
-//! (`ui-language.json`, `{"language": "en"}`, in the user's settings, else the computer's;
-//! `qnc-user-settings`); without it the base dictionary, English, is used. A code a dictionary does not have is an error, never a
-//! made-up text. It reads no project database and knows no application.
+//! The words of the QNC user interface (user decision 2026-10-14: everything in English, every text
+//! with a code, so the language can be chosen; user 2026-12-26: the interface is multilingual, more
+//! languages can be added). A language is the folder `languages/<code>` of the QNC root: every `.json`
+//! in it holds texts by code, one of them the language's own `name`. The folder is read when the
+//! program starts, so a new language or a corrected word needs no build; the copy the program was
+//! built with stands where the root has no file. A text a language lacks is the English one. The
+//! layout contracts write a text as `@code`. The language is a setting of the user signed in
+//! (`ui-language.json`, `{"language": "en"}`, else the computer's; `qnc-user-settings`). A code English
+//! lacks is an error, never a made-up text. It reads no project database and knows no application.
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::Value;
@@ -18,62 +20,89 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The language every other dictionary follows.
 pub const BASE_LANGUAGE: &str = "en";
 
-/// The dictionaries QNC is built with: language code and its files (a dictionary may be in
-/// parts; a code in two parts of one language is an error).
-pub const DICTIONARIES: &[(&str, &[&str])] = &[
-    ("en", &[include_str!("../../../contracts/text/en.json")]),
-    (
-        "hr",
-        &[
-            include_str!("../../../contracts/text/hr/1.json"),
-            include_str!("../../../contracts/text/hr/2.json"),
-            include_str!("../../../contracts/text/hr/3.json"),
-            include_str!("../../../contracts/text/hr/4.json"),
-        ],
-    ),
-];
+/// The folder of the languages in the QNC root.
+pub const FOLDER: &str = "languages";
+
+/// The dictionaries QNC is built with: language code and its files.
+pub const DICTIONARIES: &[(&str, &[&str])] = include!(concat!(env!("OUT_DIR"), "/languages.rs"));
 
 /// The texts of one language.
 #[derive(Debug, Clone)]
 pub struct Texts {
     pub language: String,
+    /// The language's own name.
+    pub name: String,
     texts: BTreeMap<String, String>,
 }
 
 impl Texts {
-    /// The dictionary of `language`.
+    /// The dictionary of `language` as built, only its own texts.
     pub fn for_language(language: &str) -> Result<Self, String> {
-        let (_, parts) = DICTIONARIES
-            .iter()
-            .find(|(code, _)| *code == language)
-            .ok_or_else(|| format!("QNC nema rjecnik za jezik '{language}'."))?;
-        let mut texts = BTreeMap::new();
-        for json in parts.iter() {
-            let file: Dictionary = serde_json::from_str(json).map_err(|error| format!("rjecnik '{language}': {error}"))?;
-            if file.language != language {
-                return Err(format!("rjecnik '{language}' je oznacen kao '{}'", file.language));
-            }
-            for (code, text) in file.texts {
-                if texts.insert(code.clone(), text).is_some() {
-                    return Err(format!("rjecnik '{language}' ima '{code}' dvaput"));
-                }
-            }
-        }
-        Ok(Self { language: language.to_string(), texts })
+        Self::of(None, language)
     }
 
-    /// The language the user chose (`ui-language.json` in the user's settings, else the computer's), else the base one.
-    pub fn for_host(root: Option<&Path>) -> Result<Self, String> {
-        let setting = root.and_then(|root| qnc_user_settings::read_from(root, SETTING_FILE));
-        let language = match setting {
-            Some(path) => {
-                let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-                let setting: Setting = serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-                setting.language
+    /// The dictionary of `language`: the files of `root` over the built ones.
+    fn of(root: Option<&Path>, language: &str) -> Result<Self, String> {
+        let built = DICTIONARIES.iter().find(|(code, _)| *code == language).map(|(_, parts)| parts.iter().map(|json| json.to_string()).collect::<Vec<_>>());
+        let own = files(root, language);
+        if built.is_none() && own.is_empty() {
+            return Err(format!("QNC nema rjecnik za jezik '{language}'."));
+        }
+        let mut read = Self { language: language.into(), name: String::new(), texts: BTreeMap::new() };
+        for json in built.iter().flatten() {
+            read.take(json, false).map_err(|error| format!("rjecnik '{language}': {error}"))?;
+        }
+        for path in own {
+            // A file that cannot be read takes nothing away from the others.
+            if let Err(error) = std::fs::read_to_string(&path).map_err(|error| error.to_string()).and_then(|json| read.take(&json, true)) {
+                log(&format!("{}: {error}", path.display()));
             }
-            None => BASE_LANGUAGE.to_string(),
+        }
+        if read.texts.is_empty() {
+            return Err(format!("rjecnik '{language}' nema tekstova"));
+        }
+        Ok(read)
+    }
+
+    /// The texts of one file; a code said twice in the built files is an error, a file of the root says it anew.
+    fn take(&mut self, json: &str, anew: bool) -> Result<(), String> {
+        // A text editor may write the mark of UTF-8 first.
+        let file: Dictionary = serde_json::from_str(json.trim_start_matches('\u{feff}')).map_err(|error| error.to_string())?;
+        if file.language != self.language {
+            return Err(format!("oznacen je kao '{}'", file.language));
+        }
+        if !file.name.is_empty() {
+            self.name = file.name;
+        }
+        for (code, text) in file.texts {
+            if self.texts.insert(code.clone(), text).is_some() && !anew {
+                return Err(format!("ima '{code}' dvaput"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The language the user chose (`ui-language.json` in the user's settings, else the computer's),
+    /// else the base one; the English text stands for one it lacks.
+    pub fn for_host(root: Option<&Path>) -> Result<Self, String> {
+        let base = Self::of(root, BASE_LANGUAGE)?;
+        let language = root.map_or_else(|| BASE_LANGUAGE.to_string(), chosen_language);
+        if language == BASE_LANGUAGE {
+            return Ok(base);
+        }
+        let mut chosen = match Self::of(root, &language) {
+            Ok(chosen) => chosen,
+            Err(error) => {
+                log(&error);
+                return Ok(base);
+            }
         };
-        Self::for_language(&language)
+        let lacks: Vec<_> = base.texts.into_iter().filter(|(code, _)| !chosen.texts.contains_key(code)).collect();
+        if let Some((code, _)) = lacks.first() {
+            log(&format!("'{language}' nema {} tekstova (prvi '{code}'), na engleskom su", lacks.len()));
+        }
+        chosen.texts.extend(lacks);
+        Ok(chosen)
     }
 
     /// The text of a code.
@@ -143,6 +172,20 @@ pub fn codes_in(value: &Value) -> Vec<String> {
     }
 }
 
+/// The dictionary files `root` has for `language`, by name. A language is named in letters, digits and `-`.
+fn files(root: Option<&Path>, language: &str) -> Vec<PathBuf> {
+    let plain = !language.is_empty() && language.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-');
+    let Some(folder) = root.filter(|_| plain).map(|root| root.join(FOLDER).join(language)) else { return Vec::new() };
+    let mut files: Vec<_> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
+    files.retain(|path| path.extension().is_some_and(|ext| ext == "json"));
+    files.sort();
+    files
+}
+
+fn log(line: &str) {
+    qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ui-text {line}"));
+}
+
 #[derive(serde::Deserialize)]
 struct Dictionary {
     language: String,
@@ -151,15 +194,21 @@ struct Dictionary {
     texts: BTreeMap<String, String>,
 }
 
-/// The languages QNC has dictionaries for: code and the language's own name.
-pub fn languages() -> Vec<(String, String)> {
-    DICTIONARIES
-        .iter()
-        .filter_map(|(code, parts)| {
-            let first: Dictionary = serde_json::from_str(parts.first()?).ok()?;
-            Some((code.to_string(), if first.name.is_empty() { code.to_string() } else { first.name }))
-        })
-        .collect()
+/// The languages of `root` and the ones built in: code and the language's own name, by name. Read
+/// once per process, as the texts are.
+pub fn languages(root: &Path) -> &'static [(String, String)] {
+    static READ: OnceLock<Vec<(String, String)>> = OnceLock::new();
+    READ.get_or_init(|| languages_of(root))
+}
+
+fn languages_of(root: &Path) -> Vec<(String, String)> {
+    let folders = std::fs::read_dir(root.join(FOLDER)).into_iter().flatten().flatten().filter(|entry| entry.path().is_dir());
+    let mut codes: BTreeSet<String> = folders.map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    codes.extend(DICTIONARIES.iter().map(|(code, _)| code.to_string()));
+    let read = codes.into_iter().filter_map(|code| Texts::of(Some(root), &code).map_err(|error| log(&error)).ok());
+    let mut languages: Vec<_> = read.map(|texts| if texts.name.is_empty() { (texts.language.clone(), texts.language) } else { (texts.language, texts.name) }).collect();
+    languages.sort_by_key(|(_, name)| name.to_lowercase());
+    languages
 }
 
 /// The setting file of the interface language (user 2026-11-24: "jezik po korisniku"): the
@@ -178,9 +227,7 @@ pub fn chosen_language(root: &Path) -> String {
 /// Keeps `language` as the interface language of the user signed in (a setting of the user,
 /// not of a project); only a language QNC has a dictionary for.
 pub fn choose_language(root: &Path, language: &str) -> Result<(), String> {
-    if !DICTIONARIES.iter().any(|(code, _)| *code == language) {
-        return Err(format!("QNC nema rjecnik za jezik '{language}'."));
-    }
+    Texts::of(Some(root), language)?;
     qnc_user_settings::write(root, SETTING_FILE, &serde_json::json!({ "language": language }).to_string())
 }
 
@@ -216,7 +263,7 @@ mod tests {
         assert_eq!(chosen_language(&root), "hr", "a refused language changes nothing");
         assert!(qnc_user_settings::user_file(&root, SETTING_FILE).unwrap().is_file(), "kept in the user's folder");
         assert!(!qnc_user_settings::computer_file(&root, SETTING_FILE).exists(), "the computer's setting is not written");
-        assert!(languages().iter().any(|(code, name)| code == "hr" && name == "Hrvatski"));
+        assert!(languages_of(&root).iter().any(|(code, name)| code == "hr" && name == "Hrvatski"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -274,5 +321,35 @@ mod tests {
                 assert!(other.get(code).is_ok(), "'{language}' lacks '{code}'");
             }
         }
+    }
+    #[test]
+    fn every_text_fills_the_places_of_the_english_one() {
+        let places = |text: &str| -> BTreeSet<String> { text.split('{').skip(1).filter_map(|rest| rest.split_once('}').map(|(name, _)| name.to_string())).collect() };
+        let base = Texts::for_language(BASE_LANGUAGE).unwrap();
+        for (language, _) in DICTIONARIES {
+            let other = Texts::for_language(language).unwrap();
+            assert!(!other.name.is_empty(), "'{language}' says its own name");
+            for code in other.codes() {
+                let english = base.get(code).unwrap_or_else(|_| panic!("'{language}' has '{code}', English has not"));
+                assert_eq!(places(other.get(code).unwrap()), places(english), "'{language}' '{code}'");
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_of_the_root_is_a_language_and_a_text_it_lacks_is_english() {
+        let root = std::env::temp_dir().join(format!("qnc-ui-languages-{}", std::process::id()));
+        let folder = root.join(FOLDER).join("sl");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::write(folder.join("ui.json"), r#"{"language":"sl","name":"Slovenščina","texts":{"common.cancel":"Prekliči"}}"#).unwrap();
+        std::fs::write(folder.join("broken.json"), "{").unwrap();
+        assert!(languages_of(&root).contains(&("sl".into(), "Slovenščina".into())));
+        choose_language(&root, "sl").unwrap();
+        let texts = Texts::for_host(Some(&root)).unwrap();
+        assert_eq!((texts.get("common.cancel").unwrap(), texts.get("ingest.import").unwrap()), ("Prekliči", "Import"));
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(Texts::for_host(Some(&root)).unwrap().language, BASE_LANGUAGE, "a language taken away: English");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

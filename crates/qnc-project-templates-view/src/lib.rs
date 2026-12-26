@@ -20,13 +20,13 @@ pub fn picker(ui: &mut egui::Ui, pen: &Pen, theme: &Theme, texts: &ProjectTexts,
     let selected_name = session.templates.iter().find(|template| template.selected).map_or_else(|| "—".to_string(), |template| template.name.clone());
     ui.set_max_width(pen.width);
     pen.heading(ui, qnc_ui_text::text("project.workflow_title"));
-    ui.add_space(6.0);
-    let head = egui::Frame::NONE.fill(theme.surface_alt).stroke(egui::Stroke::new(1.0, theme.border)).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
+    ui.add_space(qnc_style::size("space.small"));
+    let head = egui::Frame::NONE.fill(theme.surface_alt).stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
         ui.set_max_width(pen.width);
         ui.horizontal(|ui| {
             ui.label(RichText::new(selected_name).size(font).strong().color(theme.text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(if session.picker_open { "▲" } else { "▼" }).size(11.0).color(theme.text_muted));
+                ui.label(RichText::new(if session.picker_open { "▲" } else { "▼" }).size(qnc_style::size("text.small")).color(theme.text_muted));
             });
         });
     });
@@ -52,7 +52,7 @@ pub fn picker(ui: &mut egui::Ui, pen: &Pen, theme: &Theme, texts: &ProjectTexts,
                 }
                 ui.label(label);
                 if !template.system {
-                    ui.label(RichText::new("custom").size(11.0).color(theme.text_muted));
+                    ui.label(RichText::new(qnc_ui_text::text("project.own_template")).size(qnc_style::size("text.small")).color(theme.text_muted));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let delete = qnc_ui_kit::framed_button(RichText::new("X").size(font).color(theme.text_muted), egui::vec2(32.0, 24.0), egui::Color32::TRANSPARENT, None, false);
@@ -62,7 +62,7 @@ pub fn picker(ui: &mut egui::Ui, pen: &Pen, theme: &Theme, texts: &ProjectTexts,
                 });
             });
             if !template.description.trim().is_empty() {
-                ui.label(RichText::new(&template.description).size(11.0).color(theme.text_muted));
+                ui.label(RichText::new(&template.description).size(qnc_style::size("text.small")).color(theme.text_muted));
             }
         });
         if delete_requested {

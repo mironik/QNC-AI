@@ -339,7 +339,7 @@ pub fn validate_artifact(artifact: &WaveArtifactRecord) -> Result<(), String> {
         artifact.status.as_str(),
         "missing" | "building" | "ready" | "error"
     ) {
-        return Err("Neispravan wave status.".into());
+        return Err("Invalid wave status.".into());
     }
     for (index, lane) in artifact.loudness.iter().enumerate() {
         lane.measured.validate()?;
@@ -348,10 +348,10 @@ pub fn validate_artifact(artifact: &WaveArtifactRecord) -> Result<(), String> {
         }
     }
     if !shown_render_version(artifact.render_version) {
-        return Err("Nepodrzana wave render verzija.".into());
+        return Err("Unsupported wave render version.".into());
     }
     if !(8_000..=768_000).contains(&artifact.source_sample_rate_hz) {
-        return Err("Neispravan wave sample rate.".into());
+        return Err("Invalid wave sample rate.".into());
     }
     if artifact.peak_count > MAX_WAVE_PEAK_BUCKETS {
         return Err("Prevelik broj wave peakova.".into());

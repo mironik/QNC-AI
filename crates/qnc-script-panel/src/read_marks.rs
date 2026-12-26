@@ -44,7 +44,7 @@ fn job(text: &str, shown: &Shown<'_>, theme: &qnc_desktop_theme::Theme, width: f
         let format = match shown.check.and_then(|check| check.words.iter().find(|checked| checked.at.start == at)).map(|checked| checked.verdict) {
             Some(Verdict::Read) => TextFormat { color: qnc_desktop_theme::done(), ..plain.clone() },
             Some(Verdict::Wrong) => TextFormat { color: theme.danger, ..plain.clone() },
-            Some(Verdict::Missed) => TextFormat { color: theme.danger, strikethrough: Stroke::new(1.0, theme.danger), ..plain.clone() },
+            Some(Verdict::Missed) => TextFormat { color: theme.danger, strikethrough: Stroke::new(qnc_style::size("line.thin"), theme.danger), ..plain.clone() },
             None => plain.clone(),
         };
         job.append(word, 0.0, format);

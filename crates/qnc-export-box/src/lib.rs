@@ -11,8 +11,12 @@ use qnc_export_choice::{ExportChoice, Kind, Standard};
 
 pub const MODULE_ID: &str = "qnc.module.export-box";
 
-const WIDTH: f32 = 440.0;
-const ROW_HEIGHT: f32 = 22.0;
+fn style_width() -> f32 {
+    qnc_style::size("export_box.width")
+}
+fn style_row_height() -> f32 {
+    qnc_style::size("export_box.row_height")
+}
 
 /// What the user did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,35 +36,35 @@ pub fn show(ctx: &egui::Context, theme: &Theme, choice: &ExportChoice) -> Option
             // The frame of the info box (`qnc-choice-box`).
             egui::Frame::NONE
                 .fill(theme.panel)
-                .stroke(Stroke::new(2.0, theme.focus))
+                .stroke(Stroke::new(qnc_style::size("line.strong"), theme.focus))
                 .corner_radius(6.0)
                 .inner_margin(16.0)
                 .show(ui, |ui| {
-                    ui.set_width(WIDTH);
+                    ui.set_width(style_width());
                     ui.label(RichText::new(qnc_ui_text::text("common.export")).color(theme.text).size(theme.font_ui + 4.0).strong());
-                    ui.add_space(8.0);
+                    ui.add_space(qnc_style::size("space.normal"));
                     let mut group = None;
                     let mut tabs_drawn = false;
                     for index in choice.shown() {
                         let option = &choice.options[index];
                         if option.standard.is_some() && !tabs_drawn {
                             tabs_drawn = true;
-                            ui.add_space(8.0);
+                            ui.add_space(qnc_style::size("space.normal"));
                             if let Some(tab) = tabs(ui, theme, choice.tab) {
                                 answer = Some(Answer::Tab(tab));
                             }
-                            ui.add_space(4.0);
+                            ui.add_space(qnc_style::size("space.tight"));
                         }
                         if option.standard.is_some() && group.as_ref() != Some(&option.group) {
                             group = Some(option.group.clone());
-                            ui.add_space(6.0);
+                            ui.add_space(qnc_style::size("space.small"));
                             ui.label(RichText::new(&option.group).color(theme.text_muted).size(theme.font_ui));
                         }
                         if let Some(line) = row(ui, theme, choice, index) {
                             answer = Some(line);
                         }
                     }
-                    ui.add_space(12.0);
+                    ui.add_space(qnc_style::size("space.wider"));
                     ui.horizontal(|ui| {
                         if qnc_ui_kit::strong_button(ui, qnc_ui_text::text("common.export"), choice.picked().is_some(), theme.accent, theme.chrome_control_height).clicked() {
                             answer = Some(Answer::Export);
@@ -94,11 +98,11 @@ fn tabs(ui: &mut egui::Ui, theme: &Theme, shown: Standard) -> Option<Standard> {
 fn row(ui: &mut egui::Ui, theme: &Theme, choice: &ExportChoice, index: usize) -> Option<Answer> {
     let option = &choice.options[index];
     let sense = if option.available { Sense::click() } else { Sense::hover() };
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(WIDTH, ROW_HEIGHT), sense);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(style_width(), style_row_height()), sense);
     let chosen = index == choice.chosen;
     if chosen {
         ui.painter().rect_filled(rect, 0.0, theme.surface_alt);
-        ui.painter().rect_stroke(rect, 0.0, Stroke::new(1.0, theme.focus), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 0.0, Stroke::new(qnc_style::size("line.thin"), theme.focus), egui::StrokeKind::Inside);
     } else if option.available && response.hovered() {
         ui.painter().rect_filled(rect, 0.0, theme.surface);
     }

@@ -14,6 +14,9 @@ const EDITORIAL_SHORTCUT_SCOPES: [&str; 1] = ["storyboard"];
 
 pub struct EditorialApp {
     form: EditorialForm,
+    /// The group of the form and the style it was made with.
+    group: String,
+    styled: u64,
     application: EditorialApplication,
     host: qnc_form_host::FormHost,
 }
@@ -37,10 +40,18 @@ impl EditorialApp {
     pub fn new(group: &str, root: PathBuf) -> Result<Self, String> {
         let form = EditorialForm::new(group)?;
         let application = EditorialApplication::new(root, form.focus_layout());
-        Ok(Self { form, application, host: qnc_form_host::FormHost::new() })
+        qnc_form_look::about(&["editorial", "segments", "timeline", "zoom", "script", "script_writer", "level_bar"]);
+        Ok(Self { form, group: group.into(), styled: qnc_style::version(), application, host: qnc_form_host::FormHost::new() })
     }
 
     pub fn show_desktop(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, frame: &mut qnc_board::Frame<'_>) {
+        if self.styled != qnc_style::version() {
+            self.styled = qnc_style::version();
+            match EditorialForm::new(&self.group) {
+                Ok(form) => self.form = form,
+                Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("editorial form: style not applied: {error}")),
+            }
+        }
         let keys = qnc_form_host::FormKeys { catalog: self.form.shortcuts(), scopes: &EDITORIAL_SHORTCUT_SCOPES, play_action: action_ids::PLAY_PAUSE, theme: Some(&self.form.theme) };
         self.host.before_paint(ctx, &mut Hosted(&mut self.application), &keys);
         qnc_dev_diagnostics::timed_block("form-theme", || self.form.apply_theme(ctx));

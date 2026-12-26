@@ -4,7 +4,7 @@ use super::*;
 /// laid right to left, pushed the whole panel over the monitor): the values are clipped
 /// after the title, never grow the panel.
 pub(crate) fn header(ui: &mut egui::Ui, segments: &SegmentsView, style: SegmentPanelStyle) {
-    let height = HEADER_VALUE_SIZE + 10.0;
+    let height = style_header_value_size() + 10.0;
     let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), egui::Sense::hover());
     let clip = row.intersect(ui.clip_rect());
     let mut left = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -27,18 +27,18 @@ pub(crate) fn header(ui: &mut egui::Ui, segments: &SegmentsView, style: SegmentP
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             value(ui, &segments.timecode(segments.total_frames), style.total);
             label(ui, qnc_ui_text::text("source.duration"), style.muted);
-            ui.add_space(18.0);
+            ui.add_space(qnc_style::size("space.group"));
             value(ui, &playhead.to_string(), style.playhead);
             label(ui, qnc_ui_text::text("story.ui.frame"), style.muted);
             value(ui, &segments.timecode(playhead), style.playhead);
             label(ui, qnc_ui_text::text("story.ui.playhead"), style.muted);
-            ui.add_space(18.0);
+            ui.add_space(qnc_style::size("space.group"));
             value(ui, &segments.timecode(segment_frames), style.segment);
             label(ui, qnc_ui_text::text("pool.tab.segment"), style.muted);
             // The loudness of A1 and A2 (user 2026-10-24: EBU R 128), NORM while the preview
             // normalises them to the project's targets.
             if let Some(measured) = segments.loudness {
-                ui.add_space(18.0);
+                ui.add_space(qnc_style::size("space.group"));
                 if segments.normalize {
                     value(ui, qnc_ui_text::text("story.ui.normalized"), style.playhead);
                 }
@@ -54,11 +54,11 @@ pub(crate) fn header(ui: &mut egui::Ui, segments: &SegmentsView, style: SegmentP
 }
 
 pub(crate) fn label(ui: &mut egui::Ui, text: &str, color: Color32) {
-    let text = RichText::new(text).color(color).size(HEADER_LABEL_SIZE);
+    let text = RichText::new(text).color(color).size(style_header_label_size());
     ui.label(text.strong());
 }
 
 pub(crate) fn value(ui: &mut egui::Ui, text: &str, color: Color32) {
-    let text = RichText::new(text).color(color).size(HEADER_VALUE_SIZE);
+    let text = RichText::new(text).color(color).size(style_header_value_size());
     ui.label(text.strong());
 }

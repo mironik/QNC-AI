@@ -78,16 +78,16 @@ pub fn panel_title_row(ui: &mut egui::Ui, title: &str, theme: &Theme) -> egui::R
             });
     });
     let rect = output.response.rect;
-    ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(1.0, theme.border));
+    ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(qnc_style::size("line.thin"), theme.border));
     output.response
 }
 
 /// A section: a rule, its title in capitals, then its contents.
 pub fn section(ui: &mut egui::Ui, width: f32, title: &str, metrics: &PanelMetrics, theme: &Theme, add_contents: impl FnOnce(&mut egui::Ui)) {
-    ui.add_space(8.0);
+    ui.add_space(qnc_style::size("space.normal"));
     let (y, x0) = (ui.cursor().top(), ui.min_rect().left());
-    ui.painter().hline(egui::Rangef::new(x0, x0 + width), y, egui::Stroke::new(1.0, theme.border));
-    ui.add_space(10.0);
+    ui.painter().hline(egui::Rangef::new(x0, x0 + width), y, egui::Stroke::new(qnc_style::size("line.thin"), theme.border));
+    ui.add_space(qnc_style::size("space.wide"));
     ui.set_max_width(width);
     ui.label(RichText::new(title.to_uppercase()).size(metrics.group_title_font_size).strong().color(theme.text_muted));
     ui.add_space(metrics.section_gap);

@@ -49,7 +49,7 @@ pub fn show(ctx: &egui::Context, style: &DialogStyle, question: Question<'_>) ->
             ui.painter().rect_stroke(
                 dialog_rect,
                 0.0,
-                egui::Stroke::new(1.0, style.border),
+                egui::Stroke::new(qnc_style::size("line.thin"), style.border),
                 egui::StrokeKind::Inside,
             );
             let line = |top: f32| {

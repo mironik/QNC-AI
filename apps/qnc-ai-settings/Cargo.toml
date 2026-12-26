@@ -2,14 +2,8 @@
 name = "qnc-ai-settings"
 version.workspace = true
 edition.workspace = true
-description = "QNC-AI Settings: the settings of this computer (locations, ingest orchestrators, AI, card readers, tray, export) on their own board, opened from the tray"
+description = "QNC-AI Settings: asks the desktop for the settings"
 
 [dependencies]
-qnc-title-bar = { workspace = true }
-eframe = { workspace = true }
+qnc-ai-open = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
-qnc-ingest-base = { workspace = true }
-qnc-project-desktop = { workspace = true }
-qnc-tray = { workspace = true }
-qnc-wizard-text = { workspace = true }
-qnc-form-look = { workspace = true }

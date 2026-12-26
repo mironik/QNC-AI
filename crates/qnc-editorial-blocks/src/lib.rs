@@ -12,8 +12,7 @@ use qnc_timeline::TimelineIntent;
 
 /// Media Assist and Story on the one desktop board: preview in the monitor, pool tabs and
 /// transport in the head row, the clip cards in the body, the group's right panel (Segmenti
-/// for Story) on the right, the source timeline in the dock; drawn in `frame` as one layout
-/// tree with it.
+/// for Story) on the right, the source timeline in the dock; drawn in `frame`.
 pub fn render_desktop(
     ui: &mut Ui,
     frame: &mut qnc_board::Frame<'_>,
@@ -23,13 +22,10 @@ pub fn render_desktop(
 ) -> Option<EditorialIntent> {
     // The statements' column only while there are statements (user 2026-11-14).
     let any_statement = view.shorts.iter().any(|shot| !shot.b_roll);
-    // The panels as the user dragged their borders (a view choice of this window, user 2026-11-14).
-    let sizes_id = egui::Id::new(("qnc-editorial-panels", contracts.group.as_str()));
-    let sizes: qnc_editorial_layout::PanelSizes = ui.ctx().data(|data| data.get_temp(sizes_id)).unwrap_or_default();
-    let (faces, board) = (theme.board_faces(), contracts.board_layout_with(|id| view.tab_selected(id), any_statement, sizes));
+    let faces = theme.board_faces();
     let framed = |intent, ui: &Ui, rect, panels: &[Panel]| { paint_focus(ui, rect, panels.contains(&view.focus.panel), theme.focus); intent };
-    let placed = std::cell::RefCell::new(std::collections::HashMap::<String, Rect>::new());
-    let mut place = |ui: &mut Ui, block: &str, rect: Rect| { placed.borrow_mut().insert(block.to_string(), rect); qnc_dev_diagnostics::timed_block(block, || match block {
+    let placed = std::cell::RefCell::new(std::collections::HashMap::<String, (Rect, egui::LayerId)>::new());
+    let mut place = |ui: &mut Ui, block: &str, rect: Rect| { placed.borrow_mut().insert(block.to_string(), (rect, ui.layer_id())); qnc_dev_diagnostics::timed_block(block, || match block {
         "preview" => preview(ui, rect, contracts, theme, view),
         "pool-head" => framed(pool_tabs(ui, rect, contracts, theme, view), ui, rect, &[Panel::PoolTabs]),
         "transport" => qnc_transport_panel::show(ui, rect, theme, contracts.tab_gap()).map(|action| EditorialIntent::action(&action)),
@@ -48,49 +44,23 @@ pub fn render_desktop(
         "source-dock" => framed(source_dock(ui, contracts, theme, view), ui, rect, if view.segments.zoom.is_some() { &[Panel::Segments, Panel::SourceButtons] } else { &[Panel::SourceTimeline, Panel::SourceButtons] }),
         place => qnc_action_bar_panel::show(ui, rect, theme, contracts.editorial.board.block_pad, contracts.action_bar(place), |id| view.action_enabled(id)).map(EditorialIntent::action),
     }) };
-    let answer = qnc_board::show_in_frame(ui, frame, &board, |name| faces.named(name), &mut place);
+    // Each panel floats in the desktop where the user's style has it (user 2026-12-26: "plovajuci paneli
+    // unutar desktopa").
+    let mut answer = None;
+    qnc_board::show_surface_in_frame(ui, frame, |ui| {
+        let room = ui.available_rect_before_wrap();
+        let panels = contracts.panels(room, |id| view.tab_selected(id), any_statement);
+        answer = qnc_float_panels::show_form(ui, room, &panels, |name| faces.named(name), &mut place);
+    });
     let mut focus = None;
     if contracts.media_overlay().is_none() {
         let placed = placed.borrow().clone();
-        resize_panels(ui, theme, sizes_id, sizes, &placed);
         // Alt + the arrows read where the panels are; a click anywhere in a panel focuses it (user 2026-11-15).
         let (places, clicked) = qnc_board::panel_places(ui, &placed, |block| contracts.focus_place(block));
         view.focus.places.set(places);
         focus = clicked.map(|panel| EditorialIntent::Action(qnc_action_event::ActionEvent::key(qnc_panel_map::FOCUS_PANEL).with_target(panel)));
     }
     answer.or(focus).or(qnc_media_overlay::show_board(ui.ctx(), theme, contracts.media_overlay().map(|overlay| overlay.title.as_str()), contracts.media_overlay_layout(|id| view.tab_selected(id)), |name| faces.named(name), place))
-}
-
-/// The borders the user drags (user 2026-11-14: "mogucnost promjene dimenzija svih panela"):
-/// between the left column and the group's panel, under the monitor and before the statements'
-/// column; the sizes go into the window's memory and the next frame lays the board out with them.
-fn resize_panels(ui: &mut Ui, theme: &Theme, id: egui::Id, sizes: qnc_editorial_layout::PanelSizes, placed: &std::collections::HashMap<String, Rect>) {
-    let (Some(monitor), Some(panel)) = (placed.get("preview"), placed.get("right-panel")) else { return };
-    let statements = (placed.get(qnc_editorial_layout::STATEMENTS_HEAD), placed.get(qnc_editorial_layout::STATEMENT_CARDS));
-    let right_edge = statements.1.map_or(panel.max.x, |cards| cards.max.x);
-    let (top, bottom) = (monitor.min.y, panel.max.y);
-    let width = (right_edge - monitor.min.x).max(1.0);
-    let (line, held) = (theme.border, theme.focus);
-    let mut new = sizes;
-    let x = (monitor.max.x + panel.min.x) / 2.0;
-    let moved = qnc_board::drag_edge(ui, id.with("left"), Rect::from_x_y_ranges(x..=x, top..=bottom), false, line, held);
-    if moved != 0.0 {
-        new.left = Some(((monitor.max.x - monitor.min.x + moved) / width).clamp(0.15, 0.8));
-    }
-    let moved = qnc_board::drag_edge(ui, id.with("monitor"), Rect::from_x_y_ranges(monitor.min.x..=monitor.max.x, monitor.max.y..=monitor.max.y), true, line, held);
-    if moved != 0.0 {
-        new.monitor = Some((monitor.height() + moved).max(80.0));
-    }
-    if let (Some(head), Some(cards)) = statements {
-        let moved = qnc_board::drag_edge(ui, id.with("statements"), Rect::from_x_y_ranges(cards.min.x..=cards.min.x, head.min.y..=cards.max.y), false, line, held);
-        if moved != 0.0 {
-            new.statements = Some((cards.width() - moved).max(160.0));
-        }
-    }
-    if new != sizes {
-        ui.ctx().data_mut(|data| data.insert_temp(id, new));
-        ui.ctx().request_repaint();
-    }
 }
 
 fn preview(ui: &mut Ui, rect: Rect, contracts: &EditorialContracts, theme: &Theme, view: &EditorialView) -> Option<EditorialIntent> {
@@ -115,6 +85,7 @@ fn source_dock(ui: &mut Ui, contracts: &EditorialContracts, theme: &Theme, view:
             ui.spacing_mut().item_spacing.x = 8.0;
             let (enabled, on) = (|id: &str| view.action_enabled(id), |id: &str| view.segments.action_selected(id) || view.focus.transcript.selected(id));
             clicked = qnc_source_timeline_view::header_actions(ui, theme, actions, enabled, on, view.focus.button.as_deref());
+            qnc_source_timeline_view::header_takes(ui, ui.min_rect().width());
         });
     };
     // The enlarged slot under the header in place of the timeline: the buttons stay (user 2026-10-22).

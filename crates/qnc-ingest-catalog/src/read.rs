@@ -28,7 +28,10 @@ pub fn load(
     retained_workspace: Option<&str>,
     retained_stats: Option<&CatalogStats>,
 ) -> Result<LoadedCatalog, String> {
-    let snapshot = active_project.read().map_err(|e| e.to_string())?;
+    let snapshot = active_project.read().map_err(|error| match error.code.as_str() {
+        "no_active_project" => qnc_ui_text::text("story.msg.no_active_project_in_db").to_string(),
+        _ => error.to_string(),
+    })?;
     let plan = IngestWorkPlan::from_settings(snapshot.settings)?;
     let target = ContentTarget::for_project(active_project.settings_reader(), &plan.settings)?;
     let mut db = target.open(Access::ReadOnly)?;

@@ -91,7 +91,7 @@ pub fn paint_level_curves(
             let nearest = curve.points.iter().min_by(|a, b| (a.0 - playhead as f64).abs().total_cmp(&(b.0 - playhead as f64).abs()));
             if let Some((at, db10)) = nearest {
                 let center = Pos2::new(x_at(band, start, duration, *at), level_y(band, f64::from(*db10)));
-                painter.rect_stroke(Rect::from_center_size(center, egui::vec2(9.0, 9.0)), 0.0, Stroke::new(1.5, point), egui::StrokeKind::Middle);
+                painter.rect_stroke(Rect::from_center_size(center, egui::vec2(9.0, 9.0)), 0.0, Stroke::new(qnc_style::size("line.medium"), point), egui::StrokeKind::Middle);
             }
         }
         // The point the keys control: on the playhead line of the taken curve.
@@ -99,10 +99,10 @@ pub fn paint_level_curves(
             let at = playhead as f64;
             let level = curve.level_at(at);
             let center = Pos2::new(x_at(band, start, duration, at), level_y(band, level));
-            painter.circle_stroke(center, 3.5, Stroke::new(1.5, point));
+            painter.circle_stroke(center, 3.5, Stroke::new(qnc_style::size("line.medium"), point));
             // How much it is raised or lowered there (user 2026-11-07: it must show).
             let text = format!("{:+.1} dB", level / 10.0);
-            let galley = painter.layout_no_wrap(text, egui::FontId::proportional(13.0), point);
+            let galley = painter.layout_no_wrap(text, egui::FontId::proportional(qnc_style::size("text.label")), point);
             let mut at = egui::pos2(center.x + 7.0, center.y - galley.size().y - 3.0);
             if at.x + galley.size().x > band.right() {
                 at.x = center.x - 7.0 - galley.size().x;
@@ -123,7 +123,7 @@ pub fn paint_scale(painter: &egui::Painter, band: Rect, color: Color32) {
         let stroke = Stroke::new(if db == 0 { 1.0 } else { 0.5 }, faint);
         painter.line_segment([Pos2::new(band.left(), y), Pos2::new(band.right(), y)], stroke);
         let text = if db > 0 { format!("+{db}") } else { db.to_string() };
-        painter.text(Pos2::new(band.right() - 3.0, y - 1.0), egui::Align2::RIGHT_BOTTOM, text, egui::FontId::proportional(10.0), faint);
+        painter.text(Pos2::new(band.right() - 3.0, y - 1.0), egui::Align2::RIGHT_BOTTOM, text, egui::FontId::proportional(qnc_style::size("text.mini")), faint);
     }
 }
 

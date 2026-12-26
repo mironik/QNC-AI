@@ -3,13 +3,13 @@
 
 const GROUP: &str = "k";
 
-fn main() -> eframe::Result<()> {
+fn main() {
     qnc_dev_diagnostics::log_panics("qnc-s-story");
     if std::env::args().any(|arg| arg == "--check-contracts") {
         match qnc_editorial_desktop::check_contracts_message(GROUP) {
             Ok(message) => {
                 println!("{message}");
-                return Ok(());
+                return;
             }
             Err(error) => {
                 eprintln!("{error}");
@@ -20,8 +20,9 @@ fn main() -> eframe::Result<()> {
 
     let root = qnc_editorial_desktop::locate_qnc_root()
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    let app = qnc_editorial_desktop::EditorialApp::new(GROUP, root)
-        .unwrap_or_else(|error| panic!("failed to create QNC S-Story: {error}"));
-    // The form's window (block `qnc-form-window`).
-    qnc_form_window::run("QNC S-Story", app)
+    // The form lives inside the desktop (user 2026-12-26); its program only asks for it.
+    if let Err(error) = qnc_ai_open::open(&root, "qnc-s-story") {
+        qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("qnc-s-story not opened: {error}"));
+        std::process::exit(1);
+    }
 }

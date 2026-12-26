@@ -100,7 +100,7 @@ fn touchpad_event(map: &TouchpadMap, event: &egui::Event) -> bool {
 pub fn take(ui: &Ui, rect: Rect, key: egui::Id) -> Option<Wheel> {
     let map = TouchpadMap::of_this_qnc()?;
     let ctx = ui.ctx();
-    let over = ctx.pointer_hover_pos().is_some_and(|at| rect.contains(at));
+    let over = ui.rect_contains_pointer(rect);
     let mut steps: Steps = if over { ctx.data(|data| data.get_temp(key)).unwrap_or_default() } else { Steps::default() };
     if over {
         let events = ctx.input(|input| input.events.clone());

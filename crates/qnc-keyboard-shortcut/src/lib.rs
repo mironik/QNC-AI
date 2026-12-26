@@ -1,7 +1,12 @@
+mod keys;
+mod layout;
+
 use std::collections::HashMap;
 
 use eframe::egui;
 use serde_json::Value;
+
+pub use layout::KeyLayout;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortcutEvent {
@@ -56,14 +61,31 @@ impl KeyChord {
             parts.push("Shift");
         }
 
-        let key = self
-            .code
-            .as_deref()
-            .map(code_to_label)
-            .or(self.key.as_deref())
-            .unwrap_or("?");
-        parts.push(key);
+        let key = match (self.code.as_deref(), self.key.as_deref()) {
+            (Some(code), _) => keys::label(code),
+            (None, Some(key)) => key.to_string(),
+            (None, None) => "?".to_string(),
+        };
+        parts.push(&key);
         parts.join("+")
+    }
+
+    /// The chord for a person to read: arrows, the space bar and digits as they are called.
+    pub fn read(&self) -> String {
+        let text = self
+            .display()
+                .replace("Digit", "")
+                .replace("ArrowLeft", "⏴")
+                .replace("ArrowRight", "⏵")
+                .replace("ArrowUp", "⏶")
+                .replace("ArrowDown", "⏷");
+            let text = match text.rsplit_once('+') {
+                Some((mods, key)) if key.chars().count() == 1 => format!("{mods}+{}", key.to_uppercase()),
+                _ if text.chars().count() == 1 => text.to_uppercase(),
+                _ => text,
+            };
+            let text = if text.ends_with(' ') { format!("{}Space", text.trim_end()) } else { text };
+        text
     }
 
     pub fn matches(&self, event: &ShortcutEvent) -> bool {
@@ -157,8 +179,9 @@ impl ShortcutCatalog {
     }
 
     pub fn from_json_str(contents: &str) -> Result<Self, String> {
-        let value = serde_json::from_str::<Value>(contents)
+        let mut value = serde_json::from_str::<Value>(contents)
             .map_err(|err| format!("invalid keyboard shortcut JSON: {err}"))?;
+        qnc_ui_text::host()?.resolve(&mut value)?;
         let object = value
             .as_object()
             .ok_or_else(|| "keyboard shortcut catalog must be a JSON object".to_string())?;
@@ -194,7 +217,16 @@ impl ShortcutCatalog {
             .get("presets")
             .and_then(Value::as_object)
             .ok_or_else(|| "keyboard shortcut catalog requires presets object".to_string())?;
+        let mut layouts = Vec::new();
         for (preset_id, preset_value) in preset_object {
+            if preset_value.get("base").is_some() {
+                let layout = KeyLayout::from_value(preset_id, preset_value)?;
+                if let Some(unknown) = layout.keys.keys().find(|id| !actions.contains_key(*id)) {
+                    return Err(format!("preset '{preset_id}' references unknown action '{unknown}'"));
+                }
+                layouts.push(layout);
+                continue;
+            }
             let preset = parse_preset(preset_id, preset_value)?;
             for scope in preset.scopes.values() {
                 for action_id in scope.keys() {
@@ -213,66 +245,17 @@ impl ShortcutCatalog {
         }
         let help = parse_help(object.get("help"), &actions)?;
 
-        Ok(Self {
+        let mut catalog = Self {
             version,
             active_preset,
             actions,
             presets,
             help,
-        })
-    }
-
-    pub fn apply_user_overrides_json(&mut self, contents: &str) -> Result<(), String> {
-        let value = serde_json::from_str::<Value>(contents)
-            .map_err(|err| format!("invalid keyboard shortcut user override JSON: {err}"))?;
-        let root = value.get("user").unwrap_or(&value);
-
-        let preset_id = root
-            .get("active_preset")
-            .and_then(Value::as_str)
-            .unwrap_or(&self.active_preset)
-            .to_string();
-
-        if self.presets.contains_key(&preset_id) {
-            self.active_preset = preset_id.clone();
+        };
+        for layout in &layouts {
+            catalog.add_layout(layout)?;
         }
-
-        let Some(bindings) = root.get("bindings").and_then(Value::as_object) else {
-            return Ok(());
-        };
-        let Some(preset_overrides) = bindings.get(&preset_id).and_then(Value::as_object) else {
-            return Ok(());
-        };
-
-        let Some(preset) = self.presets.get_mut(&preset_id) else {
-            return Ok(());
-        };
-
-        for (scope_id, scope_value) in preset_overrides {
-            let Some(action_overrides) = scope_value.as_object() else {
-                return Err(format!("override scope '{scope_id}' must be an object"));
-            };
-            let scope = preset.scopes.entry(scope_id.clone()).or_default();
-            for (action_id, bindings_value) in action_overrides {
-                if !self.actions.contains_key(action_id) {
-                    return Err(format!("override references unknown action '{action_id}'"));
-                }
-                let Some(bindings) = bindings_value.as_array() else {
-                    return Err(format!("override for '{action_id}' must be an array"));
-                };
-                if bindings.is_empty() {
-                    scope.remove(action_id);
-                } else {
-                    let mut parsed = Vec::new();
-                    for binding in bindings {
-                        parsed.push(parse_chord(binding)?);
-                    }
-                    scope.insert(action_id.clone(), parsed);
-                }
-            }
-        }
-
-        Ok(())
+        Ok(catalog)
     }
 
     pub fn action_ids_for_event(&self, scope: &str, event: &ShortcutEvent) -> Vec<&str> {
@@ -315,19 +298,7 @@ impl ShortcutCatalog {
         let chords = self.scope_bindings(scope)?.get(action_id)?;
         let mut shown: Vec<String> = Vec::new();
         for chord in chords {
-            let text = chord
-                .display()
-                .replace("Digit", "")
-                .replace("ArrowLeft", "←")
-                .replace("ArrowRight", "→")
-                .replace("ArrowUp", "↑")
-                .replace("ArrowDown", "↓");
-            let text = match text.rsplit_once('+') {
-                Some((mods, key)) if key.chars().count() == 1 => format!("{mods}+{}", key.to_uppercase()),
-                _ if text.chars().count() == 1 => text.to_uppercase(),
-                _ => text,
-            };
-            let text = if text.ends_with(' ') { format!("{}Space", text.trim_end()) } else { text };
+            let text = chord.read();
             if !shown.iter().any(|seen| seen.eq_ignore_ascii_case(&text)) {
                 shown.push(text);
             }
@@ -462,44 +433,6 @@ fn parse_help(value: Option<&Value>, actions: &HashMap<String, ShortcutAction>) 
     Ok(ShortcutHelp { rules, groups })
 }
 
-fn code_to_label(code: &str) -> &str {
-    match code {
-        "KeyA" => "A",
-        "KeyB" => "B",
-        "KeyC" => "C",
-        "KeyD" => "D",
-        "KeyE" => "E",
-        "KeyF" => "F",
-        "KeyG" => "G",
-        "KeyH" => "H",
-        "KeyI" => "I",
-        "KeyJ" => "J",
-        "KeyK" => "K",
-        "KeyL" => "L",
-        "KeyM" => "M",
-        "KeyN" => "N",
-        "KeyO" => "O",
-        "KeyP" => "P",
-        "KeyQ" => "Q",
-        "KeyR" => "R",
-        "KeyS" => "S",
-        "KeyT" => "T",
-        "KeyU" => "U",
-        "KeyV" => "V",
-        "KeyW" => "W",
-        "KeyX" => "X",
-        "KeyY" => "Y",
-        "KeyZ" => "Z",
-        "Space" => "Space",
-        "BracketLeft" | "OpenBracket" => "[",
-        "BracketRight" | "CloseBracket" => "]",
-        "Slash" => "/",
-        "Comma" => ",",
-        "Period" => ".",
-        other => other,
-    }
-}
-
 pub fn egui_shortcut_events(ctx: &egui::Context) -> Vec<ShortcutEvent> {
     let text_input_reserved = ctx.memory(|memory| memory.focused().is_some());
     let mut tab = TabHold::of_frame(ctx);
@@ -546,6 +479,19 @@ impl TabHold {
     }
 }
 
+/// The key pressed this frame, for a caller that asks which key to bind: taken out of the input, so
+/// nothing else does it. `Err`: the copy, cut and paste keys, which the system keeps for the texts.
+pub fn take_pressed_chord(ctx: &egui::Context) -> Option<Result<KeyChord, ()>> {
+    if ctx.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Copy | egui::Event::Cut | egui::Event::Paste(_)))) {
+        return Some(Err(()));
+    }
+    let pressed = egui_shortcut_events(ctx).into_iter().next()?;
+    ctx.input_mut(|input| input.events.retain(|event| !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_))));
+    let ShortcutEvent { code, key, shift, ctrl, alt, tab, .. } = pressed;
+    let key = if code.is_some() { None } else { key };
+    Some(Ok(KeyChord { code, key, shift, ctrl, alt, tab }))
+}
+
 /// Whether a key of `action_id` was pressed while a text field holds the keyboard. The
 /// catalog keeps every key from a focused field; a form's own field keys (the next field)
 /// are asked for here, as if no field held it.
@@ -588,8 +534,8 @@ fn egui_event_to_shortcut(event: &egui::Event, text_input_reserved: bool, tab: &
         return None;
     };
     let shortcut = |held: bool| ShortcutEvent {
-        code: physical_key.as_ref().and_then(egui_catalog_key_code),
-        key: egui_catalog_key_name(key),
+        code: keys::code_of(key, physical_key.as_ref()),
+        key: keys::key_name(key),
         shift: modifiers.shift,
         ctrl: modifiers.ctrl || modifiers.command,
         alt: modifiers.alt,
@@ -614,82 +560,6 @@ fn egui_event_to_shortcut(event: &egui::Event, text_input_reserved: bool, tab: &
         }
         _ => None,
     }
-}
-
-fn egui_catalog_key_name(key: &egui::Key) -> Option<String> {
-    use egui::Key;
-
-    // Explicit table of every key the QNC catalog binds by `key`; letters match
-    // their catalog name without regard to case.
-    let name = match key {
-        Key::ArrowLeft => "ArrowLeft",
-        Key::ArrowRight => "ArrowRight",
-        Key::ArrowUp => "ArrowUp",
-        Key::ArrowDown => "ArrowDown",
-        Key::PageUp => "PageUp",
-        Key::PageDown => "PageDown",
-        Key::Space => " ",
-        Key::I => "i",
-        Key::O => "o",
-        Key::M => "m",
-        Key::R => "r",
-        Key::V => "v",
-        Key::Enter => "Enter",
-        Key::Delete => "Delete",
-        Key::Backspace => "Backspace",
-        Key::Escape => "Escape",
-        Key::Tab => "Tab",
-        Key::F1 => "F1",
-        Key::Home => "Home",
-        Key::OpenBracket => "[",
-        Key::CloseBracket => "]",
-        Key::Quote => "'",
-        _ => return None,
-    };
-    Some(name.to_string())
-}
-
-fn egui_catalog_key_code(key: &egui::Key) -> Option<String> {
-    use egui::Key;
-
-    // Explicit table of every physical key the QNC catalog binds by `code`.
-    let code = match key {
-        Key::ArrowLeft => "ArrowLeft",
-        Key::ArrowRight => "ArrowRight",
-        Key::Space => "Space",
-        Key::I => "KeyI",
-        Key::O => "KeyO",
-        Key::B => "KeyB",
-        Key::T => "KeyT",
-        Key::V => "KeyV",
-        Key::M => "KeyM",
-        Key::S => "KeyS",
-        Key::U => "KeyU",
-        Key::Z => "KeyZ",
-        Key::R => "KeyR",
-        Key::Y => "KeyY",
-        Key::W => "KeyW",
-        Key::Slash => "Slash",
-        Key::Home => "Home",
-        Key::OpenBracket => "BracketLeft",
-        Key::CloseBracket => "BracketRight",
-        Key::Num1 => "Digit1",
-        Key::Num2 => "Digit2",
-        Key::A => "KeyA",
-        Key::D => "KeyD",
-        Key::N => "KeyN",
-        Key::Num3 => "Digit3",
-        Key::P => "KeyP",
-        Key::G => "KeyG",
-        Key::H => "KeyH",
-        Key::E => "KeyE",
-        Key::J => "KeyJ",
-        Key::L => "KeyL",
-        Key::F => "KeyF",
-        Key::K => "KeyK",
-        _ => return None,
-    };
-    Some(code.to_string())
 }
 
 #[cfg(test)]
@@ -729,11 +599,11 @@ mod tests {
     #[test]
     fn key_i_and_key_o_reach_the_ingest_mark_actions() {
         assert_eq!(
-            egui_catalog_key_code(&egui::Key::I).as_deref(),
+            keys::key_code(&egui::Key::I).as_deref(),
             Some("KeyI")
         );
         assert_eq!(
-            egui_catalog_key_code(&egui::Key::O).as_deref(),
+            keys::key_code(&egui::Key::O).as_deref(),
             Some("KeyO")
         );
         let catalog = catalog();
@@ -785,31 +655,6 @@ mod tests {
     }
 
     #[test]
-    fn user_override_can_unbind_catalog_action() {
-        let mut catalog = catalog();
-        catalog
-            .apply_user_overrides_json(
-                r#"{
-                    "user": {
-                        "active_preset": "default",
-                        "bindings": {
-                            "default": {
-                                "storyboard": {
-                                    "play_pause": []
-                                }
-                            }
-                        }
-                    }
-                }"#,
-            )
-            .expect("override");
-
-        assert!(catalog
-            .action_ids_for_event("storyboard", &ShortcutEvent::code("Space"))
-            .is_empty());
-    }
-
-    #[test]
     fn egui_adapter_resolves_and_consumes_catalog_action() {
         let catalog = catalog();
         let ctx = egui::Context::default();
@@ -834,80 +679,22 @@ mod tests {
     fn every_story_catalog_key_reaches_its_action() {
         use egui::Key;
         // Every key of the storyboard and off scopes has an egui key in the tables.
-        let keys = [
-            Key::ArrowLeft,
-            Key::ArrowRight,
-            Key::ArrowUp,
-            Key::ArrowDown,
-            Key::Space,
-            Key::I,
-            Key::O,
-            Key::M,
-            Key::R,
-            Key::V,
-            Key::Enter,
-            Key::Delete,
-            Key::Backspace,
-            Key::Escape,
-            Key::Tab,
-            Key::F1,
-            Key::Home,
-            Key::OpenBracket,
-            Key::CloseBracket,
-            Key::Quote,
-            Key::B,
-            Key::T,
-            Key::S,
-            Key::U,
-            Key::Z,
-            Key::Y,
-            Key::W,
-            Key::Slash,
-            Key::Num1,
-            Key::Num2,
-            Key::PageUp,
-            Key::PageDown,
-            Key::A,
-            Key::D,
-            Key::N,
-            Key::Num3,
-            Key::P,
-            Key::G,
-            Key::H,
-            Key::E,
-            Key::J,
-            Key::L,
-            Key::F,
-            Key::K,
-        ];
-        let known: Vec<(Option<String>, Option<String>)> = keys
+        let known: Vec<(Option<String>, Option<String>)> = Key::ALL
             .iter()
-            .map(|key| (egui_catalog_key_name(key), egui_catalog_key_code(key)))
+            .map(|key| (keys::key_name(key), keys::key_code(key)))
             .collect();
-        let raw: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../contracts/qnc-keyboard-shortcuts.json"
-        ))
-        .unwrap();
-        for preset in raw["presets"].as_object().unwrap().values() {
-            let bindings = preset.get("bindings").unwrap_or(preset);
-            for scope in ["storyboard", "off"] {
-                for chords in bindings[scope].as_object().unwrap().values() {
-                    for chord in chords.as_array().unwrap() {
-                        let key = chord["key"].as_str().map(str::to_ascii_lowercase);
-                        let code = chord["code"].as_str();
-                        let reachable = known.iter().any(|(name, known_code)| {
-                            (key.is_some() && name.as_deref().map(str::to_ascii_lowercase) == key)
-                                || (code.is_some() && known_code.as_deref() == code)
-                        });
-                        assert!(reachable, "{scope}: {chord} never reaches its action");
-                    }
-                }
+        let catalog = catalog();
+        for (id, preset) in &catalog.presets {
+            for (scope, action, chord) in preset.scopes.iter().flat_map(|(scope, actions)| actions.iter().flat_map(move |(action, chords)| chords.iter().map(move |chord| (scope, action, chord)))) {
+                let reachable = known.iter().any(|(name, code)| {
+                    chord.key.as_ref().is_some_and(|key| name.as_ref().is_some_and(|name| name.eq_ignore_ascii_case(key))) || (chord.code.is_some() && chord.code == *code)
+                });
+                assert!(reachable, "{id} {scope} {action}: {} never reaches its action", chord.display());
             }
         }
-        let catalog = catalog();
         let ctrl_m = ShortcutEvent {
-            code: egui_catalog_key_code(&Key::M),
-            key: egui_catalog_key_name(&Key::M),
+            code: keys::key_code(&Key::M),
+            key: keys::key_name(&Key::M),
             shift: false,
             ctrl: true,
             alt: false,
@@ -919,8 +706,8 @@ mod tests {
             vec!["select_marker"]
         );
         let delete = ShortcutEvent {
-            code: egui_catalog_key_code(&Key::Delete),
-            key: egui_catalog_key_name(&Key::Delete),
+            code: keys::key_code(&Key::Delete),
+            key: keys::key_name(&Key::Delete),
             ..ctrl_m
         };
         let delete = ShortcutEvent {
@@ -986,5 +773,66 @@ mod tab_hold_tests {
         assert_eq!((alone.len(), alone[0].key.as_deref(), alone[0].tab), (1, Some("Tab"), false), "Tab alone is Tab");
         let plain = frame(&ctx, vec![key(egui::Key::ArrowLeft, true)]);
         assert!(!plain[0].tab, "an arrow after Tab is plain");
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    fn catalog() -> ShortcutCatalog {
+        ShortcutCatalog::from_json_str(include_str!("../../../contracts/qnc-keyboard-shortcuts.json")).unwrap()
+    }
+
+    fn chord(json: &str) -> KeyChord {
+        parse_chord(&serde_json::from_str(json).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_layout_changes_only_what_it_names_and_a_key_has_one_function() {
+        let catalog = catalog();
+        let mut mine = KeyLayout { id: "mine".into(), name: "Moj".into(), base: "default".into(), ..Default::default() };
+        mine.bind("mark_in", vec![chord(r#"{"code":"KeyM"}"#)]);
+        let mut with = catalog.with_layout(&mine).unwrap();
+        for scope in ["storyboard", "source_timeline", "ingest"] {
+            assert_eq!(with.action_ids_for_event(scope, &ShortcutEvent::code("KeyM")), ["mark_in"], "{scope}: M is taken from the marker");
+            assert!(with.action_ids_for_event(scope, &ShortcutEvent::code("KeyI")).is_empty(), "{scope}: I is free");
+            assert_eq!(with.action_ids_for_event(scope, &ShortcutEvent::code("KeyO")), ["mark_out"], "{scope}: the rest is QNC's");
+        }
+        assert_eq!(with.holders("mark_out", &chord(r#"{"code":"KeyM"}"#)), ["mark_in"]);
+        mine.bind("mark_out", vec![chord(r#"{"key":"m"}"#)]);
+        with = catalog.with_layout(&mine).unwrap();
+        assert!(with.keys_of("mark_in").is_empty(), "a key given on is taken from the function that had it");
+        assert_eq!(KeyLayout::from_json("mine", &mine.to_json()).unwrap(), mine, "a layout file says the whole layout");
+        assert_eq!(catalog.presets["default"], self::catalog().presets["default"], "QNC's own layout stays");
+        assert_eq!(with.action_ids_for_event("project_history", &ShortcutEvent::code("ArrowUp")), ["step_prev_part"]);
+    }
+
+    #[test]
+    fn the_programs_keep_the_keys_a_form_cannot_be_used_without() {
+        let catalog = catalog();
+        for id in catalog.presets.keys() {
+            let mut one = catalog.clone();
+            one.active_preset = id.clone();
+            for action in one.bindable().into_iter().flat_map(|(_, actions)| actions) {
+                assert!(catalog.keys_of(&action).is_empty() || !one.keys_of(&action).is_empty(), "{id}: {action} has no key");
+            }
+            for (code, action) in [("Escape", "clear_focus"), ("Enter", "activate_focused_item"), ("Space", "play_pause"), ("KeyJ", "shuttle_back"), ("KeyK", "shuttle_stop"), ("KeyL", "shuttle_forward")] {
+                let event = ShortcutEvent { key: Some(code.into()), ..ShortcutEvent::code(code) };
+                assert_eq!(one.action_ids_for_event("storyboard", &event), [action], "{id}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_letter_is_the_one_printed_on_the_key() {
+        let catalog = catalog();
+        // Ctrl+Z on a Croatian keyboard: the key says Z and stands where the American one has Y.
+        let event = egui::Event::Key { key: egui::Key::Z, physical_key: Some(egui::Key::Y), pressed: true, repeat: false, modifiers: egui::Modifiers::CTRL };
+        let event = egui_event_to_shortcut(&event, false, &mut TabHold { down: false, used: false }).unwrap();
+        assert_eq!(catalog.action_ids_for_event("storyboard", &event), ["undo_object"]);
+        // A sign keeps its place: Š is the American [.
+        let event = egui::Event::Key { key: egui::Key::OpenBracket, physical_key: Some(egui::Key::OpenBracket), pressed: true, repeat: false, modifiers: Default::default() };
+        assert_eq!(egui_event_to_shortcut(&event, false, &mut TabHold { down: false, used: false }).unwrap().code.as_deref(), Some("BracketLeft"));
     }
 }

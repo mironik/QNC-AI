@@ -27,6 +27,11 @@ pub trait ShellDesktopApp {
         qnc_board::show_surface_in_frame(ui, frame, |ui| self.show_desktop(ctx, ui));
     }
 
+    /// How large the form is when it floats over another in the desktop; `None`: it is one worked in.
+    fn panel_size(&self) -> Option<egui::Vec2> {
+        None
+    }
+
     /// Display-only text from the active surface, never a workflow payload.
     fn footer_status(&self) -> Option<&str> {
         None

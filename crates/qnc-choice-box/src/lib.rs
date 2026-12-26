@@ -9,8 +9,12 @@ use eframe::egui::{self, Align2, RichText, ScrollArea, Stroke, Vec2};
 pub const MODULE_ID: &str = "qnc.module.choice-box";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const WIDTH: f32 = 560.0;
-const ITEMS_HEIGHT: f32 = 160.0;
+fn style_width() -> f32 {
+    qnc_style::size("choice_box.width")
+}
+fn style_items_height() -> f32 {
+    qnc_style::size("choice_box.items_height")
+}
 
 /// What the box shows and its options (core: `qnc-notice`, docs/99).
 pub use qnc_notice::{Choice, ChoiceOption};
@@ -30,24 +34,24 @@ pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice
         .show(ctx, |ui| {
             egui::Frame::NONE
                 .fill(theme.panel)
-                .stroke(Stroke::new(2.0, theme.focus))
+                .stroke(Stroke::new(qnc_style::size("line.strong"), theme.focus))
                 .corner_radius(6.0)
                 .inner_margin(16.0)
                 .show(ui, |ui| {
-                    ui.set_width(WIDTH);
+                    ui.set_width(style_width());
                     ui.label(RichText::new(&choice.title).color(theme.text).size(theme.font_ui + 4.0).strong());
-                    ui.add_space(8.0);
+                    ui.add_space(qnc_style::size("space.normal"));
                     ui.label(RichText::new(&choice.message).color(theme.text).size(theme.font_ui));
                     if !choice.items.is_empty() {
-                        ui.add_space(6.0);
-                        ScrollArea::vertical().max_height(ITEMS_HEIGHT).show(ui, |ui| {
+                        ui.add_space(qnc_style::size("space.small"));
+                        ScrollArea::vertical().max_height(style_items_height()).show(ui, |ui| {
                             for item in &choice.items {
                                 ui.label(RichText::new(item).color(theme.text_muted).size(theme.font_ui));
                             }
                         });
                     }
                     if !choice.solution.is_empty() {
-                        ui.add_space(8.0);
+                        ui.add_space(qnc_style::size("space.normal"));
                         ui.label(RichText::new(&choice.solution).color(theme.text).size(theme.font_ui));
                     }
                     // The fields the user writes in (user 2026-11-19: the name and the role of who
@@ -63,10 +67,10 @@ pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice
                     values.resize(choice.fields.len(), String::new());
                     let mut entered = false;
                     for (index, field) in choice.fields.iter().enumerate() {
-                        ui.add_space(8.0);
+                        ui.add_space(qnc_style::size("space.normal"));
                         ui.label(RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui));
                         let id = egui::Id::new(("qnc_choice_box_field", index));
-                        let response = ui.add(qnc_ui_kit::row_field(&mut values[index], WIDTH, theme.chrome_control_height).id(id));
+                        let response = ui.add(qnc_ui_kit::row_field(&mut values[index], style_width(), theme.chrome_control_height).id(id));
                         if index == 0 && !opened {
                             response.request_focus();
                         }
@@ -96,7 +100,7 @@ pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice
                     if entered {
                         chosen = choice.options.iter().find(|option| option.strong).map(with_fields);
                     }
-                    ui.add_space(12.0);
+                    ui.add_space(qnc_style::size("space.wider"));
                     // Many options (the groups of a shot) wrap onto more lines.
                     ui.horizontal_wrapped(|ui| {
                         for option in &choice.options {

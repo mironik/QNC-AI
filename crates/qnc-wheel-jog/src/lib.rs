@@ -98,7 +98,7 @@ pub fn take(ui: &Ui, rect: Rect, key: egui::Id) -> Option<Wheel> {
         ctx.data_mut(|data| data.remove::<bool>(right_wheel_key()));
     }
     let mut pending: Pending = ctx.data(|data| data.get_temp(key)).unwrap_or_default();
-    let over = ctx.pointer_hover_pos().is_some_and(|at| rect.contains(at));
+    let over = ui.rect_contains_pointer(rect);
     if over {
         let events = ctx.input(|input| input.events.clone());
         // The right mouse button is Ctrl (user 2026-10-17): the wheel turned with it held is

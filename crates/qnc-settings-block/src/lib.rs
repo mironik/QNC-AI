@@ -19,7 +19,9 @@ use qnc_settings_rows::PanelMetrics;
 use qnc_wizard_text::text;
 
 /// The room a scrolled list leaves its scroll bar.
-const SCROLL_BAR: f32 = 16.0;
+fn style_scroll_bar() -> f32 {
+    qnc_style::size("settings_block.scroll_bar")
+}
 
 /// What draws a settings block: the Settings form's measures, the theme and the width.
 #[derive(Clone, Copy)]
@@ -68,6 +70,16 @@ impl Row<'_> {
         check(ui, on, words, self.metrics, self.theme, self.theme.text_muted)
     }
 
+    /// Words of the row, cut where the field ends (whole under the pointer).
+    pub fn words(&self, ui: &mut egui::Ui, words: &str) {
+        ui.add(egui::Label::new(RichText::new(words).size(self.metrics.label_font_size).color(self.theme.text)).truncate());
+    }
+
+    /// A plain button in the row's field.
+    pub fn action(&self, ui: &mut egui::Ui, words: &str) -> bool {
+        qnc_settings_rows::action_btn(ui, words, self.theme).clicked()
+    }
+
     /// The room between two controls of the row.
     pub fn gap(&self, ui: &egui::Ui) -> f32 {
         ui.spacing().item_spacing.x
@@ -103,7 +115,7 @@ impl<'a> Pen<'a> {
 
     /// The same pen for the rows of a list that scrolls (its scroll bar has its room).
     pub fn listed(&self) -> Self {
-        Self { width: self.width - SCROLL_BAR, ..*self }
+        Self { width: self.width - style_scroll_bar(), ..*self }
     }
 
     /// The tab of the style: what is in a group stands this far right of the group's title (user
@@ -293,7 +305,7 @@ impl<'a> Pen<'a> {
             }
         });
         let (y, x0) = (ui.cursor().top(), ui.min_rect().left());
-        ui.painter().hline(egui::Rangef::new(x0, x0 + self.width), y, egui::Stroke::new(1.0, self.theme.border));
+        ui.painter().hline(egui::Rangef::new(x0, x0 + self.width), y, egui::Stroke::new(qnc_style::size("line.thin"), self.theme.border));
         clicked
     }
 
@@ -301,7 +313,7 @@ impl<'a> Pen<'a> {
     pub fn menu_rule(&self, ui: &mut egui::Ui) {
         ui.add_space(self.metrics.section_gap);
         let (y, x0) = (ui.cursor().top(), ui.min_rect().left());
-        ui.painter().hline(egui::Rangef::new(x0, x0 + self.width), y, egui::Stroke::new(1.0, self.theme.border));
+        ui.painter().hline(egui::Rangef::new(x0, x0 + self.width), y, egui::Stroke::new(qnc_style::size("line.thin"), self.theme.border));
         ui.add_space(self.metrics.section_gap);
     }
 

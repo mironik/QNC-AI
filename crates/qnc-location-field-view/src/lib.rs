@@ -65,11 +65,11 @@ pub fn show_browser(
     };
     let words = BrowserLabels { sources: labels.sources, up: labels.up, disks: labels.disks, empty_folder: labels.empty_folder, loading: "" };
     let style = BrowserStyle { disabled: theme.text_muted.linear_multiply(0.55), ..BrowserStyle::from_theme(theme) };
-    ui.add_space(6.0);
+    ui.add_space(qnc_style::size("space.small"));
     if let Some(action) = qnc_dir_browser_panel::show(ui, input, &words, &style) {
         return Some(BrowserAnswer::Browser(action));
     }
-    ui.add_space(8.0);
+    ui.add_space(qnc_style::size("space.normal"));
     let bar = qnc_ui_kit::FormActionBarStyle::new(theme.text, theme.accent, theme.border, theme.font_ui, theme.chrome_control_height);
     let pressed = qnc_ui_kit::show_form_action_bar(ui, &bar, labels.confirm, field.can_confirm(), labels.cancel);
     if pressed.cancel_clicked {

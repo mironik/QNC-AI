@@ -72,7 +72,7 @@ fn encode(operation: &Operation) -> Result<Value> {
 }
 
 fn wrong() -> String {
-    "Neispravan odgovor artefakata.".into()
+    "Invalid answer of the artifacts.".into()
 }
 
 /// Reads of the artifacts of the active project: a read-only client of its database.

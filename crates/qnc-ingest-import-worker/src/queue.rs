@@ -150,7 +150,7 @@ impl ImportQueue for TransportQueue {
             .map_err(|e| e)?;
         match self.wait(&key)? {
             ContentWriteData::Claimed(clip) => Ok(clip.map(|c| *c)),
-            _ => Err("Neispravan claim odgovor.".into()),
+            _ => Err("Invalid claim answer.".into()),
         }
     }
 

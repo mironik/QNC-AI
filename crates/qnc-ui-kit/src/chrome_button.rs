@@ -19,7 +19,7 @@ pub fn chrome_button(ui: &mut Ui, text: &str, enabled: bool, on: bool, style: Ch
         enabled,
         Button::new(RichText::new(text).color(colour))
             .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, border))
+            .stroke(Stroke::new(qnc_style::size("line.thin"), border))
             .corner_radius(CornerRadius::same(0))
             .min_size(Vec2::new(0.0, style.height)),
     );
@@ -33,7 +33,7 @@ pub fn strong_button(ui: &mut Ui, text: &str, enabled: bool, fill: Color32, heig
         enabled,
         Button::new(RichText::new(text).color(colour).strong())
             .fill(fill)
-            .stroke(frame.map_or(Stroke::new(0.0, Color32::TRANSPARENT), |frame| Stroke::new(1.0, frame)))
+            .stroke(frame.map_or(Stroke::new(0.0, Color32::TRANSPARENT), |frame| Stroke::new(qnc_style::size("line.thin"), frame)))
             .corner_radius(CornerRadius::same(0))
             .min_size(Vec2::new(0.0, height)),
     );
@@ -75,7 +75,7 @@ pub fn look_button(ui: &mut Ui, text: &str, enabled: bool, mut look: ButtonLook)
     }
     let mut button = Button::new(rich).fill(look.fill).min_size(look.min_size);
     if let Some(border) = look.border {
-        button = button.stroke(Stroke::new(1.0, border));
+        button = button.stroke(Stroke::new(qnc_style::size("line.thin"), border));
     }
     if look.square {
         button = button.corner_radius(CornerRadius::same(0));
@@ -101,7 +101,7 @@ pub fn sized_button(text: impl Into<egui::WidgetText>, size: Vec2) -> Button<'st
 pub fn framed_button(text: impl Into<egui::WidgetText>, size: Vec2, fill: Color32, border: Option<Color32>, square: bool) -> Button<'static> {
     let mut button = Button::new(text).fill(fill).min_size(size);
     if let Some(border) = border {
-        button = button.stroke(Stroke::new(1.0, border));
+        button = button.stroke(Stroke::new(qnc_style::size("line.thin"), border));
     }
     if square {
         button = button.corner_radius(CornerRadius::same(0));

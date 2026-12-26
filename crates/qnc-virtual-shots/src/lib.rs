@@ -200,7 +200,7 @@ fn encode(operation: &Operation) -> Result<Value> {
 }
 
 fn wrong() -> String {
-    "Neispravan odgovor virtualnih kadrova.".into()
+    "Invalid answer of the statements.".into()
 }
 
 fn read(target: &ProjectDbTarget, operation: &Operation) -> Result<Vec<ShortClip>> {

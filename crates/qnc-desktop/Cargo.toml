@@ -2,9 +2,10 @@
 name = "qnc-desktop"
 version = "0.1.0"
 edition = "2021"
-description = "QNC desktop block: the shell layout model, the surfaces of the registered applications, their activation, the head with the roles and steps, one layout with the active surface over the footer"
+description = "QNC desktop block: the shell layout model, the surfaces of the registered applications, their activation and navigation, one layout with the active surface over the footer"
 
 [dependencies]
+qnc-style = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 qnc-theme-styles = { workspace = true }
 qnc-ui-text = { workspace = true }
@@ -13,9 +14,6 @@ qnc-app-registry = { workspace = true }
 qnc-board = { workspace = true }
 qnc-contracts = { workspace = true }
 qnc-desktop-tabs = { workspace = true }
-qnc-desktop-head = { workspace = true }
-qnc-title-bar = { workspace = true }
-qnc-ai-open = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
 qnc-program-output = { workspace = true }
 qnc-project-close = { workspace = true }

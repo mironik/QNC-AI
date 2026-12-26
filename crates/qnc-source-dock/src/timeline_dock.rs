@@ -162,7 +162,7 @@ pub fn show_chrome_row(
         ui.painter().hline(
             rect.x_range(),
             rect.bottom() - 0.5,
-            Stroke::new(1.0, style.border),
+            Stroke::new(qnc_style::size("line.thin"), style.border),
         );
     }
     let inner = Rect::from_min_max(
@@ -217,7 +217,7 @@ pub fn show_timeline_dock_with(
     ui.painter().rect_filled(rect, 0.0, style.fill);
     ui.painter().line_segment(
         [rect.left_top(), rect.right_top()],
-        Stroke::new(1.0, style.border),
+        Stroke::new(qnc_style::size("line.thin"), style.border),
     );
     let inner = Rect::from_min_max(
         egui::pos2(rect.left() + 8.0, rect.top()),
@@ -243,7 +243,7 @@ pub fn show_timeline_dock_with(
                 .strong()
                 .size(style.font_ui),
         );
-        ui.add_space(10.0);
+        ui.add_space(qnc_style::size("space.wide"));
         // The timecode of the clip's start, of the playhead, of the clip's end, and the duration
         // of the part chosen (IN to OUT) last (user 2026-11-13: "iza naziva klipa TC početka
         // cijelog klipa, zatim TC playholdera, krajnji TC i iza njega trajanje"; "na kraju samo

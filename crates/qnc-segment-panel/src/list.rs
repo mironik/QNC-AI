@@ -27,9 +27,9 @@ pub fn show_segment_list(
             for row in &segments.parts {
                 let mut buttons: Option<egui::Rect> = None;
                 let stroke = if row.selected {
-                    egui::Stroke::new(2.0, select)
+                    egui::Stroke::new(qnc_style::size("line.strong"), select)
                 } else {
-                    egui::Stroke::new(1.0, theme.border)
+                    egui::Stroke::new(qnc_style::size("line.thin"), theme.border)
                 };
                 let response = egui::Frame::NONE
                     .stroke(stroke)
@@ -68,7 +68,7 @@ pub fn show_segment_list(
                 // swallow Del, Down and Up. A click on it away from them selects it.
                 let pointer = ui.input(|i| i.pointer.interact_pos());
                 let on_row = pointer.is_some_and(|pos| {
-                    response.rect.contains(pos) && !buttons.is_some_and(|b| b.contains(pos))
+                    ui.rect_contains_pointer(response.rect) && !buttons.is_some_and(|b| b.contains(pos))
                 });
                 if row.active
                     && on_row
@@ -77,7 +77,7 @@ pub fn show_segment_list(
                 {
                     command = Some(("segment_select", row.segment_id.clone()));
                 }
-                ui.add_space(6.0);
+                ui.add_space(qnc_style::size("space.small"));
             }
         });
     // The row's segment is the target; the panel is the segment panel's (user 2026-10-18).

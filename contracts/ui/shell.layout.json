@@ -15,50 +15,11 @@
   ],
   "application_tabs": ["project", "ingest", "media_assist", "storyboard"],
   "shell_metrics": {
-    "footer_height": 36.0,
-    "workspace_status_height": 22.0,
     "host_gate_top_chrome_only": true,
     "workspace_footer_columns": 3,
     "footer_tab_alignment": "center",
     "theme_picker_alignment": "footer_left",
     "close_project_alignment": "footer_right"
-  },
-  "theme_metrics": {
-    "font_ui": 14.0,
-    "font_timecode": 13.0,
-    "chrome_row_height": 28.0,
-    "chrome_pad_x": 8,
-    "chrome_pad_y": 2,
-    "chrome_control_height": 24.0
-  },
-  "colors": {
-    "bg": [15, 16, 18],
-    "surface": [23, 24, 27],
-    "raised": [32, 34, 38],
-    "border": [38, 40, 44],
-    "text": [237, 237, 237],
-    "muted": [138, 139, 143],
-    "accent": [200, 201, 204],
-    "focus": [154, 155, 160],
-    "media": {
-      "lane": [36, 38, 43],
-      "wave": [128, 130, 137],
-      "wave_zoom": [140, 142, 149],
-      "timeline_focus": [237, 237, 237],
-      "lane_taken": [237, 237, 237],
-      "meter": [[128, 160, 140], [200, 184, 120], [214, 82, 74]],
-      "dot_ready": [138, 139, 143],
-      "dot_original_ready": [200, 201, 204],
-      "dot_pending": [70, 72, 76],
-      "dot_error": [214, 82, 74],
-      "check_on": [237, 237, 237],
-      "level_marks": [[0, 0, 0, 0], [0, 0, 0, 0], [214, 82, 74, 40]],
-      "level_curve": [150, 152, 158],
-      "wave_amplitude": true,
-      "lane_divider": [23, 24, 27],
-      "lane_quiet": true,
-      "press_feedback": true
-    }
   },
   "forbidden_changes_without_approval": [
     "redesign",

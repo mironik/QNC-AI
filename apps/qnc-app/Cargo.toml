@@ -14,9 +14,6 @@ qnc-decoder-catalog = { workspace = true }
 eframe = { workspace = true }
 qnc-app-registry = { workspace = true }
 qnc-desktop = { workspace = true }
-qnc-desktop-tabs = { workspace = true }
-qnc-form-window = { workspace = true }
-qnc-ai-open = { workspace = true }
 qnc-ingest-desktop-adapter = { workspace = true }
 qnc-media-assist-audio-ai-desktop-adapter = { workspace = true }
 qnc-story-desktop-adapter = { workspace = true }

@@ -11,11 +11,19 @@ pub const MODULE_ID: &str = "qnc.module.alert";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 
-const TEXT_SIZE: f32 = 20.0;
-const PAD: Vec2 = Vec2::new(22.0, 12.0);
-const TOP: f32 = 48.0;
+fn style_text_size() -> f32 {
+    qnc_style::size("alert.text_size")
+}
+fn style_pad() -> Vec2 {
+    Vec2::new(qnc_style::size("alert.pad_x"), qnc_style::size("alert.pad_y"))
+}
+fn style_top() -> f32 {
+    qnc_style::size("alert.top")
+}
 /// The share of the screen width the band may take.
-const SCREEN_SHARE: f32 = 0.8;
+fn style_screen_share() -> f32 {
+    qnc_style::size("alert.screen_share")
+}
 
 /// The warning and how long it is shown (core: `qnc-notice`, docs/99).
 pub use qnc_notice::{Alert, SHOWN};
@@ -30,17 +38,17 @@ pub fn show(ctx: &egui::Context, alert: Option<&Alert>, fill: Color32, text: Col
     }
     ctx.request_repaint_after(SHOWN.saturating_sub(now.saturating_duration_since(alert.raised)));
     let screen = ctx.screen_rect();
-    let wrap = screen.width() * SCREEN_SHARE - 2.0 * PAD.x;
+    let wrap = screen.width() * style_screen_share() - 2.0 * style_pad().x;
     egui::Area::new(egui::Id::new("qnc_alert"))
         .order(egui::Order::Tooltip)
-        .anchor(Align2::CENTER_TOP, Vec2::new(0.0, TOP))
+        .anchor(Align2::CENTER_TOP, Vec2::new(0.0, style_top()))
         .interactable(false)
         .show(ctx, |ui| {
-            let galley = ui.painter().layout(alert.text.clone(), FontId::proportional(TEXT_SIZE), text, wrap.max(80.0));
-            let (rect, _) = ui.allocate_exact_size(galley.size() + 2.0 * PAD, Sense::hover());
+            let galley = ui.painter().layout(alert.text.clone(), FontId::proportional(style_text_size()), text, wrap.max(80.0));
+            let (rect, _) = ui.allocate_exact_size(galley.size() + 2.0 * style_pad(), Sense::hover());
             ui.painter().rect_filled(rect, 6.0, fill);
-            ui.painter().rect_stroke(rect, 6.0, Stroke::new(2.0, text), StrokeKind::Inside);
-            ui.painter().galley(rect.min + PAD, galley, text);
+            ui.painter().rect_stroke(rect, 6.0, Stroke::new(qnc_style::size("line.strong"), text), StrokeKind::Inside);
+            ui.painter().galley(rect.min + style_pad(), galley, text);
         });
 }
 

@@ -1,0 +1,10 @@
+[package]
+name = "qnc-float-panels"
+version = "0.1.0"
+edition = "2021"
+description = "QNC public passive UI component: the panels of a form float inside the desktop; the user moves, resizes and stacks them, and their places are part of the user's style"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-board = { workspace = true }
+qnc-style = { workspace = true }

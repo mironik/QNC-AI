@@ -107,9 +107,13 @@ qnc-db-contract = { path = "crates/qnc-db-contract" }
 qnc-decoder-catalog = { path = "crates/qnc-decoder-catalog" }
 qnc-decoder-jobs = { path = "crates/qnc-decoder-jobs" }
 qnc-desktop-theme = { path = "crates/qnc-desktop-theme" }
+qnc-float-panels = { path = "crates/qnc-float-panels" }
+qnc-style = { path = "crates/qnc-style" }
+qnc-style-view = { path = "crates/qnc-style-view" }
 qnc-dev-diagnostics = { path = "crates/qnc-dev-diagnostics" }
 qnc-user-settings = { path = "crates/qnc-user-settings" }
 qnc-user-settings-view = { path = "crates/qnc-user-settings-view" }
+qnc-keyboard-view = { path = "crates/qnc-keyboard-view" }
 qnc-edit-habits = { path = "crates/qnc-edit-habits" }
 qnc-edit-habits-view = { path = "crates/qnc-edit-habits-view" }
 qnc-dir-browse-jobs = { path = "crates/qnc-dir-browse-jobs" }
@@ -413,8 +417,8 @@ qnc-ctc-align = { path = "crates/qnc-ctc-align" }
 qnc-desktop-entry = { path = "crates/qnc-desktop-entry" }
 qnc-desktop-tabs = { path = "crates/qnc-desktop-tabs" }
 qnc-desk-navigation = { path = "crates/qnc-desk-navigation" }
+qnc-desk-forms = { path = "crates/qnc-desk-forms" }
 qnc-desk-place = { path = "crates/qnc-desk-place" }
-qnc-desktop-head = { path = "crates/qnc-desktop-head" }
 qnc-desktop = { path = "crates/qnc-desktop" }
 qnc-fcp7-xml = { path = "crates/qnc-fcp7-xml" }
 qnc-florence2 = { path = "crates/qnc-florence2" }

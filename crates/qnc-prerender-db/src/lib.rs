@@ -77,7 +77,7 @@ fn encode(operation: &Operation) -> Result<Value> {
 }
 
 fn wrong() -> String {
-    "Neispravan odgovor prerendera.".into()
+    "Invalid answer of the prerender.".into()
 }
 
 /// Reads of the rendered units of the active project: a read-only client of its database.

@@ -4,35 +4,45 @@
 //! caller turns each id into its own intent.
 
 use eframe::egui;
-use qnc_keyboard_shortcut::ShortcutCatalog;
+use std::sync::Arc;
+
+use qnc_key_preset::Chosen;
+use qnc_keyboard_shortcut::{KeyLayout, ShortcutCatalog};
 
 /// The catalog scope of the source timeline: its keys are its own on every form.
 pub use qnc_timeline_model::SOURCE_TIMELINE_SCOPE;
 
-/// The preset the active project chose, read in the background once per process (the QNC
-/// root of this process; none without one).
-fn project_preset() -> Option<String> {
+/// What the keys follow (a preset, or the user's own layout), read in the background once per process
+/// (the QNC root of this process; none without one).
+fn followed() -> Option<Chosen> {
     static WATCHER: std::sync::OnceLock<Option<qnc_key_preset::KeyPresetWatcher>> =
         std::sync::OnceLock::new();
     WATCHER
         .get_or_init(|| qnc_dev_diagnostics::locate_qnc_root().map(qnc_key_preset::KeyPresetWatcher::start))
         .as_ref()?
-        .preset()
+        .chosen()
 }
 
-/// The catalog with the preset the project chose (Project, Advanced), kept between frames;
-/// `None` when that is the catalog's own preset or the catalog does not have it.
-fn in_preset(ctx: &egui::Context, catalog: &ShortcutCatalog, preset: Option<&str>) -> Option<std::sync::Arc<ShortcutCatalog>> {
-    let preset = preset.filter(|id| *id != catalog.active_preset && catalog.presets.contains_key(*id))?;
-    let id = egui::Id::new(("qnc-key-intents-preset", preset));
-    Some(ctx.data_mut(|data| {
-        data.get_temp_mut_or_insert_with(id, || {
-            let mut chosen = catalog.clone();
-            chosen.active_preset = preset.to_string();
-            std::sync::Arc::new(chosen)
-        })
-        .clone()
-    }))
+/// The catalog with the keys `chosen` says, kept between frames until the choice or the layout
+/// changes; `None` when they are the catalog's own.
+fn in_layout(ctx: &egui::Context, catalog: &ShortcutCatalog, chosen: Option<Chosen>) -> Option<Arc<ShortcutCatalog>> {
+    let chosen = chosen.filter(|chosen| !matches!(chosen, Chosen::Preset(id) if *id == catalog.active_preset))?;
+    let id = egui::Id::new("qnc-key-intents-layout");
+    if let Some((kept, made)) = ctx.data(|data| data.get_temp::<(Chosen, Option<Arc<ShortcutCatalog>>)>(id)) {
+        if kept == chosen {
+            return made;
+        }
+    }
+    let made = match &chosen {
+        Chosen::Preset(id) => catalog.presets.contains_key(id).then(|| ShortcutCatalog { active_preset: id.clone(), ..catalog.clone() }),
+        Chosen::Layout { id, text } => KeyLayout::from_json(id, text)
+            .and_then(|layout| catalog.with_layout(&layout))
+            .map_err(|error| qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("keyboard layout: {error}")))
+            .ok(),
+    }
+    .map(Arc::new);
+    ctx.data_mut(|data| data.insert_temp(id, (chosen, made.clone())));
+    made
 }
 
 /// The action ids of this frame's keys, in order: first every press of `play_action`
@@ -61,8 +71,7 @@ pub fn action_ids_in(
     play_action: &str,
 ) -> Vec<String> {
     qnc_key_focus::keep_keys(ctx); // a focused button would take every key (Tab, Space, I/O)
-    let preset = project_preset();
-    let chosen = in_preset(ctx, catalog, preset.as_deref());
+    let chosen = in_layout(ctx, catalog, followed());
     let catalog = chosen.as_deref().unwrap_or(catalog);
     let mut ids = Vec::new();
     if let Some(first) = scopes.first() {
@@ -96,10 +105,13 @@ mod preset_tests {
     fn the_keys_follow_the_preset_the_project_chose() {
         let catalog = ShortcutCatalog::from_json_str(include_str!("../../../contracts/qnc-keyboard-shortcuts.json")).unwrap();
         let ctx = egui::Context::default();
-        let chosen = in_preset(&ctx, &catalog, Some("resolve")).unwrap();
-        assert_eq!(chosen.active_preset, "resolve");
-        assert!(in_preset(&ctx, &catalog, Some(&catalog.active_preset)).is_none(), "the catalog's own preset");
-        assert!(in_preset(&ctx, &catalog, Some("no-such-preset")).is_none(), "an unknown preset keeps the catalog");
-        assert!(in_preset(&ctx, &catalog, None).is_none());
+        let preset = |id: &str| in_layout(&ctx, &catalog, Some(Chosen::Preset(id.into())));
+        assert_eq!(preset("resolve").unwrap().active_preset, "resolve");
+        assert!(preset(&catalog.active_preset).is_none(), "the catalog's own preset");
+        assert!(preset("no-such-preset").is_none(), "an unknown preset keeps the catalog");
+        assert!(in_layout(&ctx, &catalog, None).is_none());
+        let layout = |key: &str| Chosen::Layout { id: "own-x".into(), text: format!(r#"{{"name":"X","base":"resolve","keys":{{"mark_in":[{{"code":"{key}"}}]}}}}"#) };
+        let reads = |key: &str| in_layout(&ctx, &catalog, Some(layout(key))).unwrap().keys_of("mark_in")[0].display();
+        assert_eq!((reads("KeyQ"), reads("KeyX")), ("Q".to_string(), "X".to_string()), "a changed layout holds at once");
     }
 }

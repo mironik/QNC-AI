@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public passive panel: the transcript of the clip on the preview, line by line with every word; the word said at the playhead lit, a click on a word asks the playhead there; it paints only"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-action-event = { workspace = true }
 qnc-desktop-theme = { workspace = true }

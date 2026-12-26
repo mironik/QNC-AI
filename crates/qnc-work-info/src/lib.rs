@@ -14,9 +14,13 @@ use qnc_wizard_text::{fill, text};
 use qnc_work_progress::{Follower, Progress};
 
 /// How wide the open box is.
-const WIDTH: f32 = 470.0;
+fn style_width() -> f32 {
+    qnc_style::size("work_info.width")
+}
 /// How wide the chip in the header is.
-const CHIP: f32 = 230.0;
+fn style_chip() -> f32 {
+    qnc_style::size("work_info.chip")
+}
 
 pub struct WorkInfo {
     root: PathBuf,
@@ -46,21 +50,21 @@ impl WorkInfo {
         if !self.minimized {
             return 0.0;
         }
-        let rect = Rect::from_min_max(egui::pos2(space.right() - CHIP, space.top() + 5.0), egui::pos2(space.right() - 8.0, space.bottom() - 5.0));
+        let rect = Rect::from_min_max(egui::pos2(space.right() - style_chip(), space.top() + 5.0), egui::pos2(space.right() - 8.0, space.bottom() - 5.0));
         let response = ui.interact(rect, egui::Id::new("qnc-work-info-chip"), Sense::click()).on_hover_text(text("work.restore"));
         let visuals = ui.visuals().clone();
         let fill_colour = if response.hovered() { visuals.widgets.hovered.weak_bg_fill } else { visuals.widgets.inactive.weak_bg_fill };
         ui.painter().rect_filled(rect, 3.0, fill_colour);
         let share = share_done(&progress);
         let line = format!("{}  {:.0} %", text("work.title"), share * 100.0);
-        ui.painter().text(rect.left_center() + egui::vec2(8.0, -3.0), egui::Align2::LEFT_CENTER, line, egui::FontId::proportional(13.0), visuals.text_color());
+        ui.painter().text(rect.left_center() + egui::vec2(8.0, -3.0), egui::Align2::LEFT_CENTER, line, egui::FontId::proportional(qnc_style::size("text.label")), visuals.text_color());
         let bar = Rect::from_min_max(egui::pos2(rect.left() + 8.0, rect.bottom() - 6.0), egui::pos2(rect.right() - 8.0, rect.bottom() - 3.0));
         ui.painter().rect_filled(bar, 1.0, visuals.extreme_bg_color);
         ui.painter().rect_filled(Rect::from_min_max(bar.min, egui::pos2(bar.left() + bar.width() * share, bar.bottom())), 1.0, visuals.selection.bg_fill);
         if response.clicked() {
             self.minimized = false;
         }
-        CHIP
+        style_chip()
     }
 
     /// The open box under the header (`top`, the header's bottom), at the window's right.
@@ -74,7 +78,7 @@ impl WorkInfo {
         let mut minimize = false;
         egui::Area::new(egui::Id::new("qnc-work-info"))
             .order(egui::Order::Foreground)
-            .fixed_pos(egui::pos2(right - WIDTH - 8.0, top + 8.0))
+            .fixed_pos(egui::pos2(right - style_width() - 8.0, top + 8.0))
             .show(ctx, |ui| {
                 let visuals = ui.visuals().clone();
                 egui::Frame::new()
@@ -83,7 +87,7 @@ impl WorkInfo {
                     .corner_radius(4.0)
                     .inner_margin(egui::Margin::same(12))
                     .show(ui, |ui| {
-                        ui.set_width(WIDTH - 24.0);
+                        ui.set_width(style_width() - 24.0);
                         let ink = visuals.text_color();
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(text("work.title")).color(ink).strong());
@@ -92,10 +96,10 @@ impl WorkInfo {
                             });
                         });
                         ui.label(RichText::new(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])).color(ink));
-                        ui.add_space(8.0);
+                        ui.add_space(qnc_style::size("space.normal"));
                         stop = qnc_work_progress_view::bars(ui, &progress, ink, &|_| None);
                         if progress.failed > 0 {
-                            ui.add_space(6.0);
+                            ui.add_space(qnc_style::size("space.small"));
                             ui.label(RichText::new(fill("card_ingest.failed", &[("failed", &progress.failed.to_string())])).color(visuals.error_fg_color));
                         }
                     });

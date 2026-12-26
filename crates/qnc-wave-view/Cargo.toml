@@ -5,6 +5,7 @@ edition = "2021"
 description = "Passive public waveform UI painter for QNC"
 
 [dependencies]
+qnc-style = { workspace = true }
 qnc-gain = { workspace = true }
 eframe = { workspace = true }
 

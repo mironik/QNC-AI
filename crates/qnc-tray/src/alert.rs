@@ -4,6 +4,7 @@
 //! activated: a program in the tray may not bring a window to the front (Windows showed its own
 //! message box minimised), but a topmost window that does not take the keyboard is shown at once.
 
+use crate::look::{colour, size};
 use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect, InvalidateRect, SelectObject, SetBkMode,
@@ -16,25 +17,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SM_CYSCREEN, SW_SHOWNOACTIVATE, WM_DESTROY, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-const WIDTH: i32 = 560;
-const HEIGHT: i32 = 240;
-const BAND: i32 = 8;
-const MARGIN: i32 = 24;
-const BUTTON_W: i32 = 120;
-const BUTTON_H: i32 = 34;
 
-/// QNC-AI shell colours (`contracts/ui/shell.layout.json`, the clean palette): surface, raised, border, text, and
-/// QNC's danger red.
+/// A colour as the system takes it; the colours are the one look's (`look.rs`).
 fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
     u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16)
 }
-const SURFACE: (u8, u8, u8) = (23, 24, 27);
-const RAISED: (u8, u8, u8) = (32, 34, 38);
-const BORDER: (u8, u8, u8) = (38, 40, 44);
-const TEXT: (u8, u8, u8) = (237, 237, 237);
-const DANGER: (u8, u8, u8) = (220, 38, 38);
-/// What went well: a notice, not an error.
-const DONE: (u8, u8, u8) = (34, 197, 94);
 
 struct Alert {
     title: Vec<u16>,
@@ -50,7 +37,7 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn button() -> RECT {
-    RECT { left: WIDTH - MARGIN - BUTTON_W, top: HEIGHT - MARGIN - BUTTON_H, right: WIDTH - MARGIN, bottom: HEIGHT - MARGIN }
+    RECT { left: size("notice_width") - size("notice_margin") - size("notice_button_width"), top: size("notice_height") - size("notice_margin") - size("notice_button_height"), right: size("notice_width") - size("notice_margin"), bottom: size("notice_height") - size("notice_margin") }
 }
 
 /// The overlays shown now, by the key their caller gave (one per key).
@@ -59,12 +46,12 @@ static SHOWN: std::sync::Mutex<Vec<(String, isize)>> = std::sync::Mutex::new(Vec
 /// Shows the overlay of `key` on its own thread (the caller goes on); OK closes it, and so does
 /// `close(key)`. An overlay of the same key shown before is closed first.
 pub(crate) fn show(key: &str, title: &str, text: &str, ok: &str) {
-    shown(key, title, text, ok, DANGER, None);
+    shown(key, title, text, ok, colour("danger"), None);
 }
 
 /// A notice: the overlay with a green band that closes itself after `close_after` (or on OK).
 pub(crate) fn info(key: &str, title: &str, text: &str, ok: &str, close_after: std::time::Duration) {
-    shown(key, title, text, ok, DONE, Some(close_after));
+    shown(key, title, text, ok, colour("done"), Some(close_after));
 }
 
 fn shown(key: &str, title: &str, text: &str, ok: &str, band: (u8, u8, u8), close_after: Option<std::time::Duration>) {
@@ -102,7 +89,7 @@ fn run(key: String, alert: Alert, close_after: Option<std::time::Duration>) {
         window_class.hCursor = LoadCursorW(std::ptr::null_mut(), IDC_ARROW);
         window_class.lpszClassName = class.as_ptr();
         RegisterClassW(&window_class);
-        let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - WIDTH) / 2, (GetSystemMetrics(SM_CYSCREEN) - HEIGHT) / 2);
+        let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - size("notice_width")) / 2, (GetSystemMetrics(SM_CYSCREEN) - size("notice_height")) / 2);
         let window = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             class.as_ptr(),
@@ -110,8 +97,8 @@ fn run(key: String, alert: Alert, close_after: Option<std::time::Duration>) {
             WS_POPUP,
             x,
             y,
-            WIDTH,
-            HEIGHT,
+            size("notice_width"),
+            size("notice_height"),
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             instance,
@@ -145,8 +132,8 @@ fn inside(rect: &RECT, lparam: LPARAM) -> bool {
     x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
 }
 
-unsafe fn fill(dc: windows_sys::Win32::Graphics::Gdi::HDC, rect: &RECT, colour: (u8, u8, u8)) {
-    let brush = CreateSolidBrush(rgb(colour.0, colour.1, colour.2));
+unsafe fn fill(dc: windows_sys::Win32::Graphics::Gdi::HDC, rect: &RECT, with: (u8, u8, u8)) {
+    let brush = CreateSolidBrush(rgb(with.0, with.1, with.2));
     FillRect(dc, rect, brush);
     DeleteObject(brush);
 }
@@ -166,19 +153,19 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, wparam: WPARAM, 
             let mut paint: PAINTSTRUCT = std::mem::zeroed();
             let dc = BeginPaint(window, &mut paint);
             if let Some(alert) = state(window) {
-                let all = RECT { left: 0, top: 0, right: WIDTH, bottom: HEIGHT };
-                fill(dc, &all, SURFACE);
-                fill(dc, &RECT { left: 0, top: 0, right: WIDTH, bottom: BAND }, alert.band);
+                let all = RECT { left: 0, top: 0, right: size("notice_width"), bottom: size("notice_height") };
+                fill(dc, &all, colour("surface"));
+                fill(dc, &RECT { left: 0, top: 0, right: size("notice_width"), bottom: size("notice_band") }, alert.band);
                 let border = CreateSolidBrush(rgb(alert.band.0, alert.band.1, alert.band.2));
                 FrameRect(dc, &all, border);
                 DeleteObject(border);
                 SetBkMode(dc, TRANSPARENT as i32);
-                SetTextColor(dc, rgb(TEXT.0, TEXT.1, TEXT.2));
-                text(dc, &alert.title, RECT { left: MARGIN, top: BAND + 14, right: WIDTH - MARGIN, bottom: BAND + 44 }, 20, true, DT_SINGLELINE);
-                text(dc, &alert.text, RECT { left: MARGIN, top: BAND + 52, right: WIDTH - MARGIN, bottom: HEIGHT - MARGIN - BUTTON_H - 8 }, 16, false, DT_WORDBREAK);
+                SetTextColor(dc, rgb(colour("text").0, colour("text").1, colour("text").2));
+                text(dc, &alert.title, RECT { left: size("notice_margin"), top: size("notice_band") + 14, right: size("notice_width") - size("notice_margin"), bottom: size("notice_band") + 44 }, size("notice_title_size"), true, DT_SINGLELINE);
+                text(dc, &alert.text, RECT { left: size("notice_margin"), top: size("notice_band") + 52, right: size("notice_width") - size("notice_margin"), bottom: size("notice_height") - size("notice_margin") - size("notice_button_height") - 8 }, size("notice_text_size"), false, DT_WORDBREAK);
                 let ok = button();
-                fill(dc, &ok, if alert.hover { BORDER } else { RAISED });
-                let rim = CreateSolidBrush(rgb(BORDER.0, BORDER.1, BORDER.2));
+                fill(dc, &ok, if alert.hover { colour("border") } else { colour("raised") });
+                let rim = CreateSolidBrush(rgb(colour("border").0, colour("border").1, colour("border").2));
                 FrameRect(dc, &ok, rim);
                 DeleteObject(rim);
                 text(dc, &alert.ok, ok, 16, true, DT_SINGLELINE | DT_CENTER | DT_VCENTER);

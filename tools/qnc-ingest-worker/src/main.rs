@@ -34,7 +34,7 @@ fn main() -> ExitCode {
     match run_background(&root) {
         Ok(_) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("pozadinski proces nije uspio: {error}");
+            eprintln!("the background process failed: {error}");
             ExitCode::from(1)
         }
     }

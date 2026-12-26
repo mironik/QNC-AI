@@ -23,4 +23,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 qnc-user-settings-view = { workspace = true }
 qnc-edit-habits-view = { workspace = true }
+qnc-keyboard-shortcut = { workspace = true }
+qnc-keyboard-view = { workspace = true }
+qnc-style-view = { workspace = true }
 qnc-project-blocks = { workspace = true }

@@ -15,8 +15,7 @@ QNC-AI je samostalna aplikacija: AI wizard koji novinara vodi od kartice do expo
   - baza je jedina istina i ona je u QNC-AI-u; dok prica nema projekt, ono sto je procitano s
     kartice je privremeni JSON u `data/cards/`;
   - forma je samo raspored; sve sto radi je u kockama s jednom odgovornoscu;
-  - svaki natpis ima sifru u rjecniku: wizardov u `contracts/wizard-text`, kopiranih kocki u
-    `contracts/text`; engleski je osnovni jezik;
+  - svaki natpis ima sifru u rjecniku jezika (`languages/<jezik>`); engleski je osnovni jezik;
   - testovi, mjerenja i probe nikad ne pisu u stvarni projekt, kartica je samo za citanje;
   - samo Rust, bez Pythona.
 - Projekt koji wizard napravi je obican QNC projekt: QNC ga moze otvoriti.
@@ -69,7 +68,10 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
   mis, touchpad). Svaka radnja koju korisnik pokrece ima tipku. Mis i geste daju se kartom
   (`contracts/input/*.json`), ne kodom panela.
 - AI mogucnost koju projekt nema ne radi ni kroz gumb ni kroz tipku ni kroz katalog.
-- Natpisi su sifre rjecnika; engleski je osnovni jezik.
+- Sucelje je visejezicno (korisnik 2026-12-26): engleski je osnova, uz njega hrvatski, njemacki, francuski, talijanski i
+  spanjolski. Svaki natpis je sifra rjecnika, nikad tekst u kodu ni u ugovoru. Jezik je mapa `languages/<jezik>`, vanjska
+  datoteka koju program cita pri pokretanju; novi jezik dodaje se mapom, bez izmjene koda (`languages/README.md`). Novi
+  tekst dobiva sve jezike te mape. Jezik sucelja bira korisnik; jezik govora (prijepis) je postavka projekta.
 
 ### Tipke i geste (svaki panel isto)
 
@@ -440,7 +442,7 @@ izvedeno; dok nije, forme rade kako su opisane.
   (ne rezu se uvijek na tocki), pa se koliko razmaka uzeti potvrduje testovima na pravom materijalu.
 - Tekst je izravno vezan uz sliku: izbor u tekstu mijenja IN i OUT klipa, a pomaknut IN ili OUT mijenja oznaceni tekst.
 
-### Izgled odvojen od funkcija, korisnik slaze svoj izgled (korisnik 2026-12-26, temelj; nije jos izvedeno)
+### Izgled odvojen od funkcija, korisnik slaze svoj izgled (korisnik 2026-12-26, temelj; sto je izvedeno pise u sljedecem odjeljku)
 
 - Obvezno: izgled i funkcije programa su odvojeni, tako da se sucelje moze mijenjati bez diranja funkcija. Najprije se
   radi sucelje, da se kasnije izmjene svedu na najmanju mjeru.
@@ -456,28 +458,22 @@ izvedeno; dok nije, forme rade kako su opisane.
   Administraciji) dobiva svaki prozor.
 - Sto ekran mora imati pise u `docs/sublimacija.md`; premjestanje panela ne smije ukloniti funkciju.
 
-### Zajednicki desktop (korisnik 2026-12-26: "prije toga trebali bi zajednicki desktop")
+### Desktop, forme, paneli i stil (korisnik 2026-12-26, izvedeno)
 
-- Jedan prozor (`qnc-app`) drzi sve forme. U naslovnoj traci su samo uloge (Novinar, Montazer, Urednik, Lektor, Online);
-  izabrana uloga otvara red svojih koraka, desno je naziv otvorenog projekta (klik otvara projekte).
-- Uloge, koraci i forma svakog koraka su podaci (`contracts/desktop-roles.json`), ne kod. Korak kojeg jos nema je
-  zasivljen. Svaka uloga pamti svoj korak.
-- Prelazak na drugi korak nista ne zatvara: forma ostaje kakva je bila, samo joj player stane.
-- Bez otvorenog projekta otvorena je samo forma projekata. "Zatvori projekt" nista ne brise.
-- Forma koja otvara sljedecu ili zatvara sebe u desktopu to trazi od desktopa (`qnc-ai-open` `hold`, `leave`); novi prozor
-  se ne otvara. Pokrenuta zasebno, forma radi kao prije.
-
-### Desktop nije ni aplikacija ni paneli (korisnik 2026-12-26)
-
-- "Rekao sam da napravimo zajednicki desktop, ne aplikaciju"; "vec si krenuo na panele, to nije desktop". Sto desktop jest,
-  odreduje korisnik; dok ne kaze, na njemu se ne gradi. Prozor koji drzi stare forme (`qnc-app`, odjeljak "Zajednicki
-  desktop") se ne siri.
-- "Organizacija aplikacije je drugacija u QNC-AI, ne radimo kopiju nijedne dosad napravljene verzije; one su samo izvorni
-  primjeri, ne implementacija."
-- Desktop (`qnc-desk`) je prozor s navigacijom i praznom sredinom (korisnik 2026-12-26: "za taj desktop moras omoguciti
-  gornje, donje ili bocne navigacije; to ce korisnik postaviti u postavkama"). Navigacija stoji gore (u naslovnoj traci),
-  dolje, lijevo ili desno; bira se u Postavkama, tab Korisnik, i vrijedi odmah. Stavke su podatak
-  (`contracts/desk-navigation.json`).
+- Desktop je jedan prozor po korijenu; sve forme, i Projekti i Postavke, otvaraju se u njemu ("desktop nema smisla ako se
+  forme otvaraju izvan desktopa"). Program forme samo zamoli desktop da je pokaze. Vlastiti prozor imaju samo tray,
+  njegova pitanja, uvoz kartice i Administracija.
+- Zupcanik Postavki ima samo desktop. Stavke navigacije odreduje korisnik; dok ih ne odredi, navigacija je prazna.
+- U jednoj formi se radi (Ingest, AI Media Assist, Script, Story...), a Postavke i Projekti plutaju iznad nje. Tipke
+  pripadaju formi na koju je zadnje kliknuto.
+- Forma koja pluta ima header s nazivom i krizicem. Panel unutar forme nema header, nego mali kvadratic u kutu za seljenje
+  ("postavke imaju header, jer je to forma.. paneli unutar izjava nemaju jer oni nisu forma nego dio forme").
+- Izgled kao DaVinci Resolve: paneli su priljubljeni, dijeli ih samo tanka tamna linija, bez okvira i zaobljenja. Kvadratic
+  se vidi kad je mis nad panelom, rub kad je mis na rubu. Povucena linija izmedu dva panela mijenja oba.
+- Polozaj, velicina i redoslijed panela dio su stila, zajedno s bojama i mjerama. Stil nije funkcija (tipke su funkcija).
+- Sve boje i mjere su na jednom mjestu, u `style/qnc.style.json` (kocka `qnc-style`); u kodu i ugovorima rasporeda ih nema.
+  Original je zakljucan. Korisnik svoje promjene sprema pod nazivom (`data/users/<korisnik>/styles`), ucitava ih i vraca
+  original (Postavke, Korisnik, Stil; skrivena tocka u svakom prozoru otvara uredivac). Pomaknut panel pamti se sam.
 
 ### Zapis montaze, pregled i XML (korisnik 2026-12-25)
 
@@ -1735,5 +1731,5 @@ Pravilo 2026-12-25 (korisnik: "zadrzao bi jedan klik, i oznacio bi markerom odab
 Ispravak 2026-12-25 (korisnik: "nisi ispravio prikaz,, tekst mora biti u istom red sa UVOZ i brojek koliko od koliko"; zamjenjuje redak ispod trake od istog dana): gigabajti i naziv klipa stoje u redu Uvoz, izmedu trake i broja klipova (`qnc-work-progress-view` `Now`, prije `Under`). Sve trake zavrsavaju prije tog mjesta i ostaju takve i kad tekst nestane, da se stupci ne micu; prozor se odmah prosiri i za najdulji tekst tog klipa ("provjeravam ..."). Provjereno na izoliranoj kopiji baze sa stanjem usred kopiranja: prozor se s 540 prosirio na 851, sve je u jednom redu. Testovi (release) `qnc-work-progress-view`, `qnc-form-look`, `qnc-ai-card-ingest`; za raspored retka nema testa. Prozor je izgraden, na pravom uvozu jos nije vidjen. NIJE mijenjano: najdulji klip se i dalje kopira prvi (pravilo 2026-11-19), pa ostali poslovi cekaju njegov kraj (na ovoj kartici oko 70 s); prijedlog da golemi klip ide zadnji ceka korisnikovu odluku.
 Popravci 2026-12-25 (korisnik: "treba vidjeti gdje je kod ispravniji"; "Prenesi svih sest ... ostatak grane ne diram"): sest popravaka iz grane `claude/hungry-tesla-3f9797` (28. 11.) preneseno je u main. Grana i main krenuli su od istog commita (5c93145); main je 29. 11. nastavljen s novim auditom, a zapisa da je grana odbacena nema. Prije prijenosa testovi grane pusteni su na oba koda: na main je palo svih sest, na grani su svi prosli. (1) `qnc-db-broker` `journaled`: izmjena i njezin commit dnevnika su jedna transakcija (`AUDIT_PLAN.md` B-V1, odluka D-4); dnevnik koji se ne moze dopisati vraca i izmjenu; transakcije modula su savepoint (`qnc-program-db`, `qnc-virtual-shots`; ostali moduli s dnevnikom vec jesu). (2) `qnc-player-frame-transport`: slika procitana iz zajednicke mape provjerava se jos jednom nakon kopije, pa nikad nije pola od dvije. (3) Povijest zooma (`qnc-source-timeline` `zoom.rs`) vraca redak po mjestu u popisu (ne po `id`, koji je 0 dok zapis nije procitan natrag), pokazuje lokalno vrijeme (`qnc-clip-marks` `made_at_local`), a drugi klip ne vidi retke prethodnoga; pravilo C-K3 od 29. 11. ostaje. (4) `qnc-transcript-db` `without_echoes`: od rijeci cute dvaput ostaje ona s vise pisanja (interpunkcija, veliko slovo), i preko granice retka. (5) `qnc-ingest-base` `copy_tables`: mapa s `%` ili `#` u nazivu i dijeljena mapa (`\\?\UNC\`) citaju se ispravno, transakcija kopije je `IMMEDIATE`, greske pragmi idu pozivatelju. (6) `qnc-project-store`: registar se priprema jednom po procesu, predlozak se upisuje samo kad se razlikuje (B-S4). Ostatak grane nije prenesen (popis: `docs/izgubljena-rjesenja.md`). Testovi (release): 34 promijenjene i ovisne kocke; u radnoj mapi 392 prolaze, a 17 (u 6 kocki) pada jer ceka engleski tekst; tih 6 kocki u cistoj kopiji bez postavke jezika prolazi u cijelosti. Conformance 15 kao prije. Uzivo nije provjereno.
 Gradnja 2026-12-25: `qnc-player-runner` (`qnc-broadcast-player`), `qnc-app`, `qnc-story` i `qnc-prerender` moraju se graditi s `--features libav` (`FFMPEG_DIR`); gradnje bez toga (i ona od 25. 12. u 18:46) rade bez ugradenog dekodera i citanja unaprijed, a nista to ne javlja.
-Izvedeno 2026-12-26 (korisnik: "prije toga trebali bi zajednicki desktop"): zajednicki desktop, jedan prozor za sve forme; pravilo u 3a (Zajednicki desktop). Osnova je postojeci `qnc-app` iz QNC-a (kocka `qnc-desktop`), koji vec drzi forme u jednom prozoru. Naslovna traka nosi uloge, ispod nje su koraci izabrane uloge i desno naziv projekta (nova kocka `qnc-desktop-head`; `qnc-title-bar` `show_with`, `qnc-form-window` `run_with_own_bar`). Uloge i koraci su podaci (`contracts/desktop-roles.json`), cita ih `qnc-desktop-tabs`, koja vise ne slaze traku po slijedu aplikacija predloska (pravilo 2026-10-01). Novinar: Uvoz, Izjave, Pisanje, Snimanje, S-Story; Montazer: Uvoz, Materijal, M-Story (jos ga nema), Story; Urednik, Lektor i Online jos nemaju korake. Iz donje trake uklonjeni su tabovi. Forma u desktopu ne otvara drugi program i ne zatvara prozor: `qnc-ai-open` (`hold`, `asked`, `leave`) preda desktopu sto trazi, pa "Idi na Script" mijenja korak, a Odustani od zaglavlja vraca na prethodni; pokrenuta zasebno, forma radi kao prije. Klip otvoren u formi pri povratku se otvara gdje je playhead stajao (`qnc-editorial-application` `set_active`). `iso_root` prima i sifru projekta. Provjereno uzivo na izoliranoj kopiji (baza kartice bez izvornih snimki): svi koraci obje uloge, zaglavlje priloga i odustajanje, povratak na otvoreni klip, zatvaranje projekta; reprodukcija u desktopu NIJE provjerena (kopija nema snimke), ni potvrda zaglavlja (pravi projekt). NIJE izvedeno: tray i dalje otvara zasebne programe (`data/tray-forms.qnctray`); Postavke su zaseban prozor; raspored panela koji korisnik slaze.
-Izvedeno 2026-12-26 (korisnik: "za taj desktop moras omoguciti gornje, donje ili bocne navigacije; to ce korisnik postaviti u postavkama"; pravilo u 3a): desktop `apps/qnc-desk`: naslovna traka, navigacija (Novinar, Montazer, Urednik, Lektor, Online) i prazna sredina; u njemu nema formi, projekta ni panela (kocke panela napravljene istog dana ukinute su na korisnikov zahtjev). Nova kocka `qnc-desk-place` (polozaj navigacije, po korisniku u `data/users/<korisnik>/desk-navigation.json`, zadano gore) i `qnc-desk-navigation` (samo crta). Postavke, tab Korisnik: redak "Navigacija desktopa" (Gore, Dolje, Lijevo, Desno; `qnc-user-settings-view`). Provjereno uzivo: sva cetiri polozaja izabrana u Postavkama, otvoreni desktop se odmah promijenio. Testovi (release) `qnc-desk-place`, `qnc-desk-navigation`, `qnc-settings-board`, `qnc-ui-text` prolaze; u `qnc-wizard-text` `a_code_is_filled` pada jer ceka engleski, a racunalo je na hrvatskom (nije od ove izmjene). Conformance 15 kao prije. Klik na stavku je samo oznaci: sto se njome otvara nije odredeno.
+Izvedeno 2026-12-26 (desktop, stil, plutajuci paneli; pravila u 3a "Desktop, forme, paneli i stil", pojedinosti u `docs/razvoj/2026-12-26.md`). Kocke: `qnc-style` (jedna datoteka stila, stilovi korisnika), `qnc-style-view`, `qnc-form-look` (uredivac stila), `qnc-desk-forms` (forme u desktopu, tko ima tipke), `qnc-float-panels` (seljenje, velicina, linija izmedu panela, sve u stil), `qnc-ai-open` (program forme zove desktop). Izbaceno: `contracts/ui/forms/*.look.json`, `ai-shell.layout.json`, `drag_edge`. Gradnja: `qnc-desk` i `qnc-app` traze `--features libav` (umjesto `qnc-story`). Nije izvedeno: vise panela na istom mjestu kao kartice, skrivanje panela, panel na drugom monitoru, stavke navigacije.
+Izvedeno 2026-12-26 (korisnik: "ui mora zadovoljiti multijezicni nacin rada... s mogucnosti dodavanja jos jezika"; "to su vanjske datoteke"): rjecnici `contracts/text` i `contracts/wizard-text` spojeni su u `languages/<jezik>/*.json`; `qnc-ui-text` ih cita iz mape QNC-a (kopija ugradena pri gradnji stoji kad datoteke nema, `build.rs` popisuje mape sam), tekst kojeg jezik nema je engleski. Dodani njemacki, francuski, talijanski i spanjolski. Nazivi radnji i pomoc kataloga tipki te nazivi pripremljenih predlozaka dobili su sifre (bili su samo na hrvatskom). `qnc_dev_diagnostics::unit_test` prepoznaje i testove novog rasporeda gradnje (`out`), pa vise ne citaju jezik ovog racunala. Tehnicke greske posrednika, dekodera i playera ostaju na engleskom, bez sifre.

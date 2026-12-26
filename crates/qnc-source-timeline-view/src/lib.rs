@@ -69,8 +69,9 @@ pub fn show_with(
     let mut toggled = None;
     // The level bar block (meter, NORM and AI) in the middle of the bar above the timeline.
     let header = |ui: &mut Ui| {
-        let row = ui.max_rect();
-        toggled = qnc_level_bar::show(ui, row, view.levels, (view.normalize, view.sound_assist), &qnc_theme_styles::timeline(theme));
+        let (row, from) = (ui.max_rect(), ui.cursor().left() + qnc_style::size("space.wide"));
+        let until = row.right() - ui.data(|data| data.get_temp::<f32>(header_id())).map_or(0.0, |width| width + qnc_style::size("space.wide"));
+        toggled = qnc_level_bar::show(ui, row, (from, until), view.levels, (view.normalize, view.sound_assist), &qnc_theme_styles::timeline(theme));
         header(ui);
     };
     let mut drawn = instead.map(|instead| move |ui: &mut Ui| *slot = instead(ui));
@@ -86,6 +87,20 @@ pub fn show_with(
         }
     });
     (intent, asked.or(zoomed).or(answer).or(norm))
+}
+
+fn header_id() -> eframe::egui::Id {
+    eframe::egui::Id::new("qnc-source-header-width")
+}
+
+/// How much of the header the form's buttons (and what stands left of them) take: the level bar gives
+/// way to them, whatever the length of the words in the language of the interface.
+pub fn header_takes(ui: &Ui, width: f32) {
+    let known = ui.data(|data| data.get_temp::<f32>(header_id()));
+    if known.is_none_or(|known| (known - width).abs() > 0.5) {
+        ui.data_mut(|data| data.insert_temp(header_id(), width));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// One action button of the header, as a form lists them (label, catalog action).

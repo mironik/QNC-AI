@@ -10,7 +10,7 @@ use std::path::Path;
 
 use eframe::egui::{self, RichText};
 use qnc_desktop_theme::Theme;
-use qnc_newsroom_sheet::{button, code_of, label, row_box, ROW_GAP, ROW_HEIGHT};
+use qnc_newsroom_sheet::{button, code_of, label, row_box};
 use qnc_script_profile::{Counts, KindSpec, Labels, Profiles, Role, ScriptProfile};
 
 pub const MODULE_ID: &str = "qnc.module.script-profile-editor";
@@ -49,8 +49,8 @@ impl ProfileEditor {
 /// The editor over the whole of `ui`; `project` names the profile the active project is written
 /// with (none without an active project).
 pub fn show(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme, project: Option<&str>) -> Option<Answer> {
-    ui.spacing_mut().interact_size.y = ROW_HEIGHT;
-    ui.spacing_mut().item_spacing.y = ROW_GAP / 2.0;
+    ui.spacing_mut().interact_size.y = qnc_style::size("story_sheet.row_height");
+    ui.spacing_mut().item_spacing.y = qnc_style::size("story_sheet.row_gap") / 2.0;
     if editor.editing.is_some() {
         change(ui, editor, theme);
         return None;
@@ -85,7 +85,7 @@ pub fn show(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme, projec
             ui.label(RichText::new(line).color(theme.text_muted).size(theme.font_ui));
         }
     }
-    ui.add_space(ROW_GAP);
+    ui.add_space(qnc_style::size("story_sheet.row_gap"));
     match project {
         Some(name) => {
             ui.label(RichText::new(qnc_ui_text::fill("sp.project_uses", &[("name", name)])).color(theme.text).size(theme.font_ui));
@@ -113,13 +113,13 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
         ui.add_enabled(!locked, row_box(&mut profile.name, width * 0.5));
     });
     qnc_ui_kit::check_box(ui, &mut profile.locked, qnc_ui_text::text("sp.locked"), true);
-    ui.add_space(ROW_GAP);
+    ui.add_space(qnc_style::size("story_sheet.row_gap"));
     let (mut up, mut down, mut gone) = (None, None, None);
     let count = profile.kinds.len();
     for index in 0..count {
         let id = profile.kinds[index].id.clone();
         ui.add_enabled_ui(!locked, |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(1.0, theme.border)).inner_margin(8).show(ui, |ui| {
+            egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).inner_margin(8).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let kind = &mut profile.kinds[index];
                 kind_rows(ui, kind, theme);
@@ -152,9 +152,9 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
             }
         });
     });
-    ui.add_space(ROW_GAP);
+    ui.add_space(qnc_style::size("story_sheet.row_gap"));
     ui.add_enabled_ui(!locked, |ui| labels_rows(ui, &mut profile.labels, theme, width));
-    ui.add_space(ROW_GAP);
+    ui.add_space(qnc_style::size("story_sheet.row_gap"));
     ui.horizontal(|ui| {
         if button(ui, qnc_ui_text::text("sp.save"), true, theme) {
             if let Some(profile) = editor.editing.take() {
@@ -219,7 +219,7 @@ fn kind_rows(ui: &mut egui::Ui, kind: &mut KindSpec, theme: &Theme) {
 
 /// The words of the written-out script: one row per word, its name from the dictionary.
 fn labels_rows(ui: &mut egui::Ui, labels: &mut Labels, theme: &Theme, width: f32) {
-    egui::Frame::new().stroke(egui::Stroke::new(1.0, theme.border)).inner_margin(8).show(ui, |ui| {
+    egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).inner_margin(8).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(RichText::new(qnc_ui_text::text("sp.labels")).color(theme.text).size(theme.font_ui));
         let rows: [(&str, &mut String); 10] = [

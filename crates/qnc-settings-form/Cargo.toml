@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public piece: settings fields drawn from a schema (a layout contract): choice and number cells in a grid, shown when a condition holds, written into a JSON settings draft. It knows no application and no meaning of a field."
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-field-spec = { workspace = true }
 qnc-key-row = { workspace = true }

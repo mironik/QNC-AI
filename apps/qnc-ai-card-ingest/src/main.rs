@@ -17,6 +17,8 @@ fn log(line: String) {
 }
 
 struct Window {
+    /// The style the contracts were made with.
+    styled: u64,
     root: std::path::PathBuf,
     contracts: qnc_ingest_layout::IngestContracts,
     /// How far the ingest is, read only.
@@ -124,8 +126,8 @@ fn card(ui: &mut egui::Ui, theme: &qnc_ingest_layout::theme::Theme, look: &qnc_f
             // Fields and bar tracks on the card: the desktop's dark with a fine frame, not black.
             let visuals = ui.visuals_mut();
             visuals.extreme_bg_color = theme.bg;
-            visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, theme.border);
-            visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, theme.text_muted);
+            visuals.widgets.inactive.bg_stroke = egui::Stroke::new(qnc_style::size("line.thin"), theme.border);
+            visuals.widgets.hovered.bg_stroke = egui::Stroke::new(qnc_style::size("line.thin"), theme.text_muted);
             let title = ui
                 .horizontal(|ui| {
                     let title = ui.label(RichText::new(title.to_uppercase()).size(theme.font_ui + look.get("card_title_size")).color(theme.text_muted).strong());
@@ -170,10 +172,16 @@ fn clock(time: std::time::Duration) -> String {
 
 impl eframe::App for Window {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.styled != qnc_style::version() {
+            self.styled = qnc_style::version();
+            match qnc_ingest_layout::IngestContracts::load() {
+                Ok(contracts) => self.contracts = contracts,
+                Err(error) => log(format!("ai-card-ingest style not applied: {error}")),
+            }
+        }
         let theme = qnc_ingest_layout::theme::Theme::from_contract(&self.contracts.shell);
         qnc_ingest_layout::theme::apply(ctx, &theme);
-        // The look editor beside the window (its size as the look says, after the phase is known).
-        self.look.editor(ctx);
+
         // The tray's "Import from a folder" while this window runs (a card being ingested): the
         // browser is shown here, the card's import goes on (user 2026-11-13).
         if self.folder_asked.as_ref().is_some_and(qnc_tray::Signal::fired) {
@@ -204,7 +212,7 @@ impl eframe::App for Window {
         // Choosing a folder has a window of its own size (user 2026-11-22: "za Uvoz iz direktorija
         // napravi manji prozor"; "sam ću podešavati": `browser_width`, `browser_height`).
         let size = if status.phase == Phase::Choosing { ("browser_width", "browser_height") } else { ("window_width", "window_height") };
-        self.look.window_of(ctx, qnc_title_bar::HEIGHT, size);
+        self.look.window_of(ctx, qnc_title_bar::height(), size);
         // Its base is no longer the active project (closed to be deleted): the window ends and
         // lets the base's database go.
         if status.progress.left {
@@ -277,7 +285,7 @@ impl eframe::App for Window {
             let mut answer = None;
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(theme.bg).inner_margin(self.look.get("browser_margin"))).show(ctx, |ui| {
                 ui.label(RichText::new(text("card_ingest.choose_folder")).size(theme.font_ui + 6.0).color(theme.text).strong());
-                ui.add_space(8.0);
+                ui.add_space(qnc_style::size("space.normal"));
                 let rect = ui.available_rect_before_wrap();
                 if let Some(picker) = &self.picker {
                     answer = qnc_ingest_blocks::source_browser(ui, rect, &self.contracts, &theme, picker.view(), picker.card_cameras());
@@ -359,7 +367,7 @@ impl eframe::App for Window {
                 }
                 look.line(ui, RichText::new(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])).color(theme.text_muted));
                 if status.phase == Phase::Selecting {
-                    ui.add_space(6.0);
+                    ui.add_space(qnc_style::size("space.small"));
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(RichText::new(text("card_ingest.selecting")).color(theme.text));
@@ -562,14 +570,14 @@ fn main() -> eframe::Result<()> {
     let viewer = qnc_card_ingest::Viewer::start(&root, card.as_deref());
     let ready = qnc_tray::Signal::listen(&qnc_card_ingest::ready_signal(&base)).map_err(|error| log(format!("ai-card-ingest ready signal: {error}"))).ok();
     let folder_alone = card.is_none();
-    let app = Window { root, contracts, viewer, picker, folder_picked: None, folder_alone, folder_run: false, ready, opened_at: std::time::Instant::now(), last: None, started: None, took: None, done_after: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, desktop_opened: false };
+    let app = Window { root, styled: qnc_style::version(), contracts, viewer, picker, folder_picked: None, folder_alone, folder_run: false, ready, opened_at: std::time::Instant::now(), last: None, started: None, took: None, done_after: Default::default(), folder_asked, base, info, label, look, cancel_asked: false, cancelled: false, delete_asked: false, desktop_opened: false };
     // `--place <n>`: the n-th ingest window open (the tray counts them); each opens down and to
     // the right of the one before, not behind it (user 2026-11-14).
     let place = std::env::args().skip_while(|arg| arg != "--place").nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0) % 8;
     let step = 36.0 * place as f32;
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: qnc_title_bar::frameless(egui::ViewportBuilder::default().with_title(title.clone()).with_inner_size([app.look.get("window_width"), app.look.get("window_height") + qnc_title_bar::HEIGHT]).with_position([120.0 + step, 80.0 + step])).with_resizable(false),
+        viewport: qnc_title_bar::frameless(egui::ViewportBuilder::default().with_title(title.clone()).with_inner_size([app.look.get("window_width"), app.look.get("window_height") + qnc_title_bar::height()]).with_position([120.0 + step, 80.0 + step])).with_resizable(false),
         persist_window: false,
         ..Default::default()
     };

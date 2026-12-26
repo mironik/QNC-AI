@@ -85,6 +85,10 @@ pub enum Group {
     /// The editing habits of the user signed in (user 2026-11-29: how a click, a key or the zoom
     /// behaves is a setting, not code; `qnc-edit-habits-view`).
     Habits,
+    /// The keyboard layout of the user signed in and their own layouts (`qnc-keyboard-view`).
+    Keyboard,
+    /// The style of the user signed in: the original, those saved, the panels (`qnc-style-view`).
+    Style,
     /// The project templates and their settings (the caller's, the Project blocks).
     Templates,
 }
@@ -103,6 +107,8 @@ impl Group {
             Group::Export => "settings_group.export",
             Group::User => "settings_group.user",
             Group::Habits => "settings_group.habits",
+            Group::Keyboard => "settings_group.keyboard",
+            Group::Style => "settings_group.style",
             Group::Templates => "settings_group.templates",
         }
     }
@@ -111,7 +117,7 @@ impl Group {
     /// the user under General.
     fn tab(self) -> Tab {
         match self {
-            Group::User | Group::Habits => Tab::User,
+            Group::User | Group::Style | Group::Keyboard | Group::Habits => Tab::User,
             Group::Templates => Tab::Project,
             Group::Ai => Tab::Ai,
             Group::Export => Tab::Export,
@@ -154,10 +160,12 @@ fn tabs_of(json: &str) -> Result<Vec<(Tab, Vec<Group>)>, String> {
     Ok(tabs)
 }
 
-/// What the board needs from its caller beyond the session: the lists the User tab chooses
-/// from and the drawing of the project templates (the Project form's own blocks).
+/// What the board needs from its caller beyond the session: the keyboard catalog
+/// of the User tab and the drawing of the project templates (the Project form's own blocks).
 pub struct Caller<'a> {
-    pub user: qnc_user_settings_view::Lists<'a>,
+    pub shortcuts: &'a qnc_keyboard_shortcut::ShortcutCatalog,
+    /// The catalog's keyboard layouts shown first.
+    pub keyboard_order: &'a [String],
     pub templates: &'a mut dyn FnMut(&mut egui::Ui, &mut ProjectSession) -> Vec<ProjectIntent>,
 }
 
@@ -165,13 +173,13 @@ pub struct Caller<'a> {
 /// choosing from the contracts' keyboard presets, its Project tab the Project blocks' templates.
 pub fn show_settings(ui: &mut egui::Ui, contracts: &qnc_project_blocks::layout_contract::AppContracts, session: &mut ProjectSession) -> Vec<ProjectIntent> {
     let root = session.component.root.clone();
-    let presets = contracts.shortcuts.preset_choices(&contracts.project.advanced_settings.keyboard_preset_order);
     let mut templates = |ui: &mut egui::Ui, session: &mut ProjectSession| {
         let width = ui.available_width() - 16.0;
         qnc_project_blocks::show_templates(ui, width, contracts, session)
     };
     let caller = Caller {
-        user: qnc_user_settings_view::Lists { keyboard_presets: &presets, keyboard_default: &contracts.shortcuts.active_preset },
+        shortcuts: &contracts.shortcuts,
+        keyboard_order: &contracts.project.advanced_settings.keyboard_preset_order,
         templates: &mut templates,
     };
     let project = &contracts.project;
@@ -240,7 +248,9 @@ pub fn show(ui: &mut egui::Ui, root: &Path, metrics: &PanelMetrics, theme: &Them
                         Some(Group::Incoming) => qnc_incoming_view::show(ui, root, &pen),
                         Some(Group::Tray) => qnc_tray_settings_view::show(ui, root, &pen),
                         Some(Group::Export) => qnc_export_templates_view::panel(ui, root, &pen),
-                        Some(Group::User) => qnc_user_settings_view::show(ui, root, &pen, &caller.user),
+                        Some(Group::User) => qnc_user_settings_view::show(ui, root, &pen),
+                        Some(Group::Style) => qnc_style_view::show(ui, root, &pen),
+                        Some(Group::Keyboard) => qnc_keyboard_view::show(ui, root, &pen, caller.shortcuts, caller.keyboard_order),
                         Some(Group::Habits) => qnc_edit_habits_view::show(ui, root, &pen),
                         Some(Group::Templates) => intents.extend((caller.templates)(ui, session)),
                         None => {}
@@ -263,7 +273,7 @@ mod tests {
         assert_eq!(tabs.iter().map(|(tab, _)| *tab).collect::<Vec<_>>(), vec![Tab::General, Tab::User, Tab::Project, Tab::Ai, Tab::Export]);
         assert_eq!(tabs[0].1.first(), Some(&Group::Locations));
         assert!(tabs[0].1.contains(&Group::System) && tabs[0].1.contains(&Group::CardReaders) && !tabs[0].1.contains(&Group::Ai) && !tabs[0].1.contains(&Group::Export));
-        assert_eq!(tabs[1].1, vec![Group::User, Group::Habits]);
+        assert_eq!(tabs[1].1, vec![Group::User, Group::Style, Group::Keyboard, Group::Habits]);
         assert_eq!(tabs[2].1, vec![Group::Templates]);
         assert_eq!((tabs[3].1.as_slice(), tabs[4].1.as_slice()), (&[Group::Ai][..], &[Group::Export][..]));
         assert!(tabs_of(r#"{"tabs":[{"tab":"general","groups":["ai"]}]}"#).is_err(), "AI is a tab of its own");

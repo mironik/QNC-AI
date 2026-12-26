@@ -367,7 +367,7 @@ pub fn content_uri(workspace_uri: &str) -> Result<String> {
 pub(crate) fn project_id(uri: &str) -> Result<String> {
     let parsed = qnc_contracts::parse_qnc_uri(uri).map_err(|e| e)?;
     if parsed.resource_kind != "db" {
-        return Err("Neispravan DB URI.".into());
+        return Err("Invalid DB URI.".into());
     }
     let id = parsed
         .resource_id

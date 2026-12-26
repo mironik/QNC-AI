@@ -1,0 +1,20 @@
+{
+  "module_id": "qnc.module.keyboard-view",
+  "module_name": "Keyboard layouts in Settings",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["keyboard.layout.choose", "keyboard.layout.edit"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.decode", "source.scan", "business.workflow", "player.command", "database.read", "database.write"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner", "qnc.module.content-store"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-keyboard-view",
+  "input": "The keyboard catalog, the layouts of the user, a key pressed for a function.",
+  "output": "The layout chosen and the files of the layouts of the user (data/users/<user>/keyboard/<id>.qnckeys), written by qnc-key-preset.",
+  "specification": "User 2026-12-26: the QNC layout and those of other editing programs are locked; the user makes their own on them, a function is given the key that is pressed; every function by its system code."
+}

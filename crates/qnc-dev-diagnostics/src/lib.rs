@@ -551,7 +551,7 @@ pub fn wave_diagnostics_enabled() -> bool {
     env_flag(WAVE_ENV).unwrap_or_else(|| !unit_test() && cached_settings().wave_diagnostics)
 }
 
-/// A cargo test binary (it lives in `target/<profile>/deps`) run without an explicit
+/// A cargo test binary (it lives in `target/<profile>/deps`, or in `build/<crate>/<hash>/out` of newer cargo) run without an explicit
 /// `QNC_ROOT`: it never writes into the real diagnostics of the repository (audit
 /// 2026-10-20: route tests filled the real player log with thousands of key lines).
 pub fn unit_test() -> bool {
@@ -560,7 +560,7 @@ pub fn unit_test() -> bool {
         env::var_os("QNC_ROOT").is_none()
             && env::current_exe()
                 .ok()
-                .and_then(|exe| exe.parent().and_then(|dir| dir.file_name()).map(|name| name == "deps"))
+                .and_then(|exe| exe.parent().and_then(|dir| dir.file_name()).map(|name| name == "deps" || name == "out"))
                 .unwrap_or(false)
     })
 }

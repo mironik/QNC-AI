@@ -393,7 +393,7 @@ fn filmstrip_pictures(
             seek_sec: frame
                 .seek_sec
                 .parse::<f64>()
-                .map_err(|_| "Neispravan filmstrip vremenski polozaj.".to_string())?,
+                .map_err(|_| "Invalid filmstrip time.".to_string())?,
             uri: frame.artifact_uri.clone(),
             image,
         });

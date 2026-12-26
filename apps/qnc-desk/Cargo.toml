@@ -2,14 +2,28 @@
 name = "qnc-desk"
 version.workspace = true
 edition.workspace = true
-description = "QNC desktop: the title bar, the navigation where the user wants it and an empty middle; no form, project or panel is in it"
+description = "QNC desktop: the title bar, the navigation where the user wants it and the form asked for in the middle"
 
 [dependencies]
+qnc-ai-open = { workspace = true }
+qnc-decoder-catalog = { workspace = true }
+qnc-desk-forms = { workspace = true }
+qnc-tray = { workspace = true }
+qnc-window-front = { workspace = true }
+qnc-style = { workspace = true }
+qnc-form-look = { workspace = true }
 eframe = { workspace = true }
+qnc-action-event = { workspace = true }
 qnc-desk-navigation = { workspace = true }
 qnc-desk-place = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
 qnc-form-window = { workspace = true }
+qnc-key-intents = { workspace = true }
+qnc-keyboard-shortcut = { workspace = true }
 qnc-title-bar = { workspace = true }
 serde_json = { workspace = true }
+
+[features]
+# The in-process decoder of the catalog for the trim zoom (FFMPEG_DIR, LIBCLANG_PATH), as the player has it.
+libav = ["qnc-decoder-catalog/libav"]

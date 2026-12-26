@@ -74,7 +74,7 @@ pub(crate) fn remove_missing(
         let removed = match wait_write_completion(&mut writer, &key)?.data {
             ContentWriteData::Removed(ids) => ids,
             ContentWriteData::Changed | ContentWriteData::Claimed(_) | ContentWriteData::Leased(_) => {
-                return Err("Neispravan remove-missing odgovor.".into())
+                return Err("Invalid remove-missing answer.".into())
             }
         };
         removed_count += removed.len();
@@ -95,10 +95,7 @@ pub(crate) fn warn_kept_replaced(
         let name = SourceReference::from_uri(&clip.original_uri)
             .map(|r| r.relative_path().rsplit('/').next().unwrap_or_default().to_string())
             .unwrap_or_else(|_| clip.clip_id.clone());
-        send.send(Event::Warning(format!(
-            "{name}: datoteka na izvoru zamijenjena je novom (novi klip). Uvezeni klip ostaje; \
-             ako je uvezen kao link, njegova datoteka vise nije ista."
-        )))?;
+        send.send(Event::Warning(qnc_ui_text::fill("ingest.msg.source_replaced", &[("name", &name)])))?;
     }
     Ok(())
 }
@@ -124,7 +121,7 @@ fn expect_changed(result: ContentWriteResult) -> Result<()> {
     match result.data {
         ContentWriteData::Changed => Ok(()),
         ContentWriteData::Removed(_) | ContentWriteData::Claimed(_) | ContentWriteData::Leased(_) => {
-            Err("Neispravan content write odgovor.".into())
+            Err("Invalid content write answer.".into())
         }
     }
 }

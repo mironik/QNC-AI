@@ -1,64 +1,114 @@
-//! The shared desktop holds the forms in its own window (user 2026-12-26): a form that would open
-//! the next program, or close itself, asks the desktop instead, so nothing opens a second window
-//! and nothing closes the desktop. Only a mailbox of this process: the desktop says which programs
-//! it holds and takes what was asked; in a form's own window there is no desktop and nothing changes.
+//! The shared desktop holds the forms in its own window (user 2026-12-26: "desktop nema smisla ako
+//! se forme otvaraju izvan desktopa"). Inside it a form that would open the next program, or close
+//! itself, asks the desktop: a mailbox of this process. Any other program (the tray, the Wizard, a
+//! form's own program) gives the desktop that runs a signal with the form's name, or starts the
+//! desktop with that form. One desktop runs for one QNC root.
 
-use std::sync::Mutex;
+use std::{path::Path, sync::Mutex};
+
+/// The program of the desktop.
+pub const DESKTOP: &str = "qnc-desk";
+/// The argument that says which form it opens with.
+pub const SHOW: &str = "--show";
+pub const PROJECTS: &str = "qnc-ai-projects";
+pub const SETTINGS: &str = "qnc-ai-settings";
+pub const INGEST: &str = "qnc-ingest";
+pub const MEDIA_ASSIST: &str = "qnc-media-assist-audio-ai";
+pub const SCRIPT: &str = "qnc-ma-script";
+
+/// The programs whose form the desktop holds.
+pub const FORMS: [&str; 9] = [PROJECTS, INGEST, MEDIA_ASSIST, SCRIPT, "qnc-media-assist-audio", "qnc-media-assist-video", "qnc-s-story", "qnc-story", SETTINGS];
+
+/// How a form is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    Plain,
+    /// Ingest for a new project ([`crate::NEW_STORY`]).
+    NewStory,
+    /// The Script that asks the story header first.
+    Header,
+}
 
 /// What a form asked of the desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
     /// Show the form of this program.
-    Show(String),
-    /// Leave the form shown.
-    Back,
-    /// What was asked could not be done, and why.
-    Failed(String),
+    Show(String, How),
+    /// Close the form shown and go back to the one before it.
+    Leave,
 }
 
 struct Desktop {
-    programs: Vec<String>,
     wake: Box<dyn Fn() + Send>,
     asked: Vec<Asked>,
 }
 
-static DESKTOP: Mutex<Option<Desktop>> = Mutex::new(None);
+static HELD: Mutex<Option<Desktop>> = Mutex::new(None);
 
-/// This process is the shared desktop holding the forms of `programs`; `wake` has it look at what
-/// was asked.
-pub fn hold(programs: Vec<String>, wake: impl Fn() + Send + 'static) {
-    *lock() = Some(Desktop { programs, wake: Box::new(wake), asked: Vec::new() });
+fn held() -> std::sync::MutexGuard<'static, Option<Desktop>> {
+    HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// This process is the desktop; `wake` has it look at what was asked.
+pub fn hold(wake: impl Fn() + Send + 'static) {
+    *held() = Some(Desktop { wake: Box::new(wake), asked: Vec::new() });
 }
 
 /// What was asked since the last look.
 pub fn asked() -> Vec<Asked> {
-    lock().as_mut().map(|desktop| std::mem::take(&mut desktop.asked)).unwrap_or_default()
+    held().as_mut().map(|desktop| std::mem::take(&mut desktop.asked)).unwrap_or_default()
 }
 
-/// Asks the desktop to leave the form shown; `false` when the form has a window of its own.
+/// Closes the form shown in the desktop; `false` when this process is not the desktop and the form
+/// has a window of its own.
 pub fn leave() -> bool {
-    ask(Asked::Back, |_| true)
+    ask(Asked::Leave)
 }
 
-/// Asks the desktop to show the form of `program`; `false` when no desktop here holds it.
-pub(crate) fn show(program: &str) -> bool {
-    ask(Asked::Show(program.to_string()), |desktop| desktop.programs.iter().any(|held| held == program))
-}
-
-pub(crate) fn failed(error: &str) {
-    ask(Asked::Failed(error.to_string()), |_| true);
-}
-
-fn ask(what: Asked, holds: impl Fn(&Desktop) -> bool) -> bool {
-    let mut desktop = lock();
-    let Some(desktop) = desktop.as_mut().filter(|desktop| holds(desktop)) else { return false };
+fn ask(what: Asked) -> bool {
+    let mut desktop = held();
+    let Some(desktop) = desktop.as_mut() else { return false };
     desktop.asked.push(what);
     (desktop.wake)();
     true
 }
 
-fn lock() -> std::sync::MutexGuard<'static, Option<Desktop>> {
-    DESKTOP.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+/// Shows the form `name` in the desktop, wherever it is asked from.
+pub(crate) fn show(root: &Path, name: &str, how: How) -> Result<std::path::PathBuf, String> {
+    let program = crate::beside(DESKTOP)?;
+    if ask(Asked::Show(name.into(), how)) || qnc_tray::Signal::fire(&signal(root, name)) {
+        return Ok(program);
+    }
+    // The desktop follows the active project, never the one its opener works in.
+    let start = |flags: u32| {
+        let mut command = std::process::Command::new(&program);
+        command.current_dir(root).env("QNC_ROOT", root).env_remove(qnc_work_settings::PINNED_PROJECT_ENV).args([SHOW, name]);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut command, flags);
+        #[cfg(not(windows))]
+        let _ = flags;
+        command.spawn()
+    };
+    // Outside the job of the tray, which ends its workers with itself; where the system does not let
+    // it out, inside.
+    start(BREAKAWAY).or_else(|_| start(0)).map(|_| program.clone()).map_err(|error| format!("{}: {error}", program.display()))
+}
+
+/// `CREATE_BREAKAWAY_FROM_JOB`.
+const BREAKAWAY: u32 = 0x0100_0000;
+
+/// The name one desktop of `root` keeps.
+pub fn one_name(root: &Path) -> String {
+    use std::hash::{Hash, Hasher};
+    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut hash = std::hash::DefaultHasher::new();
+    root.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase().hash(&mut hash);
+    format!("QNC-AI-desktop-{:016x}", hash.finish())
+}
+
+/// The signal that asks the desktop of `root` for the form `name`.
+pub fn signal(root: &Path, name: &str) -> String {
+    format!("{}-{name}", one_name(root))
 }
 
 #[cfg(test)]
@@ -66,14 +116,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_form_asks_the_desktop_only_where_there_is_one_that_holds_the_program() {
-        assert!(!leave() && !show("qnc-a"), "a form in its own window");
-        hold(vec!["qnc-a".into()], || {});
-        assert!(show("qnc-a"));
-        assert!(!show("qnc-ai-settings"), "a program the desktop does not hold opens as before");
-        assert!(leave());
-        assert_eq!(asked(), [Asked::Show("qnc-a".into()), Asked::Back]);
+    fn inside_the_desktop_a_form_is_asked_for_and_nothing_is_started() {
+        assert!(!leave(), "a form in its own window closes itself");
+        hold(|| {});
+        let root = std::env::temp_dir();
+        assert!(crate::open(&root, SCRIPT).is_ok() && crate::open_for_new_story(&root, INGEST).is_ok() && leave());
+        assert_eq!(asked(), [Asked::Show(SCRIPT.into(), How::Plain), Asked::Show(INGEST.into(), How::NewStory), Asked::Leave]);
         assert!(asked().is_empty(), "taken once");
-        *lock() = None;
+        *held() = None;
+    }
+
+    #[test]
+    fn a_desktop_of_another_root_has_another_name() {
+        let root = std::env::temp_dir();
+        assert_eq!(signal(&root, SCRIPT), signal(&root.join("."), SCRIPT));
+        assert_ne!(one_name(&root), one_name(Path::new("/")));
     }
 }

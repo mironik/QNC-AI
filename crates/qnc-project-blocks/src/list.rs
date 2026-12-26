@@ -58,7 +58,7 @@ impl Blocks<'_> {
         ui.painter().hline(
             title_rect.x_range(),
             title_rect.bottom() - 0.5,
-            egui::Stroke::new(1.0, t.border),
+            egui::Stroke::new(qnc_style::size("line.thin"), t.border),
         );
         ui.add_space(metrics.below_title_pad);
 
@@ -253,7 +253,7 @@ impl Blocks<'_> {
                 let title = RichText::new(&metrics.title).size(font + 2.0).strong().color(t.text);
                 crate::widgets::title_with_search(ui, title, &mut self.session.project_search, width * 0.5);
             });
-            ui.painter().hline(title_rect.x_range(), title_rect.bottom() - 0.5, egui::Stroke::new(1.0, t.border));
+            ui.painter().hline(title_rect.x_range(), title_rect.bottom() - 0.5, egui::Stroke::new(qnc_style::size("line.thin"), t.border));
             ui.add_space(metrics.below_title_pad.max(8.0));
             let shown = self.session.shown_projects();
             // Up to eight rows show without a scroll; more scroll inside the same place.
@@ -290,7 +290,7 @@ fn new_row(ui: &mut egui::Ui, width: f32, height: f32, label: &str, font: f32, t
         ui.painter().rect_filled(rect, 3.0, t.surface);
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    ui.painter().rect_stroke(rect.shrink(0.5), 3.0, egui::Stroke::new(1.0, if hovered { t.muted } else { t.border }), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(rect.shrink(0.5), 3.0, egui::Stroke::new(qnc_style::size("line.thin"), if hovered { t.muted } else { t.border }), egui::StrokeKind::Inside);
     ui.painter().text(egui::pos2(rect.left() + 20.0, rect.center().y), egui::Align2::LEFT_CENTER, format!("+   {label}"), egui::FontId::proportional(font), t.text);
     response.clicked()
 }

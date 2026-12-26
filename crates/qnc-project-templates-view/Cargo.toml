@@ -5,6 +5,7 @@ edition.workspace = true
 description = "QNC-AI group of the Project and Settings forms: the project templates (picker, New project, template actions, own template), drawn with the settings style block"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 qnc-project-session = { workspace = true }

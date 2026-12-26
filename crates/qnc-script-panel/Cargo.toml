@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public passive panel: the script of the story (user 2026-10-28, Media Assist Audio) - its blocks in reading order with their lengths, the whole against the target, the statements to put in, and the TextSourceEditor at the bottom where OFF text is written; it paints only and gives catalog actions"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-action-event = { workspace = true }
 qnc-keyboard-shortcut = { workspace = true }

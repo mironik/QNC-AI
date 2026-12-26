@@ -1,0 +1,10 @@
+[package]
+name = "qnc-style"
+version.workspace = true
+edition.workspace = true
+description = "QNC-AI block: the style (style/qnc.style.json): every colour and size of the windows and their elements by name, apart from the code that runs; read when a program starts, changed live by the style editor"
+
+[dependencies]
+qnc-dev-diagnostics = { workspace = true }
+serde_json = { workspace = true }
+qnc-user-settings = { workspace = true }

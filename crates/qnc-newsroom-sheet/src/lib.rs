@@ -16,13 +16,23 @@ pub use qnc_newsroom_sheet_model::{code_of, new_field, new_field_in, today, vali
 
 pub const MODULE_ID: &str = "qnc.module.newsroom-sheet";
 
-const WIDTH: f32 = 760.0;
-pub const LABEL_WIDTH: f32 = 200.0;
+fn style_width() -> f32 {
+    qnc_style::size("story_sheet.width")
+}
+pub fn style_label_width() -> f32 {
+    qnc_style::size("story_sheet.label_width")
+}
 /// As tall as the template picker row of the Project panel (user 2026-10-28).
-pub const ROW_HEIGHT: f32 = 32.0;
-pub const ROW_GAP: f32 = 12.0;
+pub fn style_row_height() -> f32 {
+    qnc_style::size("story_sheet.row_height")
+}
+pub fn style_row_gap() -> f32 {
+    qnc_style::size("story_sheet.row_gap")
+}
 
-const MARGIN: f32 = 24.0;
+fn style_margin() -> f32 {
+    qnc_style::size("story_sheet.margin")
+}
 
 
 /// The buttons of the filled sheet as a row of the keyboard (the one row block of every form,
@@ -83,10 +93,10 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
         }
     }
     let screen = ctx.screen_rect();
-    let width = WIDTH.min(screen.width() - 2.0 * MARGIN);
-    let bar = theme.chrome_row_height.max(ROW_HEIGHT + 4.0);
-    let buttons = theme.chrome_control_height + 2.0 * MARGIN;
-    let body_height = (screen.height() - 2.0 * MARGIN - bar - buttons - 2.0 * MARGIN).max(80.0);
+    let width = style_width().min(screen.width() - 2.0 * style_margin());
+    let bar = theme.chrome_row_height.max(style_row_height() + 4.0);
+    let buttons = theme.chrome_control_height + 2.0 * style_margin();
+    let body_height = (screen.height() - 2.0 * style_margin() - bar - buttons - 2.0 * style_margin()).max(80.0);
     let editing = overlay.editing.is_some();
     let title = qnc_ui_text::text(if editing { "sheet.edit_title" } else { "sheet.title" });
     let mut answer = None;
@@ -94,11 +104,11 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
-            egui::Frame::NONE.fill(theme.panel).stroke(Stroke::new(1.0, theme.border)).show(ui, |ui| {
+            egui::Frame::NONE.fill(theme.panel).stroke(Stroke::new(qnc_style::size("line.thin"), theme.border)).show(ui, |ui| {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing.y = 0.0;
                 title_bar(ui, theme, title, width, bar);
-                egui::Frame::NONE.inner_margin(egui::Margin { left: MARGIN as i8, right: MARGIN as i8, top: MARGIN as i8, bottom: 0 }).show(ui, |ui| {
+                egui::Frame::NONE.inner_margin(egui::Margin { left: style_margin() as i8, right: style_margin() as i8, top: style_margin() as i8, bottom: 0 }).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
                     egui::ScrollArea::vertical().max_height(body_height).auto_shrink([false, true]).show(ui, |ui| {
                         if editing {
@@ -117,7 +127,7 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
                         }
                     });
                 });
-                egui::Frame::NONE.inner_margin(MARGIN).show(ui, |ui| {
+                egui::Frame::NONE.inner_margin(style_margin()).show(ui, |ui| {
                     answer = if editing {
                         editor_buttons(ui, overlay, theme)
                     } else {
@@ -197,9 +207,9 @@ fn ready(overlay: &SheetOverlay) -> bool {
 fn title_bar(ui: &mut egui::Ui, theme: &Theme, title: &str, width: f32, height: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::hover());
     ui.painter().rect_filled(rect, 0.0, theme.surface_alt);
-    ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, theme.border));
+    ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(qnc_style::size("line.thin"), theme.border));
     ui.painter().text(
-        rect.left_center() + Vec2::new(MARGIN, 0.0),
+        rect.left_center() + Vec2::new(style_margin(), 0.0),
         Align2::LEFT_CENTER,
         title,
         egui::FontId::proportional(theme.font_ui),
@@ -217,22 +227,22 @@ fn style(theme: &Theme) -> GridStyle {
         label_color: theme.text_muted,
         label_size: theme.font_ui,
         min_cell_width: 160.0,
-        gap: ROW_GAP,
-        cell_height: ROW_HEIGHT + 4.0,
-        label_beside: Some((LABEL_WIDTH, ROW_HEIGHT)),
+        gap: style_row_gap(),
+        cell_height: style_row_height() + 4.0,
+        label_beside: Some((style_label_width(), style_row_height())),
     }
 }
 
 /// A text box as tall as a row, its text in the middle.
 pub fn row_box(text: &mut String, width: f32) -> egui::TextEdit<'_> {
-    qnc_ui_kit::row_field(text, width, ROW_HEIGHT)
+    qnc_ui_kit::row_field(text, width, style_row_height())
 }
 
 /// A row's label on the left, as wide as the labels of the fields and as tall as the row.
 pub fn label(ui: &mut egui::Ui, theme: &Theme, text: &str) {
     let text = RichText::new(text).size(theme.font_ui).color(theme.text_muted);
-    ui.add_sized(Vec2::new(LABEL_WIDTH, ROW_HEIGHT), egui::Label::new(text));
-    ui.add_space(ROW_GAP);
+    ui.add_sized(Vec2::new(style_label_width(), style_row_height()), egui::Label::new(text));
+    ui.add_space(style_row_gap());
 }
 
 pub fn button(ui: &mut egui::Ui, label: &str, enabled: bool, theme: &Theme) -> bool {
@@ -244,8 +254,8 @@ pub fn button(ui: &mut egui::Ui, label: &str, enabled: bool, theme: &Theme) -> b
 /// whose text box has the keyboard (a click into it) comes back.
 fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option<(usize, bool)>, arrow: Option<bool>) -> Option<usize> {
     let width = ui.available_width();
-    let field_w = width - LABEL_WIDTH - ROW_GAP;
-    ui.spacing_mut().interact_size.y = ROW_HEIGHT;
+    let field_w = width - style_label_width() - style_row_gap();
+    ui.spacing_mut().interact_size.y = style_row_height();
     let mut chosen = None;
     // Row 0, the sheet: its arrows walk the sheets as a key row does.
     if at.is_some_and(|(row, _)| row == 0) {
@@ -276,12 +286,12 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
             overlay.message = error;
         }
     }
-    ui.add_space(ROW_GAP);
+    ui.add_space(style_row_gap());
     // Row 1, the project name.
     let name_id = egui::Id::new(NAME_ID);
     ui.horizontal(|ui| {
         label(ui, theme, qnc_ui_text::text("project.project_name"));
-        let edit = qnc_ui_kit::row_field(&mut overlay.name, field_w, ROW_HEIGHT).id(name_id);
+        let edit = qnc_ui_kit::row_field(&mut overlay.name, field_w, style_row_height()).id(name_id);
         let name = ui.add_enabled(overlay.name_editable, edit.hint_text(qnc_ui_text::text("project.name_new_project")));
         // The one focus frame of the row the keyboard is on: around its box, not its label.
         qnc_ui_kit::paint_focus(ui, name.rect.expand(2.0), at.is_some_and(|(row, _)| row == 1), theme.focus);
@@ -292,7 +302,7 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
         ui.memory_mut(|memory| memory.request_focus(name_id));
     }
     let mut typed = ui.memory(|memory| memory.has_focus(name_id)).then_some(1);
-    ui.add_space(ROW_GAP / 2.0);
+    ui.add_space(style_row_gap() / 2.0);
     // Rows 2.., the sheet's fields.
     if let Some(sheet) = overlay.sheets.current().cloned() {
         let keys = qnc_settings_form::ColumnKeys { at: at.and_then(|(row, _)| row.checked_sub(2)), arrived: at.is_some_and(|(_, arrived)| arrived), arrow, focus: theme.focus };
@@ -312,7 +322,7 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
                 }
             }
         }
-        ui.add_space(ROW_GAP / 2.0);
+        ui.add_space(style_row_gap() / 2.0);
         ui.horizontal(|ui| {
             label(ui, theme, qnc_ui_text::text("sheet.template"));
             let shown = overlay.templates.get(overlay.template).map_or("—".to_string(), |(_, name)| name.clone());
@@ -373,15 +383,15 @@ const KINDS: [(FieldKind, &str); 7] = [
 /// removal) and a new field; Save sheet keeps it on this computer, Back leaves it as it was.
 fn editor(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme) {
     let width = ui.available_width();
-    ui.spacing_mut().interact_size.y = ROW_HEIGHT;
-    ui.spacing_mut().item_spacing.y = ROW_GAP / 2.0;
+    ui.spacing_mut().interact_size.y = style_row_height();
+    ui.spacing_mut().item_spacing.y = style_row_gap() / 2.0;
     let Some(sheet) = overlay.editing.as_mut() else { return };
     ui.horizontal(|ui| {
         label(ui, theme, qnc_ui_text::text("sheet.name"));
-        ui.add_enabled(!sheet.locked, row_box(&mut sheet.name, width - LABEL_WIDTH - ROW_GAP));
+        ui.add_enabled(!sheet.locked, row_box(&mut sheet.name, width - style_label_width() - style_row_gap()));
     });
     qnc_ui_kit::check_box(ui, &mut sheet.locked, qnc_ui_text::text("sheet.locked"), true);
-    ui.add_space(ROW_GAP);
+    ui.add_space(style_row_gap());
     fields_editor(ui, "qnc_story_sheet", &mut sheet.fields, &mut sheet.options, &mut overlay.new_label, sheet.locked, theme);
     if !overlay.message.is_empty() {
         ui.label(RichText::new(&overlay.message).color(theme.danger));
@@ -466,7 +476,7 @@ fn choices_row(ui: &mut egui::Ui, field: &mut qnc_settings_form::FieldSpec, opti
     let key = field.options.clone().unwrap_or_else(|| field.path.clone());
     let mut typed = options.get(&key).map(|choices| choices.iter().map(|(_, label)| label.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
     ui.horizontal(|ui| {
-        ui.add_space(24.0);
+        ui.add_space(qnc_style::size("space.section"));
         let edited = ui.add(row_box(&mut typed, width - 24.0).hint_text(qnc_ui_text::text("sheet.choices_hint"))).changed();
         if edited || field.options.is_none() {
             let choices = typed.split(',').map(str::trim).filter(|label| !label.is_empty()).map(|label| (code_of(label), label.to_string())).collect();

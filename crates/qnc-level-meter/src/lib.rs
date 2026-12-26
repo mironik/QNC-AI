@@ -99,14 +99,14 @@ pub fn show(ui: &mut Ui, id: Id, rect: Rect, lanes: &[(&str, Option<f32>)], styl
         let state = ui.data_mut(|data| data.get_temp::<Ballistics>(key)).unwrap_or_default().step(*level, now);
         ui.data_mut(|data| data.insert_temp(key, state));
         moving |= state.moves_alone(now);
-        ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, *label, FontId::proportional(11.0), style.text);
+        ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, *label, FontId::proportional(qnc_style::size("text.small")), style.text);
         ui.painter().rect_filled(bar, 1.0, style.background);
         paint_level(ui, bar, state.shown, style.zones);
         if state.peak > FLOOR_DBFS {
             let x = bar.left() + bar.width() * scale(state.peak);
-            ui.painter().line_segment([egui::pos2(x, bar.top()), egui::pos2(x, bar.bottom())], Stroke::new(2.0, colour(state.peak, style.zones)));
+            ui.painter().line_segment([egui::pos2(x, bar.top()), egui::pos2(x, bar.bottom())], Stroke::new(qnc_style::size("line.strong"), colour(state.peak, style.zones)));
         }
-        ui.painter().rect_stroke(bar, 1.0, Stroke::new(1.0, style.border), StrokeKind::Inside);
+        ui.painter().rect_stroke(bar, 1.0, Stroke::new(qnc_style::size("line.thin"), style.border), StrokeKind::Inside);
     }
     if moving {
         ui.ctx().request_repaint_after(Duration::from_millis(30));

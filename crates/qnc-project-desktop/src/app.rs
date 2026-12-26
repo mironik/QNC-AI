@@ -19,13 +19,13 @@ pub struct ProjectApp {
     /// The form's look (user 2026-11-16: the look editor of every form), the values the contracts
     /// were last made with, and the height the window adds above the content (its title bar).
     look: Option<qnc_form_look::FormLook>,
-    look_stamp: Vec<f32>,
+    look_stamp: u64,
     look_extra: f32,
 }
 
 impl ProjectApp {
     pub(crate) fn new(contracts: AppContracts, session: ProjectSession) -> Self {
-        Self { contracts, session, settings_only: false, projects_only: false, opened: None, new_label: String::new(), new_asked: false, height: 0.0, look: None, look_stamp: Vec::new(), look_extra: 0.0 }
+        Self { contracts, session, settings_only: false, projects_only: false, opened: None, new_label: String::new(), new_asked: false, height: 0.0, look: None, look_stamp: 0, look_extra: 0.0 }
     }
 
     /// QNC-AI: the project list on its own, only the projects `only`; a row opened is not opened
@@ -34,6 +34,12 @@ impl ProjectApp {
         self.projects_only = true;
         self.session.only = Some(only);
         self
+    }
+
+    /// The projects the list shows, read again (the form is shown again in the desktop).
+    pub fn set_only(&mut self, only: std::collections::BTreeSet<String>) {
+        self.session.only = Some(only);
+        self.session.refresh_projects();
     }
 
     /// The id of the project a row of the Projects form opened.
@@ -91,7 +97,19 @@ impl ProjectApp {
         self.session.navigation_sequence()
     }
 
+    /// Takes the style anew when it changed.
+    fn restyle(&mut self, ctx: &egui::Context) {
+        let Some(look) = self.look.as_ref().filter(|_| self.look_stamp != qnc_style::version()) else { return };
+        self.look_stamp = qnc_style::version();
+        let contracts = AppContracts::load_embedded().map(|contracts| qnc_project_blocks::apply_style(ctx, &contracts)).and_then(|()| AppContracts::load_with(Some(look)));
+        match contracts {
+            Ok(contracts) => self.contracts = contracts,
+            Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("project style not applied: {error}")),
+        }
+    }
+
     pub fn show_desktop(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, frame: &mut qnc_board::Frame<'_>) {
+        self.restyle(ctx);
         // The registry works in the background: its replies are taken here.
         if self.session.component.applications.poll() | self.session.poll() || self.session.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(20));
@@ -128,20 +146,10 @@ impl ProjectApp {
 
 impl eframe::App for ProjectApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if let Some(look) = self.look.as_mut() {
-            look.editor(ctx);
-            if look.has("window_height") {
-                look.window(ctx, self.look_extra);
-            }
-            let stamp = look.stamp();
-            if stamp != self.look_stamp {
-                self.look_stamp = stamp;
-                match AppContracts::load_with(Some(look)) {
-                    Ok(contracts) => self.contracts = contracts,
-                    Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("project look not applied: {error}")),
-                }
-            }
+        if let Some(look) = self.look.as_ref().filter(|look| look.has("window_height")) {
+            look.window(ctx, self.look_extra);
         }
+        self.restyle(ctx);
         let t = Theme::from_contract(&self.contracts.shell.colors);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.bg))

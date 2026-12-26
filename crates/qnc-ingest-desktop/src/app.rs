@@ -10,6 +10,8 @@ use crate::{
 
 pub struct IngestApp {
     contracts: IngestContracts,
+    /// The style the contracts were made with.
+    styled: u64,
     application: IngestApplication,
     host: qnc_form_host::FormHost,
     root: PathBuf,
@@ -36,6 +38,7 @@ impl qnc_form_host::FormApplication for Hosted<'_> {
 
 impl IngestApp {
     pub fn new(root: PathBuf) -> Result<Self, String> {
+        qnc_form_look::about(&["ingest", "ingest_source", "dir_browser", "timeline"]);
         let contracts = IngestContracts::load()?;
         let mut application = IngestApplication::with_store_root(&root)?.with_focus(contracts.focus_names());
         // The form says which orchestrator a card chosen here goes by: the one chosen for the
@@ -44,10 +47,17 @@ impl IngestApp {
             Ok(orchestrator) => application = application.with_orchestrator(orchestrator),
             Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ingest: no orchestrator: {error}")),
         }
-        Ok(Self { contracts, application, host: qnc_form_host::FormHost::new(), root })
+        Ok(Self { contracts, styled: qnc_style::version(), application, host: qnc_form_host::FormHost::new(), root })
     }
 
     pub fn show_desktop(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, frame: &mut qnc_board::Frame<'_>) {
+        if self.styled != qnc_style::version() {
+            self.styled = qnc_style::version();
+            match IngestContracts::load() {
+                Ok(contracts) => self.contracts = contracts,
+                Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ingest: style not applied: {error}")),
+            }
+        }
         // QNC-AI: while the story is asked over the form its keys are the overlay's.
         let over = self.application.story_offer().is_some() || self.application.story_sheet_mut().is_some();
         let scopes: &[&str] = if over { &[] } else { &["ingest"] };

@@ -17,13 +17,17 @@ pub use text_field::{row_field, search_field, text_area, text_field};
 pub fn paint_focus(ui: &eframe::egui::Ui, rect: eframe::egui::Rect, focused: bool, color: eframe::egui::Color32) {
     if focused {
         // Thin and discreet (user 2026-10-24).
-        let stroke = eframe::egui::Stroke::new(1.0, color.gamma_multiply(0.7));
+        let stroke = eframe::egui::Stroke::new(qnc_style::size("line.thin"), color.gamma_multiply(0.7));
         ui.painter().rect_stroke(rect, 0.0, stroke, eframe::egui::StrokeKind::Inside);
     }
 }
 
-pub const STANDARD_ACTION_BUTTON_WIDTH: f32 = 96.0;
-pub const STANDARD_ACTION_BUTTON_GAP: f32 = 8.0;
+pub fn style_standard_action_button_width() -> f32 {
+    qnc_style::size("buttons.standard_action_button_width")
+}
+pub fn style_standard_action_button_gap() -> f32 {
+    qnc_style::size("buttons.standard_action_button_gap")
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FormActionBarStyle {
@@ -55,9 +59,9 @@ impl FormActionBarStyle {
             border,
             font_size,
             height,
-            button_width: STANDARD_ACTION_BUTTON_WIDTH,
-            gap: STANDARD_ACTION_BUTTON_GAP,
-            right_margin: STANDARD_ACTION_BUTTON_GAP,
+            button_width: style_standard_action_button_width(),
+            gap: style_standard_action_button_gap(),
+            right_margin: style_standard_action_button_gap(),
         }
     }
 }
@@ -119,7 +123,7 @@ fn action_button(ui: &mut egui::Ui, style: &FormActionBarStyle, label: &str) -> 
     ui.add(
         Button::new(RichText::new(label).color(style.text).size(style.font_size))
             .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(1.0, style.border))
+            .stroke(Stroke::new(qnc_style::size("line.thin"), style.border))
             .corner_radius(CornerRadius::same(0))
             .min_size(action_button_size(style)),
     )
@@ -143,8 +147,8 @@ mod tests {
             30.0,
         );
 
-        assert_eq!(style.button_width, STANDARD_ACTION_BUTTON_WIDTH);
-        assert_eq!(style.gap, STANDARD_ACTION_BUTTON_GAP);
+        assert_eq!(style.button_width, style_standard_action_button_width());
+        assert_eq!(style.gap, style_standard_action_button_gap());
     }
 
 }

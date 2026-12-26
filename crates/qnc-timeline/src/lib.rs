@@ -55,13 +55,19 @@ pub struct TimelineLayerFlags {
 }
 
 /// The dark band above the light middle of the video row (without audio bands).
-pub const VIDEO_BAND: f32 = 17.0;
+pub fn style_video_band() -> f32 {
+    qnc_style::size("timeline.video_band")
+}
 /// The dark strip under the light middle without audio bands.
-const VIDEO_FOOT: f32 = 10.0;
+fn style_video_foot() -> f32 {
+    qnc_style::size("timeline.video_foot")
+}
 /// A cover over the filmstrip of a Wrap row: a strip as high as its label.
 /// The cover strip over the filmstrip of a Wrap row: at the bottom of the picture, half as
 /// high again as the first one (user 2026-10-17: it was 13 px at the top).
-const COVER_STRIP: f32 = 19.5;
+fn style_cover_strip() -> f32 {
+    qnc_style::size("timeline.cover_strip")
+}
 
 impl TimelineLayerFlags {
     pub fn a1_v_a2() -> Self {
@@ -693,7 +699,7 @@ pub fn show(ui: &mut egui::Ui, input: TimelineInput<'_>) -> TimelineIntent {
     let swipe = qnc_touchpad::take(ui, outer, ui.id().with("qnc-timeline-touchpad"));
     let touch = qnc_touch_gestures::take(ui, outer, ui.id().with("qnc-timeline-touch"));
     let wheel = notch.or(swipe).or(touch);
-    let over = ui.ctx().pointer_hover_pos().is_some_and(|at| outer.contains(at));
+    let over = ui.rect_contains_pointer(outer);
     // A cut (scissors) on every timeline: the middle button over it or a two-finger tap
     // (user 2026-10-18: on the source timeline and on the Wrap rows with the covers).
     let cut = (over && ui.input(|input| input.pointer.button_clicked(egui::PointerButton::Middle)))
@@ -890,7 +896,7 @@ pub fn show(ui: &mut egui::Ui, input: TimelineInput<'_>) -> TimelineIntent {
                     level_lines::paint_scale(ui.painter(), track, input.theme.level_curve);
                     level_lines::paint(ui, track, index, &input);
                     let right = ui.input(|i| i.pointer.secondary_clicked().then(|| i.pointer.interact_pos()).flatten());
-                    if let Some(frame) = right.filter(|pos| track.contains(*pos)).and_then(|pos| level_lines::hit(track, index, pos, &input)) {
+                    if let Some(frame) = right.filter(|pos| track.contains(*pos) && ui.rect_contains_pointer(track)).and_then(|pos| level_lines::hit(track, index, pos, &input)) {
                         intent = TimelineIntent::TakeLevelLine { lane, frame };
                     }
                 }
@@ -981,9 +987,9 @@ fn paint_trim_playheads(ui: &mut egui::Ui, outer: Rect, input: &TimelineInput<'_
         let x = x_for_local_frame(track, duration, *frame);
         let color = input.theme.text;
         if !red(*frame) {
-            ui.painter().line_segment([egui::pos2(x, track.top()), egui::pos2(x, track.bottom())], Stroke::new(2.0, color));
+            ui.painter().line_segment([egui::pos2(x, track.top()), egui::pos2(x, track.bottom())], Stroke::new(qnc_style::size("line.strong"), color));
         }
-        let text = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(11.0), color);
+        let text = ui.painter().layout_no_wrap(label.to_string(), FontId::proportional(qnc_style::size("text.small")), color);
         let left = (x + 3.0).min(track.right() - text.size().x - 2.0).max(track.left());
         let rect = Rect::from_min_size(egui::pos2(left, track.top() + 1.0), text.size() + Vec2::new(4.0, 0.0));
         ui.painter().rect_filled(rect, 2.0, input.theme.background);
@@ -1138,9 +1144,9 @@ pub fn paint_lane_button_of(ui: &mut egui::Ui, label_rect: Rect, label: &str, ch
     let silent = choice.is_some_and(|choice| choice.silent());
     ui.painter().rect_filled(button, 3.0, if silent { look.silent } else { look.label_background });
     let open = choice.is_some_and(|choice| choice.open);
-    let rim = if open { Stroke::new(2.0, look.taken) } else { Stroke::new(1.0, look.quiet) };
+    let rim = if open { Stroke::new(qnc_style::size("line.strong"), look.taken) } else { Stroke::new(qnc_style::size("line.thin"), look.quiet) };
     ui.painter().rect_stroke(button, 3.0, rim, StrokeKind::Inside);
-    ui.painter().text(button.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.0), if open { look.text } else { look.quiet });
+    ui.painter().text(button.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.note")), if open { look.text } else { look.quiet });
 }
 
 /// The level a lane is heard at, at the start of its track (public, AGENTS 0.12).
@@ -1427,7 +1433,7 @@ fn take_or_keep_intent(response: &egui::Response, track: Rect, input: &TimelineI
         }
         // A marker is taken only within its reach (the zone that turns it red, user 2026-11-26).
         let nearest = marker_for_right_click(track, range_start, duration, pos, input.markers, false);
-        let in_reach = nearest.filter(|id| input.markers.iter().any(|marker| marker.id == *id && (pos.x - x_for_frame(track, range_start, duration, marker.frame)).abs() <= marker_reach::MARKER_REACH));
+        let in_reach = nearest.filter(|id| input.markers.iter().any(|marker| marker.id == *id && (pos.x - x_for_frame(track, range_start, duration, marker.frame)).abs() <= marker_reach::style_marker_reach()));
         if in_reach.is_some() {
             // Near the taken M marker only its picture (user 2026-10-22: a second right click).
             if let Some(id) = taken_marker_for_right_click(track, range_start, duration, pos, input.markers) {
@@ -1496,7 +1502,7 @@ fn level_lane(input: &TimelineInput<'_>) -> Option<AudioLane> {
 fn zoom_strip_rows(track: Rect, input: &TimelineInput<'_>) -> Option<(f32, f32)> {
     (input.layers.audio_bands && input.layers.covers && zoomed_lane(input) == Some(AudioLane::A2)).then(|| {
         let bottom = track.bottom() - video_middle_insets(input).1;
-        (bottom - COVER_STRIP, bottom)
+        (bottom - style_cover_strip(), bottom)
     })
 }
 
@@ -1513,10 +1519,10 @@ fn paint_zoom_strips(ui: &mut egui::Ui, track: Rect, input: &TimelineInput<'_>) 
         let fill = cover.fill.unwrap_or(input.theme.shot_range);
         ui.painter().rect_filled(rect, 1.0, fill.linear_multiply(if cover.selected { 0.9 } else { 0.55 }));
         if cover.selected {
-            ui.painter().rect_stroke(rect, 1.0, Stroke::new(2.0, input.theme.marker_hover), StrokeKind::Inside);
+            ui.painter().rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.strong"), input.theme.marker_hover), StrokeKind::Inside);
         }
         if let Some(label) = cover.label.filter(|_| rect.width() >= 34.0) {
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(10.0), Color32::BLACK);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.mini")), Color32::BLACK);
         }
     }
 }
@@ -1526,7 +1532,7 @@ fn video_middle_insets(input: &TimelineInput<'_>) -> (f32, f32) {
         let band = input.metrics.audio_height;
         (if input.layers.audio_a1 { band } else { 0.0 }, if input.layers.audio_a2 { band } else { 0.0 })
     } else {
-        (VIDEO_BAND, VIDEO_FOOT)
+        (style_video_band(), style_video_foot())
     }
 }
 
@@ -1648,7 +1654,7 @@ fn paint_lane_label(ui: &mut egui::Ui, rect: Rect, label: &str, input: &Timeline
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        FontId::proportional(12.0),
+        FontId::proportional(qnc_style::size("text.note")),
         input.theme.muted,
     );
 }
@@ -1840,12 +1846,12 @@ fn paint_in_out_handles(
         });
     let stroke = |is_in: bool, focus: TimelineFocusPaint| {
         if hovered == Some(is_in) {
-            Stroke::new(3.0, input.theme.marker_hover)
+            Stroke::new(qnc_style::size("line.heavy"), input.theme.marker_hover)
         } else if input.focus == focus {
             // A taken IN or OUT is red: the user sees it is being edited (user 2026-11-22).
-            Stroke::new(3.0, input.theme.cut)
+            Stroke::new(qnc_style::size("line.heavy"), input.theme.cut)
         } else {
-            Stroke::new(2.0, input.theme.text)
+            Stroke::new(qnc_style::size("line.strong"), input.theme.text)
         }
     };
     let (in_stroke, out_stroke) = (stroke(true, TimelineFocusPaint::In), stroke(false, TimelineFocusPaint::Out));
@@ -1912,7 +1918,7 @@ fn paint_virtual_spans(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 span.label,
-                FontId::proportional(10.0),
+                FontId::proportional(qnc_style::size("text.mini")),
                 input.theme.text,
             );
         }
@@ -2011,19 +2017,19 @@ fn paint_covers(
         ui.painter().rect_filled(rect, 1.0, fill);
         if cover.pending {
             // Not saved yet: a frame in the focus colour round it.
-            ui.painter().rect_stroke(rect, 1.0, Stroke::new(2.0, input.theme.focus), StrokeKind::Inside);
+            ui.painter().rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.strong"), input.theme.focus), StrokeKind::Inside);
         }
         if cover.a1_off && rect.width() >= 24.0 {
             let tag = Rect::from_min_size(rect.min, Vec2::new(24.0, rect.height()));
             ui.painter().rect_filled(tag, 1.0, input.theme.lane_silent);
-            ui.painter().text(tag.center(), Align2::CENTER_CENTER, "A1", FontId::proportional(10.0), Color32::WHITE);
+            ui.painter().text(tag.center(), Align2::CENTER_CENTER, "A1", FontId::proportional(qnc_style::size("text.mini")), Color32::WHITE);
         }
         if let Some(label) = cover.label.filter(|_| rect.width() >= 34.0) {
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 label,
-                FontId::proportional(10.0),
+                FontId::proportional(qnc_style::size("text.mini")),
                 Color32::BLACK,
             );
         }
@@ -2032,7 +2038,7 @@ fn paint_covers(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 qnc_ui_text::text("story.ui.not_in_program"),
-                FontId::proportional(10.0),
+                FontId::proportional(qnc_style::size("text.mini")),
                 input.theme.text,
             );
         }
@@ -2060,7 +2066,7 @@ fn paint_empty_slots(ui: &mut egui::Ui, track: Rect, range_start: u64, duration:
         ui.painter().rect_filled(rect, 1.0, colour.linear_multiply(if slot.selected { 0.35 } else { 0.12 }));
         ui.painter().rect_stroke(rect, 1.0, Stroke::new(if slot.selected { 2.0 } else { 1.0 }, colour), StrokeKind::Inside);
         if let Some(label) = slot.label.filter(|_| rect.width() >= 34.0) {
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(10.0), input.theme.text);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.mini")), input.theme.text);
         }
     }
 }
@@ -2068,7 +2074,7 @@ fn paint_empty_slots(ui: &mut egui::Ui, track: Rect, range_start: u64, duration:
 /// The rows of an empty slot's strip: the bottom of a cover's place, as high as a cover strip.
 fn empty_slot_rows(track: Rect, input: &TimelineInput<'_>) -> (f32, f32) {
     let (top, bottom) = cover_rows(track, input);
-    ((bottom - COVER_STRIP).max(top), bottom)
+    ((bottom - style_cover_strip()).max(top), bottom)
 }
 
 /// The empty slot of a row whose duration strip is at `pos`.
@@ -2170,13 +2176,13 @@ fn paint_markers(
         if marker.taken {
             // The original stays white where it is stored; the red is what moves.
             if let Some(origin) = marker.origin.map(|frame| x_for_frame(track, range_start, duration, frame)) {
-                ui.painter().line_segment([egui::pos2(origin, top), egui::pos2(origin, track.bottom())], Stroke::new(1.5, input.theme.text));
+                ui.painter().line_segment([egui::pos2(origin, top), egui::pos2(origin, track.bottom())], Stroke::new(qnc_style::size("line.medium"), input.theme.text));
             }
             if marker.part.is_sound() || marker.join {
                 // Its sound taken: the picture stays, both sides of the sound on its lane (the
                 // moving one thick, user 2026-10-29: J and L together, on A1 or A2).
                 let bottom = track.bottom() - video_middle_insets(input).1;
-                ui.painter().line_segment([egui::pos2(x, top), egui::pos2(x, bottom)], Stroke::new(1.5, input.theme.text));
+                ui.painter().line_segment([egui::pos2(x, top), egui::pos2(x, bottom)], Stroke::new(qnc_style::size("line.medium"), input.theme.text));
                 let moving = if marker.part.is_sound() { marker.moving_frames() } else { Vec::new() };
                 paint_lane_sides(ui, track, range_start, duration, marker, marker.sound_lane, &moving, input);
             } else {
@@ -2203,7 +2209,7 @@ fn paint_markers(
                 egui::pos2(x + 3.0, track.top() + 2.0),
                 Align2::LEFT_TOP,
                 "M",
-                FontId::proportional(9.0),
+                FontId::proportional(qnc_style::size("text.tiny")),
                 color,
             );
         }
@@ -2215,12 +2221,12 @@ fn paint_markers(
 fn paint_a1_splits(ui: &mut egui::Ui, track: Rect, range_start: u64, duration: u64, input: &TimelineInput<'_>) {
     let edge = track.top() + slot_top(input);
     let picture_bottom = track.bottom() - video_middle_insets(input).1;
-    let stroke = Stroke::new(2.0, input.theme.marker_hover);
+    let stroke = Stroke::new(qnc_style::size("line.strong"), input.theme.marker_hover);
     for &(picture, sound) in input.a1_splits {
         let (picture, sound) = (x_for_frame(track, range_start, duration, picture), x_for_frame(track, range_start, duration, sound));
         ui.painter().line_segment([egui::pos2(picture, edge), egui::pos2(picture, picture_bottom)], stroke);
         ui.painter().line_segment([egui::pos2(sound, track.top()), egui::pos2(sound, edge)], stroke);
-        ui.painter().line_segment([egui::pos2(picture.min(sound), edge), egui::pos2(picture.max(sound), edge)], Stroke::new(1.0, input.theme.marker_hover));
+        ui.painter().line_segment([egui::pos2(picture.min(sound), edge), egui::pos2(picture.max(sound), edge)], Stroke::new(qnc_style::size("line.thin"), input.theme.marker_hover));
     }
 }
 
@@ -2256,7 +2262,7 @@ fn paint_lane_sides(ui: &mut egui::Ui, track: Rect, range_start: u64, duration: 
         ui.painter().line_segment([egui::pos2(at, top), egui::pos2(at, bottom)], Stroke::new(width, input.theme.marker_hover));
         (left, right) = (left.min(at), right.max(at));
     }
-    ui.painter().line_segment([egui::pos2(left, edge), egui::pos2(right, edge)], Stroke::new(1.0, input.theme.marker_hover));
+    ui.painter().line_segment([egui::pos2(left, edge), egui::pos2(right, edge)], Stroke::new(qnc_style::size("line.thin"), input.theme.marker_hover));
 }
 
 /// A taken marker is red (user 2026-10-22): whole, or only its picture; thicker than a trim
@@ -2268,7 +2274,7 @@ fn paint_taken_marker(ui: &mut egui::Ui, track: Rect, x: f32, part: TimelineMark
         TimelineMarkerPart::Picture => (top, sound_top),
         _ => (top, track.bottom()),
     };
-    ui.painter().line_segment([egui::pos2(x, from), egui::pos2(x, to)], Stroke::new(3.0, input.theme.marker_hover));
+    ui.painter().line_segment([egui::pos2(x, from), egui::pos2(x, to)], Stroke::new(qnc_style::size("line.heavy"), input.theme.marker_hover));
 }
 
 /// The taken marker whose sound is taken, when `pos` is over A2 within reach of one of its
@@ -2291,7 +2297,7 @@ fn cut_side_at<'a>(track: Rect, range_start: u64, duration: u64, x: f32, lane: u
     let marker = input.markers.iter().find(|marker| marker.taken && marker.part.is_sound() && marker.sound_lane == lane)?;
     marker
         .sides(lane)
-        .any(|side| (x - x_for_frame(track, range_start, duration, side)).abs() <= marker_reach::MARKER_REACH)
+        .any(|side| (x - x_for_frame(track, range_start, duration, side)).abs() <= marker_reach::style_marker_reach())
         .then_some(marker.id)
 }
 
@@ -2576,7 +2582,7 @@ fn cover_rows(track: Rect, input: &TimelineInput<'_>) -> (f32, f32) {
         // Over the filmstrip a cover is a strip at the bottom of the picture, so its own
         // pictures show above it (user 2026-10-17).
         let bottom = track.bottom() - video_middle_insets(input).1;
-        (bottom - COVER_STRIP, bottom)
+        (bottom - style_cover_strip(), bottom)
     } else if input.layers.audio_bands {
         let (top, bottom) = video_middle_insets(input);
         (track.top() + top, track.bottom() - bottom)
@@ -2913,7 +2919,7 @@ mod tests {
         assert_eq!(empty_slot_hit(track, 50, 100, egui::pos2(130.0, 20.0), &slots, (14.0, 26.0)), Some("slot_mid"));
         assert_eq!(empty_slot_hit(track, 50, 100, egui::pos2(130.0, 8.0), &slots, (14.0, 26.0)), None);
         assert_eq!(
-            virtual_span_hit(track, 50, 100, egui::pos2(150.0, 34.0), &spans, (VIDEO_BAND, VIDEO_FOOT)),
+            virtual_span_hit(track, 50, 100, egui::pos2(150.0, 34.0), &spans, (style_video_band(), style_video_foot())),
             Some("virtual_b")
         );
         assert_eq!(frame_for_x(track, 50, 100, 150.0), 75);

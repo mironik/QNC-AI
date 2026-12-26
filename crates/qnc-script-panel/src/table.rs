@@ -9,9 +9,13 @@ use qnc_action_event::ActionEvent;
 use qnc_script::{BlockRow, Role, ScriptView, WaitingStatement, ADD_STATEMENT, PANEL, SELECT};
 
 /// The width of the mark and time in front of a block's text on the clean form.
-const MARK_WIDTH: f32 = 230.0;
+fn style_mark_width() -> f32 {
+    qnc_style::size("script.mark_width")
+}
 /// The width of the covers beside an OFF's text.
-const COVERS_WIDTH: f32 = 280.0;
+fn style_covers_width() -> f32 {
+    qnc_style::size("script.covers_width")
+}
 
 /// A block as a row of the story on the clean form (user 2026-11-30, MA Script: "premium", the
 /// logic of the form, not its technique): on the left its mark and time, and of a statement its
@@ -32,7 +36,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     let pad = 8.0;
     let mut asked = None;
     let mut picked = false;
-    let left = Rect::from_min_max(egui::pos2(top.x + pad, top.y + pad), egui::pos2(top.x + MARK_WIDTH, top.y + 100_000.0));
+    let left = Rect::from_min_max(egui::pos2(top.x + pad, top.y + pad), egui::pos2(top.x + style_mark_width(), top.y + 100_000.0));
     let mut mark = ui.new_child(UiBuilder::new().max_rect(left).layout(Layout::top_down(Align::Min)));
     mark.set_width(left.width());
     picked |= mark.add(egui::Label::new(RichText::new(&block.mark).color(crate::mark_colour(block, theme)).strong().size(theme.font_ui + 1.0)).sense(Sense::click())).clicked();
@@ -57,14 +61,14 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     // The covers of an OFF beside its text, where it has some and the row is wide enough.
     let id = block.block.id;
     let covered = block.role == Some(Role::Spoken) && (!block.block.covers.is_empty() || view.proposal.as_ref().is_some_and(|proposal| proposal.iter().any(|(block, covers)| *block == id && !covers.is_empty())));
-    let side = if covered && width > MARK_WIDTH + COVERS_WIDTH + 320.0 { COVERS_WIDTH } else { 0.0 };
-    let right = Rect::from_min_max(egui::pos2(top.x + MARK_WIDTH + pad, top.y + pad), egui::pos2(top.x + width - side - pad, top.y + 100_000.0));
+    let side = if covered && width > style_mark_width() + style_covers_width() + 320.0 { style_covers_width() } else { 0.0 };
+    let right = Rect::from_min_max(egui::pos2(top.x + style_mark_width() + pad, top.y + pad), egui::pos2(top.x + width - side - pad, top.y + 100_000.0));
     let mut text = ui.new_child(UiBuilder::new().max_rect(right).layout(Layout::top_down(Align::Min)));
     text.set_width(right.width());
     for (index, (_, said)) in parts.iter().enumerate() {
         if several {
             if index > 0 {
-                text.add_space(4.0);
+                text.add_space(qnc_style::size("space.tight"));
                 // The join before the part, while the statement is open as a SubSegment.
                 let open = view.subsegment.as_ref().filter(|open| open.block_id == block.block.id).and_then(|open| Some((open, open.parts.get(index)?)));
                 if let Some((open, part)) = open {
@@ -86,7 +90,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
         asked = Some(event);
     }
     if chosen {
-        text.add_space(4.0);
+        text.add_space(qnc_style::size("space.tight"));
         text.horizontal(|ui| {
             if let Some(event) = crate::block_buttons(ui, block, view, theme, style, true) {
                 asked = Some(event);
@@ -112,7 +116,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     let rect = Rect::from_min_max(top, egui::pos2(top.x + width, bottom));
     if chosen {
         ui.painter().set(background, egui::Shape::rect_filled(rect, 6.0, theme.surface));
-        ui.painter().rect_stroke(rect, 6.0, egui::Stroke::new(1.0, theme.focus), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 6.0, egui::Stroke::new(qnc_style::size("line.thin"), theme.focus), egui::StrokeKind::Inside);
     }
     // The row itself chooses the block where nothing else took the click. It is not a widget of
     // its own over the row: one laid over the buttons of the block took their clicks (live
@@ -177,7 +181,7 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
                 }
             });
         }
-        ui.add_space(4.0);
+        ui.add_space(qnc_style::size("space.tight"));
     }
     if let Some(event) = crate::paint_fields(ui, block, view, theme, crate::Place::Right, shot_from) {
         asked = Some(event);
@@ -190,9 +194,9 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
 pub fn waiting_cards(ui: &mut Ui, waiting: &[WaitingStatement], theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
     let mut asked = None;
     ui.label(RichText::new(qnc_ui_text::fill("writer.waiting_short", &[("n", &waiting.len().to_string())])).color(theme.text_muted).size(theme.font_ui));
-    ui.add_space(4.0);
+    ui.add_space(qnc_style::size("space.tight"));
     for statement in waiting {
-        egui::Frame::new().stroke(egui::Stroke::new(1.0, theme.border)).corner_radius(6.0).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
+        egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).corner_radius(6.0).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let caption = if statement.caption.is_empty() { statement.clip_name.as_str() } else { statement.caption.as_str() };
             ui.add(egui::Label::new(RichText::new(caption).color(theme.text).size(theme.font_ui)).wrap());
@@ -205,12 +209,12 @@ pub fn waiting_cards(ui: &mut Ui, waiting: &[WaitingStatement], theme: &qnc_desk
                 let said = if said.len() < statement.text.len() { format!("{said}…") } else { said };
                 ui.add(egui::Label::new(RichText::new(said).color(theme.text_muted).italics().size(theme.font_ui - 1.0)).wrap());
             }
-            ui.add_space(2.0);
+            ui.add_space(qnc_style::size("space.hair"));
             if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("writer.waiting_add"), true, false, style).on_hover_text(qnc_ui_text::text("writer.waiting_add_hint")).clicked() {
                 asked = Some(ActionEvent::key(ADD_STATEMENT).with_target(statement.shot_id.clone()).at(PANEL));
             }
         });
-        ui.add_space(6.0);
+        ui.add_space(qnc_style::size("space.small"));
     }
     asked
 }

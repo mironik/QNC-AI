@@ -21,17 +21,23 @@ use qnc_transcript::TranscriptView;
 pub const MODULE_ID: &str = "qnc.module.script-panel";
 
 /// The share of the panel the editor takes at the bottom (and its least height).
-const EDITOR_SHARE: f32 = 0.32;
-const EDITOR_LEAST: f32 = 150.0;
+fn style_editor_share() -> f32 {
+    qnc_style::size("script.editor_share")
+}
+fn style_editor_least() -> f32 {
+    qnc_style::size("script.editor_least")
+}
 /// The share of the panel the statements may take.
-const QUOTES_SHARE: f32 = 0.22;
+fn style_quotes_share() -> f32 {
+    qnc_style::size("script.quotes_share")
+}
 
 /// Paints the script over the whole of `ui`; `transcript` gives the statements to put in.
 pub fn show(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let rect = ui.available_rect_before_wrap();
     ui.painter().rect_filled(rect, 0.0, theme.bg);
     let inner = rect.shrink(8.0);
-    let editor_height = (inner.height() * EDITOR_SHARE).max(EDITOR_LEAST).min(inner.height() * 0.6);
+    let editor_height = (inner.height() * style_editor_share()).max(style_editor_least()).min(inner.height() * 0.6);
     let (top, bottom) = inner.split_top_bottom_at_y(inner.bottom() - editor_height);
     let mut asked = None;
     let mut ui_top = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -55,7 +61,7 @@ pub fn recording_press(ui: &egui::Ui, rect: egui::Rect, view: &ScriptView, asked
     if view.session.is_none() && view.recording.is_none() {
         return;
     }
-    let pressed = ui.input(|i| i.pointer.primary_clicked() && i.pointer.interact_pos().is_some_and(|pos| rect.contains(pos)));
+    let pressed = ui.input(|i| i.pointer.primary_clicked()) && ui.rect_contains_pointer(rect);
     let stop = asked.take().filter(|event| event.action_id == qnc_script::SESSION || event.action_id == RECORD);
     *asked = stop.or(pressed.then(|| ActionEvent::key(qnc_script::SESSION_MARK).at(PANEL)));
 }
@@ -147,8 +153,8 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
             asked = Some(ActionEvent::key(OPEN_EXPORT).at(PANEL));
         }
     }
-    ui.add_space(4.0);
-    let quotes_height = if transcript.quotes.is_empty() { 0.0 } else { (ui.available_height() * QUOTES_SHARE).max(60.0) };
+    ui.add_space(qnc_style::size("space.tight"));
+    let quotes_height = if transcript.quotes.is_empty() { 0.0 } else { (ui.available_height() * style_quotes_share()).max(60.0) };
     let blocks_height = (ui.available_height() - quotes_height - 8.0).max(60.0);
     egui::ScrollArea::vertical().id_salt("qnc_script_blocks").max_height(blocks_height).auto_shrink([false, false]).show(ui, |ui| {
         if view.blocks.is_empty() {
@@ -158,11 +164,11 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
             if let Some(event) = paint_block(ui, "script", row, view, theme, style) {
                 asked = Some(event);
             }
-            ui.add_space(3.0);
+            ui.add_space(qnc_style::size("space.thin"));
         }
     });
     if !transcript.quotes.is_empty() {
-        ui.add_space(6.0);
+        ui.add_space(qnc_style::size("space.small"));
         ui.label(muted(qnc_ui_text::text("script.quotes")));
         egui::ScrollArea::vertical().id_salt("qnc_script_quotes").max_height(quotes_height).auto_shrink([false, true]).show(ui, |ui| {
             for quote in &transcript.quotes {
@@ -208,7 +214,7 @@ pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::
     let id = block.id.to_string();
     let chosen = view.selected == Some(block.id);
     let mut picked = false;
-    let stroke = if chosen { egui::Stroke::new(1.5, theme.focus) } else { egui::Stroke::new(1.0, theme.border) };
+    let stroke = if chosen { egui::Stroke::new(qnc_style::size("line.medium"), theme.focus) } else { egui::Stroke::new(qnc_style::size("line.thin"), theme.border) };
     let fill = if row.is_clip() { theme.surface_alt } else { theme.bg };
     egui::Frame::new().fill(fill).stroke(stroke).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -237,17 +243,17 @@ pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::
             let answer = ui
                 .horizontal_top(|ui| {
                     let height = ui.spacing().interact_size.y;
-                    let middle = (ui.available_width() - TC_COLUMN - JOIN_COLUMN - 2.0 * ui.spacing().item_spacing.x).max(120.0);
-                    ui.allocate_ui(egui::vec2(TC_COLUMN, height), |ui| {
-                        ui.set_width(TC_COLUMN);
+                    let middle = (ui.available_width() - style_tc_column() - style_join_column() - 2.0 * ui.spacing().item_spacing.x).max(120.0);
+                    ui.allocate_ui(egui::vec2(style_tc_column(), height), |ui| {
+                        ui.set_width(style_tc_column());
                         ui.add(egui::Label::new(RichText::new(detail).color(theme.text_muted).size(theme.font_ui)).extend());
                     });
                     let text = ui.allocate_ui(egui::vec2(middle, height), |ui| {
                         ui.set_width(middle);
                         part_text(ui, place, row, view, theme, index, text)
                     });
-                    let join = ui.allocate_ui(egui::vec2(JOIN_COLUMN, height), |ui| {
-                        ui.set_width(JOIN_COLUMN);
+                    let join = ui.allocate_ui(egui::vec2(style_join_column(), height), |ui| {
+                        ui.set_width(style_join_column());
                         open_part.and_then(|(open, part)| part_controls::join_cell(ui, open, index, part, theme, view.ai.allows(qnc_script::JOIN_SMOOTH)))
                     });
                     (join.inner.or(text.inner.0), text.inner.1)
@@ -494,7 +500,7 @@ pub fn paint_fields(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Script
             if narrow {
                 ui.label(text);
             } else {
-                ui.add_sized([LABEL_WIDTH, theme.chrome_control_height], egui::Label::new(text));
+                ui.add_sized([style_label_width(), theme.chrome_control_height], egui::Label::new(text));
             }
         };
         let mut body = |ui: &mut egui::Ui| {
@@ -535,7 +541,7 @@ pub fn paint_fields(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Script
         if narrow {
             label(ui);
             body(ui);
-            ui.add_space(4.0);
+            ui.add_space(qnc_style::size("space.tight"));
         } else {
             ui.horizontal(|ui| {
                 label(ui);
@@ -562,7 +568,7 @@ pub fn block_shots(row: &qnc_script::BlockRow, view: &ScriptView) -> usize {
 fn paint_caption(ui: &mut egui::Ui, row: &qnc_script::BlockRow, theme: &qnc_desktop_theme::Theme) {
     let (shown, colour) = caption_text(row, theme);
     ui.horizontal(|ui| {
-        ui.add_sized([LABEL_WIDTH, theme.chrome_control_height], egui::Label::new(RichText::new(qnc_ui_text::text("script.caption")).color(theme.text_muted).size(theme.font_ui)));
+        ui.add_sized([style_label_width(), theme.chrome_control_height], egui::Label::new(RichText::new(qnc_ui_text::text("script.caption")).color(theme.text_muted).size(theme.font_ui)));
         ui.label(RichText::new(shown).color(colour).size(theme.font_ui));
     });
 }
@@ -583,10 +589,16 @@ pub(crate) fn caption_text(row: &qnc_script::BlockRow, theme: &qnc_desktop_theme
 }
 
 /// The width of a field's name in front of it.
-const LABEL_WIDTH: f32 = 120.0;
+fn style_label_width() -> f32 {
+    qnc_style::size("script.label_width")
+}
 /// The columns of a SubSegment's table: its timecode on the left, its join on the right.
-const TC_COLUMN: f32 = 310.0;
-const JOIN_COLUMN: f32 = 230.0;
+fn style_tc_column() -> f32 {
+    qnc_style::size("script.tc_column")
+}
+fn style_join_column() -> f32 {
+    qnc_style::size("script.join_column")
+}
 
 /// The TextSourceEditor at the bottom: text is written here; a kind's button puts it after the
 /// chosen block as that kind, Replace puts it back into the block it was taken from.

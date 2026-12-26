@@ -8,7 +8,7 @@
 
 use qnc_active_project_read::ActiveProjectReader;
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -16,9 +16,16 @@ use std::{
 
 const READ_EVERY: Duration = Duration::from_secs(1);
 
+/// What the keys follow: a preset of the catalog, or a layout of the user's own (its id and file).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Chosen {
+    Preset(String),
+    Layout { id: String, text: String },
+}
+
 /// The latest keyboard preset of the active project, kept up to date in the background.
 pub struct KeyPresetWatcher {
-    latest: Arc<Mutex<Option<String>>>,
+    latest: Arc<Mutex<Option<Chosen>>>,
 }
 
 impl KeyPresetWatcher {
@@ -30,15 +37,15 @@ impl KeyPresetWatcher {
         let _ = thread::Builder::new()
             .name("qnc-key-preset".into())
             .spawn(move || loop {
-                let preset = read_preset(&root);
-                *shared.lock().unwrap() = preset;
+                let chosen = read_chosen(&root);
+                *shared.lock().unwrap() = chosen;
                 thread::sleep(READ_EVERY);
             });
         Self { latest }
     }
 
-    /// The preset the active project chose, as last read.
-    pub fn preset(&self) -> Option<String> {
+    /// What the keys follow, as last read.
+    pub fn chosen(&self) -> Option<Chosen> {
         self.latest.lock().unwrap().clone()
     }
 }
@@ -56,6 +63,22 @@ pub fn read_preset(root: &std::path::Path) -> Option<String> {
     })
 }
 
+/// What the keys of `root` follow: the preset, with the user's own layout read from its file. A
+/// layout that is gone or cannot be read is told in the log and the catalog keeps its own preset.
+pub fn read_chosen(root: &Path) -> Option<Chosen> {
+    let id = read_preset(root)?;
+    if !id.starts_with(OWN) {
+        return Some(Chosen::Preset(id));
+    }
+    match read_layout(root, &id) {
+        Ok(text) => Some(Chosen::Layout { id, text }),
+        Err(error) => {
+            tell_once(&error);
+            None
+        }
+    }
+}
+
 /// The preset the user signed in chose (or the computer, for every user); `None` without one.
 pub fn user_preset(root: &std::path::Path) -> Option<String> {
     let text = std::fs::read_to_string(qnc_user_settings::read_from(root, SETTING_FILE)?).ok()?;
@@ -68,6 +91,10 @@ pub fn choose_preset(root: &std::path::Path, preset: &str) -> Result<(), String>
     qnc_user_settings::write(root, SETTING_FILE, &serde_json::json!({ "preset": preset }).to_string())
 }
 
+mod own;
+pub use own::{delete_layout, layouts, new_id, read_layout, save_layout, OWN};
+use own::tell_once;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,7 +104,7 @@ mod tests {
         let dir = std::env::temp_dir().join("qnc-key-preset-none");
         assert_eq!(read_preset(&dir), None);
         let watcher = KeyPresetWatcher::start(dir);
-        assert_eq!(watcher.preset(), None);
+        assert_eq!(watcher.chosen(), None);
     }
 
     #[test]

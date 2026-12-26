@@ -9,8 +9,12 @@ use qnc_project_history::{HistoryView, OPEN, RESTORE};
 /// The action that lights a row (a click; its value is the row).
 pub const LIGHT: &str = "project_history_light";
 
-const WIDTH: f32 = 760.0;
-const LIST_HEIGHT: f32 = 420.0;
+fn style_width() -> f32 {
+    qnc_style::size("history.width")
+}
+fn style_list_height() -> f32 {
+    qnc_style::size("history.list_height")
+}
 
 /// Shows the window in the middle of the screen over everything; the action clicked and its row.
 pub fn show(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, view: &HistoryView) -> Option<(&'static str, Option<i64>)> {
@@ -19,14 +23,14 @@ pub fn show(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, view: &Histor
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
-            egui::Frame::NONE.fill(theme.panel).stroke(Stroke::new(2.0, theme.focus)).corner_radius(6.0).inner_margin(16.0).show(ui, |ui| {
-                ui.set_width(WIDTH);
+            egui::Frame::NONE.fill(theme.panel).stroke(Stroke::new(qnc_style::size("line.strong"), theme.focus)).corner_radius(6.0).inner_margin(16.0).show(ui, |ui| {
+                ui.set_width(style_width());
                 ui.label(RichText::new(qnc_ui_text::text("history.title")).color(theme.text).size(theme.font_ui + 4.0).strong());
                 ui.label(RichText::new(&view.owner).color(theme.text_muted).size(theme.font_ui));
-                ui.add_space(8.0);
+                ui.add_space(qnc_style::size("space.normal"));
                 let lit_id = egui::Id::new("qnc_project_history_lit");
                 let shown_lit = ui.ctx().memory(|memory| memory.data.get_temp::<usize>(lit_id));
-                ScrollArea::vertical().max_height(LIST_HEIGHT).auto_shrink([false, true]).show(ui, |ui| {
+                ScrollArea::vertical().max_height(style_list_height()).auto_shrink([false, true]).show(ui, |ui| {
                     for (at, row) in view.rows.iter().enumerate() {
                         let lit = at == view.lit;
                         let text = RichText::new(row).size(theme.font_ui).color(if lit { theme.focus } else { theme.text });
@@ -43,10 +47,10 @@ pub fn show(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, view: &Histor
                 });
                 ui.ctx().memory_mut(|memory| memory.data.insert_temp(lit_id, view.lit));
                 if !view.message.is_empty() {
-                    ui.add_space(8.0);
+                    ui.add_space(qnc_style::size("space.normal"));
                     ui.label(RichText::new(&view.message).color(theme.text).size(theme.font_ui));
                 }
-                ui.add_space(10.0);
+                ui.add_space(qnc_style::size("space.wide"));
                 ui.horizontal(|ui| {
                     let height = theme.chrome_control_height;
                     if qnc_ui_kit::strong_button(ui, qnc_ui_text::text("history.go_back"), view.may && !view.working, theme.focus, height).clicked() {

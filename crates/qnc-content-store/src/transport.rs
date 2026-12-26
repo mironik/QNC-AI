@@ -143,14 +143,14 @@ impl ContentClient {
     pub fn publish(&mut self, clip: CatalogClip) -> Result<StoredClip> {
         match self.execute(Operation::Publish(Box::new(clip)))? {
             Data::Saved(clip) => Ok(*clip),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     /// A voice-over record of the script as a clip of kind `voice`.
     pub fn publish_voice(&mut self, clip: CatalogClip) -> Result<StoredClip> {
         match self.execute(Operation::PublishVoice(Box::new(clip)))? {
             Data::Saved(clip) => Ok(*clip),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn list(&mut self, after: Option<String>) -> Result<Vec<StoredClip>> {
@@ -161,7 +161,7 @@ impl ContentClient {
                 }
                 Ok(clips)
             }
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn list_summary(&mut self, after: Option<String>) -> Result<Vec<StoredClipSummary>> {
@@ -172,7 +172,7 @@ impl ContentClient {
                 }
                 Ok(clips)
             }
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     /// Tells the other processes and forms something (owner writes only).
@@ -187,20 +187,20 @@ impl ContentClient {
     pub fn lease(&mut self, key: &str, owner: &str, act: crate::LeaseAct, max_age_seconds: i64) -> Result<bool> {
         match self.execute(Operation::Lease { key: key.into(), owner: owner.into(), act, max_age_seconds })? {
             Data::Leased(held) => Ok(held),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     /// What was told under `key`, and how old it is by the clock of the database.
     pub fn get_runtime(&mut self, key: &str) -> Result<Option<RuntimeEntry>> {
         match self.execute(Operation::GetRuntime { key: key.into() })? {
             Data::Runtime(entry) => Ok(entry),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn stats(&mut self) -> Result<CatalogStats> {
         match self.execute(Operation::Stats)? {
             Data::CatalogStats(stats) => Ok(stats),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn read(&mut self, clip_id: &str) -> Result<Option<StoredClip>> {
@@ -217,13 +217,13 @@ impl ContentClient {
                 }
                 Ok(clip.map(|c| *c))
             }
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn publish_batch(&mut self, clips: Vec<CatalogClip>) -> Result<()> {
         match self.execute(Operation::PublishBatch(clips))? {
             Data::Changed => Ok(()),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn inventory(
@@ -236,14 +236,14 @@ impl ContentClient {
             after,
         })? {
             Data::Inventory(clips) => Ok(clips),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     /// Caller supplies explicit source absence observations, never a failed listing.
     pub fn remove_missing(&mut self, clips: Vec<InventoryClip>) -> Result<Vec<String>> {
         match self.execute(Operation::RemoveMissing { clips })? {
             Data::Removed(ids) => Ok(ids),
-            _ => Err("Neispravan odgovor baze.".into()),
+            _ => Err("Invalid answer of the database.".into()),
         }
     }
     pub fn select(&mut self, clip_ids: Vec<String>, selected: bool) -> Result<()> {
@@ -256,7 +256,7 @@ impl ContentClient {
     pub fn claim_next(&mut self) -> Result<Option<StoredClip>> {
         match self.execute(Operation::ClaimNext)? {
             Data::Claimed(clip) => Ok(clip.map(|c| *c)),
-            _ => Err("Neispravan claim odgovor.".into()),
+            _ => Err("Invalid claim answer.".into()),
         }
     }
     /// Renews the lease of the clip this importer is working on.
@@ -307,7 +307,7 @@ impl ContentClient {
             Endpoint::Remote(client) => {
                 let reply: Reply = client.post(&request).map_err(err)?;
                 if reply.version != VERSION || reply.db_uri != request.db_uri {
-                    return Err("Pogresan DB odgovor.".into());
+                    return Err("Wrong database answer.".into());
                 }
                 reply.result
             }
@@ -624,7 +624,7 @@ fn execute_write_command(
             client.publish_voice(*clip)?;
             Ok(ContentWriteData::Changed)
         }
-        _ => Err("Nepodrzana content write transport operacija.".into()),
+        _ => Err("Unsupported content write operation.".into()),
     }
 }
 

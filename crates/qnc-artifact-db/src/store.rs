@@ -334,14 +334,14 @@ fn validate_filmstrip_artifact(artifact: &FilmstripArtifactRecord) -> Result<()>
         artifact.status.as_str(),
         "missing" | "building" | "ready" | "error"
     ) {
-        return Err("Neispravan filmstrip status.".into());
+        return Err("Invalid filmstrip status.".into());
     }
     parse_seconds(&artifact.duration_sec)?;
     if artifact.frame_count == 0
         || artifact.frame_count > 64
         || artifact.frames.len() != artifact.frame_count
     {
-        return Err("Neispravan broj filmstrip slicica.".into());
+        return Err("Invalid number of filmstrip pictures.".into());
     }
     for (expected, frame) in artifact.frames.iter().enumerate() {
         if frame.index != expected {
@@ -366,11 +366,11 @@ fn validate_wave_artifact(artifact: &WaveArtifactRecord) -> Result<()> {
 fn parse_seconds(raw: &str) -> Result<f64> {
     let value = raw
         .parse::<f64>()
-        .map_err(|_| "Neispravan filmstrip seek.")?;
+        .map_err(|_| "Invalid filmstrip seek.")?;
     if value.is_finite() && value >= 0.0 {
         Ok(value)
     } else {
-        Err("Neispravan filmstrip seek.".into())
+        Err("Invalid filmstrip seek.".into())
     }
 }
 

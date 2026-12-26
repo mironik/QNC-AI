@@ -5,12 +5,13 @@ edition = "2021"
 description = "QNC public passive panel: writing the story (user 2026-11-01, MA Script) - its working title and lengths on top with the document buttons, the blocks in reading order, and in the lower third a floating group of story buttons with the editor of the pressed kind above it; it paints only and gives catalog actions"
 
 [dependencies]
+qnc-ai-open = { workspace = true }
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-action-event = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 qnc-media-overlay = { workspace = true }
 qnc-script = { workspace = true }
-qnc-ai-open = { workspace = true }
 qnc-story-header-view = { workspace = true }
 qnc-story-header = { workspace = true }
 qnc-field-spec = { workspace = true }

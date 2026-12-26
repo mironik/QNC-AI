@@ -5,7 +5,8 @@
   "module_kind": "library",
   "capabilities": [
     "ui.shell.footer",
-    "ui.shell.theme_picker"
+    "ui.shell.theme_picker",
+    "ui.shell.application_tabs"
   ],
   "input_contract_version": "0.1.0",
   "output_contract_version": "0.1.0",
@@ -36,7 +37,7 @@
   "state_policy": "stateless",
   "database_write_policy": "no_db_writes",
   "runtime_crate": "qnc-shell-footer",
-  "input": "Shell measures and palette, the chosen theme, whether a project is open and the status.",
-  "output": "The footer block in its place of the desktop layout and the FooterIntent of a click (close the project, choose a theme, show a file). It does nothing with the answer.",
+  "input": "Shell measures and palette, the registered applications (tab id, label), the active tab, the chosen theme and the status.",
+  "output": "The footer block in its place of the desktop layout and the FooterIntent of a click (activate an application, close the project, choose a theme). It does nothing with the answer.",
   "specification": "User rule 2026-09-30: the footer is a place of every board; moved unchanged out of qnc-app."
 }

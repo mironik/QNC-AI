@@ -1,0 +1,20 @@
+{
+  "module_id": "qnc.module.desk-forms",
+  "module_name": "The forms inside the shared desktop",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["desktop.form.show"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.decode", "source.scan", "business.workflow", "player.command", "database.write"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner", "qnc.module.content-store"],
+  "state_policy": "session_local",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-desk-forms",
+  "input": "The program whose form is asked for (qnc-ai-open).",
+  "output": "The form drawn in the place the desktop gives it.",
+  "specification": "User 2026-12-26: the desktop makes no sense when the forms open outside it; one form at a time is its middle, Projects and Settings too."
+}

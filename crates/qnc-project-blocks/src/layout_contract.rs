@@ -2,7 +2,6 @@ use qnc_contracts::validate_ui_layout_contract_json;
 use qnc_keyboard_shortcut::ShortcutCatalog;
 use serde::Deserialize;
 
-const SHELL_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/shell.layout.json");
 const PROJECT_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/project.layout.json");
 const KEYBOARD_SHORTCUTS_JSON: &str =
     include_str!("../../../contracts/qnc-keyboard-shortcuts.json");
@@ -25,15 +24,16 @@ impl AppContracts {
     /// As [`load_embedded`](Self::load_embedded), with the measures of the form's look put into the
     /// project layout (user 2026-11-16: the look editor of every form).
     pub fn load_with(look: Option<&qnc_form_look::FormLook>) -> Result<Self, String> {
-        validate_layout_json("contracts/ui/shell.layout.json", SHELL_LAYOUT_JSON)?;
+        validate_layout_json("contracts/ui/shell.layout.json", &qnc_desktop_theme::shell_layout_json())?;
         validate_layout_json("contracts/ui/project.layout.json", PROJECT_LAYOUT_JSON)?;
 
-        let shell = serde_json::from_str::<ShellLayoutContract>(SHELL_LAYOUT_JSON)
+        let shell = serde_json::from_str::<ShellLayoutContract>(&qnc_desktop_theme::shell_layout_json())
             .map_err(|error| format!("shell layout parse failed: {error}"))?;
         // The texts of the contract are codes, in the language of this computer (qnc-ui-text).
         let mut project = qnc_ui_text::resolve_contract(PROJECT_LAYOUT_JSON)?;
+        qnc_style::dress(&mut project, "project");
         if let Some(look) = look {
-            look.apply(&mut project)?;
+            look.dress(&mut project);
         }
         let project = serde_json::from_value::<ProjectLayoutContract>(project)
             .map_err(|error| format!("project layout parse failed: {error}"))?;
@@ -43,7 +43,7 @@ impl AppContracts {
             return Err("keyboard catalog missing project_open_selected binding".to_string());
         }
         validate_metrics(&shell, &project)?;
-        let desktop = serde_json::from_str::<qnc_desktop_theme::ShellLayoutContract>(SHELL_LAYOUT_JSON)
+        let desktop = serde_json::from_str::<qnc_desktop_theme::ShellLayoutContract>(&qnc_desktop_theme::shell_layout_json())
             .map_err(|error| format!("shell layout parse failed: {error}"))?;
         let theme = qnc_desktop_theme::Theme::from_contract(&desktop);
         Ok(Self { shell, project, shortcuts, project_open_hint, theme })

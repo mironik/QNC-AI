@@ -2,7 +2,6 @@ use crate::*;
 use qnc_keyboard_shortcut::ShortcutCatalog;
 use serde::Deserialize;
 
-const SHELL_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/shell.layout.json");
 const INGEST_LAYOUT_JSON: &str = include_str!("../../../contracts/ui/ingest.layout.json");
 const INGEST_APP_JSON: &str =
     include_str!("../../../contracts/applications/ingest.application.json");
@@ -21,7 +20,7 @@ impl IngestContracts {
     pub fn load() -> Result<Self, String> {
         report_to_result(qnc_contracts::validate_ui_layout_contract_json(
             "contracts/ui/shell.layout.json",
-            SHELL_LAYOUT_JSON,
+            &qnc_desktop_theme::shell_layout_json(),
         ))?;
         report_to_result(qnc_contracts::validate_ui_layout_contract_json(
             "contracts/ui/ingest.layout.json",
@@ -32,10 +31,12 @@ impl IngestContracts {
             INGEST_APP_JSON,
         ))?;
 
-        let shell: ShellLayoutContract = serde_json::from_str(SHELL_LAYOUT_JSON)
+        let shell: ShellLayoutContract = serde_json::from_str(&qnc_desktop_theme::shell_layout_json())
             .map_err(|error| format!("shell layout parse error: {error}"))?;
         // The texts of the contract are codes, in the language of this computer (qnc-ui-text).
-        let ingest: IngestLayoutContract = serde_json::from_value(qnc_ui_text::resolve_contract(INGEST_LAYOUT_JSON)?)
+        let mut ingest = qnc_ui_text::resolve_contract(INGEST_LAYOUT_JSON)?;
+        qnc_style::dress(&mut ingest, "ingest");
+        let ingest: IngestLayoutContract = serde_json::from_value(ingest)
             .map_err(|error| format!("ingest layout parse error: {error}"))?;
         let app: ApplicationManifest = serde_json::from_str(INGEST_APP_JSON)
             .map_err(|error| format!("ingest application parse error: {error}"))?;

@@ -44,9 +44,9 @@ impl eframe::App for Ask {
         let mut chosen = None;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg).inner_margin(20.0)).show(ctx, |ui| {
             ui.label(RichText::new(&self.title).size(font + 4.0).color(text).strong());
-            ui.add_space(10.0);
+            ui.add_space(qnc_style::size("space.wide"));
             ui.label(RichText::new(&self.text).size(font).color(text));
-            ui.add_space(18.0);
+            ui.add_space(qnc_style::size("space.group"));
             ui.horizontal(|ui| {
                 for (answer, label) in &self.buttons {
                     if ui.add(qnc_ui_kit::sized_button(RichText::new(label).size(font), egui::vec2(110.0, 32.0))).clicked() {

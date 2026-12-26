@@ -122,8 +122,8 @@ impl StillLocator {
         let (stream, video) = video.ok_or(qnc_ui_text::text("player.clip_stored_video_stream"))?;
         let rate = video.frame_rate.as_ref().map(|rate| rate.value).ok_or(qnc_ui_text::text("player.clip_stored_frame_rate"))?;
         let fps = (
-            u32::try_from(rate.fps_num).map_err(|_| "Neispravan frame rate.")?,
-            u32::try_from(rate.fps_den).map_err(|_| "Neispravan frame rate.")?,
+            u32::try_from(rate.fps_num).map_err(|_| "Invalid frame rate.")?,
+            u32::try_from(rate.fps_den).map_err(|_| "Invalid frame rate.")?,
         );
         let start_pts = stream.start_pts.as_ref().map(|pts| pts.value).ok_or(qnc_ui_text::text("player.clip_stored_start_pts"))?;
         let base = stream.time_base.as_ref().map(|tb| tb.value).ok_or(qnc_ui_text::text("player.clip_stored_time_base"))?;

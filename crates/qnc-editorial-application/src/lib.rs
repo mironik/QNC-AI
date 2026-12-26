@@ -70,8 +70,6 @@ pub struct EditorialApplication {
     focus: PanelFocus,
     /// The pool has a tab of the statements (else they have a column of their own, user 2026-11-14).
     statements_tab: bool,
-    /// The clip open and its playhead when another surface was shown over this one.
-    left: Option<(String, u64)>,
 }
 
 impl Default for EditorialApplication {
@@ -97,7 +95,6 @@ impl Default for EditorialApplication {
             wrap: qnc_wrap_session::WrapSession::new(),
             focus: PanelFocus::new(),
             statements_tab: true,
-            left: None,
         }
     }
 }
@@ -144,17 +141,10 @@ impl EditorialApplication {
 
     /// Shown: rereads the active project, cheap when nothing changed (the clips are
     /// loaded again only when the lightweight catalog signature differs). Hidden: the
-    /// player is closed so it neither plays nor reads media behind another surface; shown again
-    /// the clip that was open opens where its playhead stood, its marks as they were (user
-    /// 2026-12-26: another step of the desktop loses nothing).
+    /// player is closed so it neither plays nor reads media behind another surface.
     pub fn set_active(&mut self, active: bool) {
         if !active {
-            let shown = self.view.preview.clip_id.clone();
-            self.left = shown.map(|clip_id| (clip_id, self.view.preview.timeline.playhead_frame.unwrap_or_default()));
             return self.preview.close();
-        }
-        if let Some((clip_id, frame)) = self.left.take() {
-            self.preview.open_at(&clip_id, frame);
         }
         self.load_catalog();
     }

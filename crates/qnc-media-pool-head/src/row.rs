@@ -74,7 +74,7 @@ pub fn tab(ui: &mut Ui, text: &str, selected: bool, style: &RowStyle) -> egui::R
         let y = response.rect.bottom() + 2.0;
         ui.painter().line_segment(
             [egui::pos2(response.rect.left(), y), egui::pos2(response.rect.right(), y)],
-            Stroke::new(2.0, style.accent),
+            Stroke::new(qnc_style::size("line.strong"), style.accent),
         );
     }
     response

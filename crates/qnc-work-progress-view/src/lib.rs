@@ -55,8 +55,12 @@ pub struct Now {
 }
 
 /// The space on both sides of the line of a [`Now`], and the least track beside it.
-const LINE_GAP: f32 = 14.0;
-const TRACK_LEAST: f32 = 134.0;
+fn style_line_gap() -> f32 {
+    qnc_style::size("work_bars.line_gap")
+}
+fn style_track_least() -> f32 {
+    qnc_style::size("work_bars.track_least")
+}
 
 /// As [`bars`], with the measures of `look` and what one function is at now (`look.track_to` leaves its place).
 pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
@@ -104,7 +108,7 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink:
             }
         }
         if let Some(now) = now {
-            painter.text(egui::pos2(bar_right + LINE_GAP, mid), egui::Align2::LEFT_CENTER, &now.line, font.clone(), muted);
+            painter.text(egui::pos2(bar_right + style_line_gap(), mid), egui::Align2::LEFT_CENTER, &now.line, font.clone(), muted);
         }
     }
     stop
@@ -144,9 +148,9 @@ pub fn bars_marked(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, in
     if let Some(now) = now {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let wide = |line: &String| ui.painter().layout_no_wrap(line.clone(), font.clone(), ink).size().x;
-        room = room.max(wide(&now.line).max(wide(&now.longest)) + LINE_GAP);
+        room = room.max(wide(&now.line).max(wide(&now.longest)) + style_line_gap());
         ui.data_mut(|data| data.insert_temp(kept, room));
-        look.room_for(ui, measures.track_from + TRACK_LEAST + room + measures.track_to);
+        look.room_for(ui, measures.track_from + style_track_least() + room + measures.track_to);
     }
     measures.track_to += room;
     let stop = bars_with(ui, progress, now, ink, time_of, &measures);

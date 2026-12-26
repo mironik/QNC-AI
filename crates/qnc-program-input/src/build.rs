@@ -10,7 +10,7 @@ pub fn build_input(
     covers: &[ProgramCover],
     audio_channels: u16,
 ) -> Result<ProgramPlaylistBuildInput, String> {
-    let program_timebase = timebase(story_rate.0, story_rate.1, "prica")?;
+    let program_timebase = timebase(story_rate.0, story_rate.1, "story")?;
     let mut start = 0i64;
     let mut inputs = Vec::new();
     // A compound statement is one segment of the story and its parts in the program.

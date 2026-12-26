@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public passive UI component: the Segmenti panel (program timing header and one qnc-timeline row per segment)"
 
 [dependencies]
+qnc-style = { workspace = true }
 qnc-export-box = { workspace = true }
 qnc-export-choice = { workspace = true }
 qnc-desktop-theme = { workspace = true }

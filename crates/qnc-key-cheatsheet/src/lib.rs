@@ -88,7 +88,7 @@ pub fn show(ctx: &egui::Context, catalog: &ShortcutCatalog, scopes: &[&str], tog
                     ui.heading(qnc_ui_text::text("keys.how_read_keys"));
                     let rules = catalog.help.rules.iter().map(|rule| (rule.keys.clone(), rule.meaning.clone()));
                     grid(ui, "qnc_key_cheatsheet_rules", rules);
-                    ui.add_space(10.0);
+                    ui.add_space(qnc_style::size("space.wide"));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut by_action_view, false, "Po grupama");
                         ui.selectable_value(&mut by_action_view, true, "Po akciji");
@@ -102,7 +102,7 @@ pub fn show(ctx: &egui::Context, catalog: &ShortcutCatalog, scopes: &[&str], tog
                             ui.heading(&table.title);
                             let rows = table.lines.into_iter().map(|line| (line.keys, line.label));
                             grid(ui, ("qnc_key_cheatsheet_group", &table.title), rows);
-                            ui.add_space(8.0);
+                            ui.add_space(qnc_style::size("space.normal"));
                         }
                     }
                 });

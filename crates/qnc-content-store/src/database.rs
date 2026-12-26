@@ -178,7 +178,7 @@ impl ContentStore {
 
     pub fn execute(&mut self, request: &Request) -> Result<Data> {
         if request.version != VERSION || request.db_uri != self.uri {
-            return Err("Neispravan DB ugovor.".into());
+            return Err("Invalid database contract.".into());
         }
         if request.operation.is_write() && self.access == Access::ReadOnly {
             return Err(qnc_ui_text::text("db.access_read_only").into());
@@ -550,7 +550,7 @@ impl ContentStore {
                     return Err(qnc_ui_text::text("db.import_result_missing").into());
                 }
                 if optimized.is_some() && media_uri.is_none() {
-                    return Err("Optimizirana kopija bez uvezenog medija.".into());
+                    return Err("An optimized copy without its imported media.".into());
                 }
                 if optimized.as_ref().is_some_and(|media| qnc_contracts::parse_qnc_uri(&media.media_uri).is_err()) {
                     return Err(qnc_ui_text::text("db.invalid_address_optimised_copy").into());
@@ -560,7 +560,7 @@ impl ContentStore {
                 }
                 let optimized = optimized.as_ref().map(serde_json::to_string).transpose().map_err(err)?;
                 if copy_of.is_some() && media_uri.is_none() {
-                    return Err("Kopija bez uvezenog medija.".into());
+                    return Err("A copy without its imported media.".into());
                 }
                 if copy_of.is_some() && !self.has_copy_of {
                     return Err(qnc_ui_text::text("db.database_record_copy_imported_media").into());

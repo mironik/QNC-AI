@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public panel: a row of action buttons a layout places under a panel (as Cancel | Select under the Ingest browser)"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 qnc-theme-styles = { workspace = true }

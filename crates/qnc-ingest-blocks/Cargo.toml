@@ -5,10 +5,12 @@ edition = "2021"
 description = "QNC Ingest blocks on the desktop board: preview, pool head, source browser, clip cards and source dock; they draw the Ingest view and return intents"
 
 [dependencies]
+qnc-style = { workspace = true }
 qnc-list-focus = { workspace = true }
 qnc-source-timeline-view = { workspace = true }
 eframe = { workspace = true }
 qnc-board = { workspace = true }
+qnc-float-panels = { workspace = true }
 qnc-clip-row = { workspace = true }
 qnc-dir-browser-panel = { workspace = true }
 qnc-focus-walk = { workspace = true }
@@ -21,3 +23,4 @@ qnc-monitor-panel = { workspace = true }
 qnc-pool-tabs-panel = { workspace = true }
 qnc-transport-panel = { workspace = true }
 qnc-ui-kit = { workspace = true }
+qnc-ui-text = { workspace = true }

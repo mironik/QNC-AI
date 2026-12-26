@@ -12,7 +12,7 @@ pub const MODULE_ID: &str = "qnc.module.theme-styles";
 pub fn timeline(theme: &Theme) -> qnc_timeline::TimelineTheme {
     let media = &theme.media;
     let c = qnc_desktop_theme::rgb;
-    let rgb = |r, g, b| Color32::from_rgb(r, g, b);
+    let (marks, a) = (&qnc_desktop_theme::shell().colors.timeline, qnc_desktop_theme::rgba);
     qnc_timeline::TimelineTheme {
         background: theme.bg,
         label_background: theme.surface_alt,
@@ -26,22 +26,22 @@ pub fn timeline(theme: &Theme) -> qnc_timeline::TimelineTheme {
         muted: theme.text_muted,
         playhead: theme.accent,
         focus: c(media.timeline_focus),
-        shot_range: rgb(96, 165, 250),
-        in_out_dim: Color32::from_black_alpha(133),
-        used: Color32::from_rgba_unmultiplied(170, 170, 170, 46),
+        shot_range: c(marks.shot_range),
+        in_out_dim: a(marks.in_out_dim),
+        used: a(marks.used),
         wave_a1: c(media.wave),
         wave_a2: c(media.wave),
         wave_a3: c(media.wave),
         wave_a4: c(media.wave),
         audio_wave: c(media.wave_zoom),
         lane_taken: c(media.lane_taken),
-        lane_silent: rgb(200, 45, 45),
-        marker_hover: rgb(230, 40, 40),
-        level_marks: media.level_marks.map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)),
+        lane_silent: c(marks.lane_silent),
+        marker_hover: c(marks.marker_hover),
+        level_marks: media.level_marks.map(a),
         level_curve: c(media.level_curve),
-        cut: rgb(230, 30, 30),
-        cut_side: rgb(255, 64, 64),
-        unheard: Color32::from_rgba_premultiplied(70, 10, 10, 70),
+        cut: c(marks.cut),
+        cut_side: c(marks.cut_side),
+        unheard: a(marks.unheard),
         meter: media.meter.map(c),
         lane_divider: media.lane_divider.map_or(Color32::TRANSPARENT, c),
         lane_quiet: media.lane_quiet,
@@ -94,6 +94,7 @@ pub fn monitor(theme: &Theme) -> qnc_monitor::MonitorChrome {
 
 /// The media pool cards.
 pub fn cards(theme: &Theme) -> qnc_media_card::CardStyle {
+    let card = &qnc_desktop_theme::shell().colors.card;
     qnc_media_card::CardStyle {
         raised: theme.surface_alt,
         surface: theme.surface,
@@ -106,12 +107,12 @@ pub fn cards(theme: &Theme) -> qnc_media_card::CardStyle {
         dot_pending: qnc_desktop_theme::rgb(theme.media.dot_pending),
         dot_error: qnc_desktop_theme::rgb(theme.media.dot_error),
         check_on: qnc_desktop_theme::rgb(theme.media.check_on),
-        check_mark: Color32::from_rgb(0x1a, 0x1a, 0x1a),
-        check_off: Color32::from_rgba_unmultiplied(0, 0, 0, 90),
-        check_off_rim: Color32::from_rgba_unmultiplied(255, 255, 255, 140),
-        remove_fill: Color32::from_rgba_unmultiplied(0, 0, 0, 120),
+        check_mark: qnc_desktop_theme::rgb(card.check_mark),
+        check_off: qnc_desktop_theme::rgba(card.check_off),
+        check_off_rim: qnc_desktop_theme::rgba(card.check_off_rim),
+        remove_fill: qnc_desktop_theme::rgba(card.remove_fill),
         remove_hover: theme.danger.gamma_multiply(0.85),
-        remove_mark: Color32::from_rgba_unmultiplied(255, 255, 255, 220),
+        remove_mark: qnc_desktop_theme::rgba(card.remove_mark),
     }
 }
 

@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public passive UI piece: the level meter of the player's output A1/A2 with the NORM button beside it, one block a panel places"
 
 [dependencies]
+qnc-style = { workspace = true }
 eframe = { workspace = true }
 qnc-level-meter = { workspace = true }
 qnc-timeline = { workspace = true }

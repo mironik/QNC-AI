@@ -10,15 +10,33 @@ use qnc_action_event::ActionEvent;
 use qnc_program_view::SegmentsView;
 use qnc_timeline::TimelineTheme;
 
-pub(crate) const COMPACT_CTRL_H: f32 = 22.0;
-const EDIT_ACTIONS_W: f32 = 250.0;
-const RIGHT_ACTIONS_W: f32 = 210.0;
-const EDIT_ACTION_GAP: f32 = 6.0;
-const CONTROL_GROUP_GAP: f32 = 10.0;
-const TRANSPORT_BTN_W: f32 = 30.0;
-const TRANSPORT_GAP: f32 = 5.0;
-const TRANSPORT_CONTROLS_W: f32 = TRANSPORT_BTN_W * 7.0 + TRANSPORT_GAP * 6.0;
-const FONT_UI: f32 = 14.0;
+pub(crate) fn style_compact_ctrl_h() -> f32 {
+    qnc_style::size("segments.compact_ctrl_h")
+}
+fn style_edit_actions_w() -> f32 {
+    qnc_style::size("segments.edit_actions_w")
+}
+fn style_right_actions_w() -> f32 {
+    qnc_style::size("segments.right_actions_w")
+}
+fn style_edit_action_gap() -> f32 {
+    qnc_style::size("segments.edit_action_gap")
+}
+fn style_control_group_gap() -> f32 {
+    qnc_style::size("segments.control_group_gap")
+}
+fn style_transport_btn_w() -> f32 {
+    qnc_style::size("segments.transport_btn_w")
+}
+fn style_transport_gap() -> f32 {
+    qnc_style::size("segments.transport_gap")
+}
+fn style_transport_controls_w() -> f32 {
+    style_transport_btn_w() * 7.0 + style_transport_gap() * 6.0
+}
+fn style_font_ui() -> f32 {
+    qnc_style::size("segments.font_ui")
+}
 
 /// The middle buttons (previous/next segment, slot, marker, program start) are hidden
 /// (user 2026-10-16: hidden, not deleted). The level meter with NORM that stood in their
@@ -32,16 +50,16 @@ pub(crate) fn show(
 ) -> Option<ActionEvent> {
     let mut command: Option<&'static str> = None;
     let (row, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), COMPACT_CTRL_H),
+        Vec2::new(ui.available_width(), style_compact_ctrl_h()),
         Sense::hover(),
     );
-    if row.width() < TRANSPORT_CONTROLS_W {
+    if row.width() < style_transport_controls_w() {
         return None;
     }
-    let x = row.center().x - TRANSPORT_CONTROLS_W * 0.5;
+    let x = row.center().x - style_transport_controls_w() * 0.5;
     let transport = Rect::from_min_size(
         Pos2::new(x, row.min.y),
-        Vec2::new(TRANSPORT_CONTROLS_W, COMPACT_CTRL_H),
+        Vec2::new(style_transport_controls_w(), style_compact_ctrl_h()),
     );
     in_rect(
         ui,
@@ -51,7 +69,7 @@ pub(crate) fn show(
             if !SHOW_NAVIGATION {
                 return;
             }
-            ui.spacing_mut().item_spacing.x = TRANSPORT_GAP;
+            ui.spacing_mut().item_spacing.x = style_transport_gap();
             let icons: [(&str, &str, Option<&'static str>); 7] = [
                 (
                     "⏮",
@@ -96,16 +114,16 @@ pub(crate) fn show(
             }
         },
     );
-    let edit_right = transport.min.x - CONTROL_GROUP_GAP;
+    let edit_right = transport.min.x - style_control_group_gap();
     if edit_right - row.min.x >= 120.0 {
-        let width = (edit_right - row.min.x).min(EDIT_ACTIONS_W);
+        let width = (edit_right - row.min.x).min(style_edit_actions_w());
         let edit = Rect::from_min_max(row.min, Pos2::new(row.min.x + width, row.max.y));
         in_rect(
             ui,
             edit,
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                ui.spacing_mut().item_spacing.x = EDIT_ACTION_GAP;
+                ui.spacing_mut().item_spacing.x = style_edit_action_gap();
                 ui.spacing_mut().button_padding = Vec2::new(6.0, 1.0);
                 if clicked(action_button(ui, qnc_ui_text::text("story.ui.m_marker"), true, theme)) {
                     command = Some("add_marker"); // the M key
@@ -121,9 +139,9 @@ pub(crate) fn show(
             },
         );
     }
-    let right_left = transport.max.x + CONTROL_GROUP_GAP;
+    let right_left = transport.max.x + style_control_group_gap();
     if row.max.x - right_left >= 110.0 {
-        let width = (row.max.x - right_left).min(RIGHT_ACTIONS_W);
+        let width = (row.max.x - right_left).min(style_right_actions_w());
         let right = Rect::from_min_max(Pos2::new(row.max.x - width, row.min.y), row.max);
         in_rect(
             ui,
@@ -188,7 +206,7 @@ fn flash_button(ui: &mut egui::Ui, label: &str, enabled: bool, flash: bool, them
     if !flash {
         return action_button(ui, label, enabled, theme);
     }
-    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, theme.focus, theme.focus, FONT_UI, 0.0))
+    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, theme.focus, theme.focus, style_font_ui(), 0.0))
 }
 
 fn action_button(
@@ -197,17 +215,17 @@ fn action_button(
     enabled: bool,
     theme: TimelineTheme,
 ) -> egui::Response {
-    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, FONT_UI, 0.0))
+    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, style_font_ui(), 0.0))
 }
 
 /// The look of a button of the bar (gui-kit, C15): the bar's text, its fill and border, rounded.
 fn bar_look(theme: TimelineTheme, fill: egui::Color32, border: egui::Color32, font: f32, width: f32) -> qnc_ui_kit::ButtonLook {
-    qnc_ui_kit::ButtonLook { text: theme.text, fill, border: Some(border), font_size: Some(font), strong: false, square: false, min_size: Vec2::new(width, COMPACT_CTRL_H) }
+    qnc_ui_kit::ButtonLook { text: theme.text, fill, border: Some(border), font_size: Some(font), strong: false, square: false, min_size: Vec2::new(width, style_compact_ctrl_h()) }
 }
 
 /// Icon button; an empty icon paints the small slot rectangle of v5.
 fn icon_button(ui: &mut egui::Ui, icon: &str, hint: &str, theme: TimelineTheme) -> egui::Response {
-    let response = qnc_ui_kit::look_button(ui, icon, true, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, 18.0, TRANSPORT_BTN_W));
+    let response = qnc_ui_kit::look_button(ui, icon, true, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, 18.0, style_transport_btn_w()));
     if icon.is_empty() && ui.is_rect_visible(response.rect) {
         let color = if response.hovered() {
             theme.text
