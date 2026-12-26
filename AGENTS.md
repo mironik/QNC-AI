@@ -467,6 +467,14 @@ izvedeno; dok nije, forme rade kako su opisane.
 - Forma koja otvara sljedecu ili zatvara sebe u desktopu to trazi od desktopa (`qnc-ai-open` `hold`, `leave`); novi prozor
   se ne otvara. Pokrenuta zasebno, forma radi kao prije.
 
+### Desktop nije ni aplikacija ni paneli (korisnik 2026-12-26)
+
+- "Rekao sam da napravimo zajednicki desktop, ne aplikaciju"; "vec si krenuo na panele, to nije desktop". Sto desktop jest,
+  odreduje korisnik; dok ne kaze, na njemu se ne gradi. Prozor koji drzi stare forme (`qnc-app`, odjeljak "Zajednicki
+  desktop") se ne siri.
+- "Organizacija aplikacije je drugacija u QNC-AI, ne radimo kopiju nijedne dosad napravljene verzije; one su samo izvorni
+  primjeri, ne implementacija."
+
 ### Zapis montaze, pregled i XML (korisnik 2026-12-25)
 
 - Montaza se zapisuje u slojevima: svaka traka (slika, pokrivalice, tonovi, potpisi) je svoj sloj s cijelim klipovima.
