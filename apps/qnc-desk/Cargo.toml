@@ -1,0 +1,15 @@
+[package]
+name = "qnc-desk"
+version.workspace = true
+edition.workspace = true
+description = "QNC desktop: the title bar, the navigation where the user wants it and an empty middle; no form, project or panel is in it"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-desk-navigation = { workspace = true }
+qnc-desk-place = { workspace = true }
+qnc-desktop-theme = { workspace = true }
+qnc-dev-diagnostics = { workspace = true }
+qnc-form-window = { workspace = true }
+qnc-title-bar = { workspace = true }
+serde_json = { workspace = true }

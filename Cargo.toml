@@ -412,6 +412,8 @@ qnc-app-registry = { path = "crates/qnc-app-registry" }
 qnc-ctc-align = { path = "crates/qnc-ctc-align" }
 qnc-desktop-entry = { path = "crates/qnc-desktop-entry" }
 qnc-desktop-tabs = { path = "crates/qnc-desktop-tabs" }
+qnc-desk-navigation = { path = "crates/qnc-desk-navigation" }
+qnc-desk-place = { path = "crates/qnc-desk-place" }
 qnc-desktop-head = { path = "crates/qnc-desktop-head" }
 qnc-desktop = { path = "crates/qnc-desktop" }
 qnc-fcp7-xml = { path = "crates/qnc-fcp7-xml" }

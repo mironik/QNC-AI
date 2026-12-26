@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "places": ["top", "bottom", "left", "right"],
+  "place": "top",
+  "items": [
+    { "id": "journalist", "label": "@desktop.role.journalist" },
+    { "id": "editor", "label": "@desktop.role.editor" },
+    { "id": "chief", "label": "@desktop.role.chief" },
+    { "id": "proofreader", "label": "@desktop.role.proofreader" },
+    { "id": "online", "label": "@desktop.role.online" }
+  ]
+}

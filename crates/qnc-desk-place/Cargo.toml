@@ -1,0 +1,10 @@
+[package]
+name = "qnc-desk-place"
+version.workspace = true
+edition.workspace = true
+description = "QNC public component: where the navigation of the desktop stands (top, bottom, left, right), chosen by the user in Settings"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+qnc-user-settings = { workspace = true }

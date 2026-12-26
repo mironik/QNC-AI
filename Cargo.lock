@@ -4819,6 +4819,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-desk"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-desk-navigation",
+ "qnc-desk-place",
+ "qnc-desktop-theme",
+ "qnc-dev-diagnostics",
+ "qnc-form-window",
+ "qnc-title-bar",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-desk-navigation"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-desk-place",
+ "qnc-ui-text",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-desk-place"
+version = "0.1.0"
+dependencies = [
+ "qnc-user-settings",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qnc-desktop"
 version = "0.1.0"
 dependencies = [
@@ -9065,6 +9099,7 @@ name = "qnc-user-settings-view"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "qnc-desk-place",
  "qnc-edit-step",
  "qnc-key-preset",
  "qnc-settings-block",

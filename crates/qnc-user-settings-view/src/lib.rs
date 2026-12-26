@@ -1,7 +1,8 @@
 //! QNC-AI Settings, tab User (user 2026-11-24: "racunalo moze imati vise korisnika s razlicitim
 //! preferencijama"; "preset tipki je po korisniku, jezik po korisniku"): the settings of the
 //! user the operating system signed in. Each row reads and writes its own setting through the
-//! block that owns it (`qnc-ui-text`, `qnc-key-preset`, `qnc-edit-step`, `qnc-voice-record`);
+//! block that owns it (`qnc-ui-text`, `qnc-key-preset`, `qnc-desk-place`,
+//! `qnc-edit-step`, `qnc-voice-record`);
 //! all of them live in the user's folder (`qnc-user-settings`), and what the user did not
 //! choose comes from the computer. Drawn with the settings style block.
 
@@ -33,6 +34,7 @@ pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>) {
     let mut said = ui.ctx().data_mut(|data| data.get_temp::<Option<Result<String, String>>>(said_id)).flatten();
     language(ui, root, pen, &mut said);
     keyboard(ui, root, pen, lists, &mut said);
+    navigation(ui, root, pen, &mut said);
     wheel(ui, root, pen, &mut said);
     microphone(ui, root, pen, &mut said);
     pen.said(ui, &said);
@@ -56,6 +58,20 @@ fn keyboard(ui: &mut egui::Ui, root: &Path, pen: &Pen, lists: &Lists<'_>, said: 
     let current = qnc_key_preset::user_preset(root).unwrap_or_else(|| lists.keyboard_default.to_string());
     if let Some(preset) = pen.choice(ui, &text("user.keyboard"), "qnc_user_keyboard", &current, lists.keyboard_presets) {
         if let Err(error) = qnc_key_preset::choose_preset(root, &preset) {
+            *said = Some(Err(error));
+        }
+    }
+}
+
+fn navigation(ui: &mut egui::Ui, root: &Path, pen: &Pen, said: &mut Option<Result<String, String>>) {
+    let read = qnc_desk_place::places().and_then(|places| Ok((places, qnc_desk_place::chosen(root)?)));
+    let (places, current) = match read {
+        Ok(read) => read,
+        Err(error) => return *said = Some(Err(error)),
+    };
+    let choices: Vec<_> = places.iter().map(|place| (place.code().to_string(), text(&format!("user.navigation_{}", place.code())))).collect();
+    if let Some(place) = pen.choice(ui, &text("user.navigation"), "qnc_user_navigation", current.code(), &choices) {
+        if let Err(error) = qnc_desk_place::choose(root, &place) {
             *said = Some(Err(error));
         }
     }

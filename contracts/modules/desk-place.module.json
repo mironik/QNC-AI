@@ -1,0 +1,20 @@
+{
+  "module_id": "qnc.module.desk-place",
+  "module_name": "Desktop navigation place",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["desk.navigation.place.read", "desk.navigation.place.choose"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.decode", "source.scan", "business.workflow", "player.command", "database.read", "database.write"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner", "qnc.module.content-store"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-desk-place",
+  "input": "The place chosen in Settings.",
+  "output": "Where the navigation stands, kept in data/users/<user>/desk-navigation.json.",
+  "specification": "User 2026-12-26: the desktop has its navigation on top, at the bottom or down a side; the user sets it in Settings."
+}
