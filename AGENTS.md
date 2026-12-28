@@ -538,6 +538,14 @@ izvedeno; dok nije, forme rade kako su opisane.
   - Osmi put otkljucano (korisnik 2026-12-28: "header neka bude crn, a podmeni Najava dobiva sadasnju headerovu boju").
   - Deveti put otkljucano (korisnik 2026-12-28: "naziv projekta treba biti na sredini, a boja njegovog teksta treba biti lagano
     zasivljena"): naziv je u sredini headera, boja `header_name`.
+  - Deseti put otkljucano (korisnik 2026-12-28: "kad je fokus na > prikaze se taj izbornik linijski u headeru"): izbornik koraka.
+- Izbornik koraka u headeru (korisnik 2026-12-28): iza QNC stoji gumb `>`. Desktop se otvara s fokusom na njemu, da se vidi da izbornik postoji; izbornik
+  se otvara samim fokusom (i dolaskom misa na `>`), nikad se ne trazi klik; dok je fokus u
+  headeru, iza njega je u liniji cijeli izbornik (Ingest, Izjave, Pisanje, Snimanje, Story) i korisnik bira. Izabrani korak se
+  zapise izmedju `<` i `>`. Nazivi izbornika vide se samo dok je fokus na `>` ili u headeru; inace se vidi samo izabrani. Nazivi nisu konacni i lako se mijenjaju: `languages/<jezik>/header.json`.
+- Red ispod headera (korisnik 2026-12-28: "izbornik ispod je po defaultu prazan, tek kad je nesto u fokusu u njemu se prikazuje
+  podmeni"): kao padajuci izbornik, samo u liniji. Pokazuje podizbornik koraka koji je u fokusu; bez fokusa je prazan. U fokusu
+  je uvijek jedna stavka; mis uzima fokus kad se pomakne na drugu.
 - Ikone headera su nevidljivi gumbi istih dimenzija (`header_icons`): podloga se vidi tek pod misem. Header je visok 40.
   Gumba za povecanje prozora u headeru nema; prozor se povecava i vraca dvoklikom na header (korisnik 2026-12-28).
 - Slova su sistemska, Segoe UI (`letters.file`), i nista nije manje od sistemskog fonta (korisnik 2026-12-28: "ne smijes imati nista

@@ -1,0 +1,14 @@
+{
+  "language": "en",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "Statements",
+    "header.step.writing": "Writing",
+    "header.step.recording": "Recording",
+    "header.step.story": "Story",
+    "header.menu.intro": "Studio intro",
+    "header.time.used": "Used",
+    "header.time.left": "Left",
+    "header.time.allowed": "Allowed"
+  }
+}

@@ -36,8 +36,8 @@ po jednu, tek kad je okruzenje gotovo; stare forme nisu uzor.
 | Prozor nad desktopom | `window`, `window_title`, `dialog_frame`, `dialog_shade` | `window` ploce |
 | Plutajuca forma | `window_ground`, `window_head`, `window_frame` | - |
 | Naslovna traka | `bar_ground`, `bar_title`, `header_icon` (nevidljivi gumbi istih dimenzija, grupa stila `header_icons`) | `title-bar.board.json` |
-| Dijelovi headera: koraci sa strelicama, naziv priloga u sredini (boja `header_name`), Online s brojem, torta s postotkom (velicine zupcanika) | `header_steps`, `header_name`, `header_online`, `header_work` (grupa `header_parts`, boje `header_work`) | - |
-| Red izbornika ispod headera (visina `navigation.row_height`) i vremena desno u njemu | `menu_row`, `menu_times` | - |
+| Dijelovi headera: izbornik koraka iza `>` (otvoren dok je fokus na njemu; izabrani korak stoji izmedju `<` i `>`; nazivi u `languages/<jezik>/header.json`), naziv priloga u sredini (boja `header_name`), Online s brojem, torta s postotkom (velicine zupcanika) | `header_steps`, `header_name`, `header_online`, `header_work` (grupa `header_parts`, boje `header_work`) | - |
+| Red izbornika ispod headera (visina `navigation.row_height`): prazan, a uz korak u fokusu podizbornik u liniji i vremena desno | `menu_row`, `menu_items`, `menu_times` | - |
 | Stavka navigacije | `nav_item` | `navigation` |
 | Napredak | `progress`, `progress_row`, `chip` | `progress`, `works`, `chip` |
 | Kartica klipa | `clip_card` | `clips` |

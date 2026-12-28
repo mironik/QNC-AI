@@ -18,29 +18,101 @@ fn say(ui: &Ui, bar: Rect, x: f32, ends: bool, text: &str, font: FontId, ink: &s
     if ends { place.left() } else { place.right() }
 }
 
-/// Which way the user goes through the steps.
+
+/// What the user asked of the steps in the header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
+    /// The arrow back: the step before.
     Back,
-    Forth,
+    /// The focus came to the arrow forth, the mouse needs no press (user 2026-12-28: "cim je fokus na > izbornik se
+    /// prikazuje"): the menu of the steps opens.
+    Menu,
+    /// The mouse came over a step of the menu: the focus goes there.
+    Over(usize),
+    /// A step of the menu, by its place in it.
+    Choose(usize),
 }
 
-/// The steps from `left` on: an arrow back, the step that is open, an arrow forth and, muted, the step it leads to.
-/// Gives what was pressed and where the steps end.
-pub fn header_steps(ui: &Ui, bar: Rect, left: f32, id: Id, now: &str, next: &str) -> (Option<Step>, f32) {
+/// The steps as the header shows them (user 2026-12-28): with the focus on the arrow forth the whole menu stands in a
+/// line behind it; a chosen step stands between the arrows.
+pub struct Steps<'a> {
+    pub names: &'a [&'a str],
+    pub chosen: Option<usize>,
+    /// The focus is in the header: the menu is shown.
+    pub open: bool,
+    /// The step of the menu the focus is on; without one it is on the arrow.
+    pub lit: Option<usize>,
+}
+
+/// The steps from `left` on: the arrow back and the chosen step (once there is one), the arrow forth and behind it the
+/// whole menu. Closed, no name of the menu is seen but the chosen one. Gives what was pressed and where the steps end.
+pub fn header_steps(ui: &Ui, bar: Rect, left: f32, id: Id, steps: &Steps<'_>) -> (Option<Step>, f32) {
     let (gap, wide) = (part("step_gap"), part("arrow_width"));
     let mut asked = None;
-    let mut arrow = |x: f32, icon: Icon, step: Step| {
+    let mut arrow = |x: f32, icon: Icon, focus: bool, step: Step| {
         let place = Rect::from_min_size(pos2(x, bar.top()), vec2(wide, bar.height()));
-        if header_icon(ui, place, id.with(icon as u8), icon, false).clicked() {
+        // Under the mouse the button draws the same ground itself.
+        if focus && !ui.rect_contains_pointer(place) {
+            ui.painter().rect_filled(place, crate::common::control_corner(), crate::common::lit("hover"));
+        }
+        let response = header_icon(ui, place, id.with(icon as u8), icon, false);
+        // The mouse comes in from beside it: one that rests where the arrow appears asks for nothing.
+        let came = || ui.input(|input| input.pointer.latest_pos().is_some_and(|at| !place.contains(at - input.pointer.delta())));
+        if response.clicked() || (step == Step::Menu && response.hovered() && came()) {
             asked = Some(step);
         }
         place.right() + gap
     };
-    let x = arrow(left - gap, Icon::Back, Step::Back);
-    let x = say(ui, bar, x, false, now, header_letters(), "text") + gap;
-    let x = arrow(x, Icon::Forth, Step::Forth);
-    (asked, say(ui, bar, x, false, next, header_letters(), "muted"))
+    let mut x = left - gap;
+    if let Some(name) = steps.chosen.and_then(|at| steps.names.get(at)) {
+        x = arrow(x, Icon::Back, false, Step::Back);
+        x = say(ui, bar, x, false, name, header_letters(), "text") + gap;
+    }
+    x = arrow(x, Icon::Forth, steps.open && steps.lit.is_none(), Step::Menu);
+    if steps.open {
+        for (at, name) in steps.names.iter().enumerate() {
+            let (said, end) = item_of_menu(ui, bar, x, id.with(("step", at)), name, header_letters(), steps.lit == Some(at));
+            asked = said.map(|said| if said == Said::Pressed { Step::Choose(at) } else { Step::Over(at) }).or(asked);
+            x = end;
+        }
+    }
+    (asked, x)
+}
+
+/// The menu of the step in focus, in a line in the row under the header (user 2026-12-28: "kao kod klasicnih padajucih
+/// izbornika, s razlikom da se ovdje podmeni prikazuje linijski"). Without a step in focus the row is empty. Gives the
+/// item the mouse came over or pressed.
+pub fn menu_items(ui: &Ui, bar: Rect, id: Id, names: &[&str], lit: Option<usize>) -> Option<Step> {
+    let (mut x, mut asked) = (bar.left(), None);
+    for (at, name) in names.iter().enumerate() {
+        let (said, end) = item_of_menu(ui, bar, x, id.with(at), name, menu_letters(), lit == Some(at));
+        asked = said.map(|said| if said == Said::Pressed { Step::Choose(at) } else { Step::Over(at) }).or(asked);
+        x = end;
+    }
+    asked
+}
+
+#[derive(PartialEq)]
+enum Said {
+    Over,
+    Pressed,
+}
+
+/// An item of a menu: a button nobody sees, clear and on its ground while the focus is on it. One item at a time: the
+/// mouse takes the focus when it moves over another, a mouse that rests does not.
+fn item_of_menu(ui: &Ui, bar: Rect, x: f32, id: Id, name: &str, font: FontId, lit: bool) -> (Option<Said>, f32) {
+    let pad = qnc_style::size("navigation.pad");
+    let wide = ui.painter().layout_no_wrap(name.to_owned(), font.clone(), colour("text")).size().x;
+    let place = Rect::from_min_size(pos2(x, bar.top()), vec2(wide + 2.0 * pad, bar.height()));
+    let response = ui.interact(place, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    if lit {
+        ui.painter().rect_filled(place, crate::common::control_corner(), crate::common::lit("hover"));
+    }
+    say(ui, bar, x + pad, false, name, font, if lit { "text" } else { "muted" });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, lit, name));
+    let moved = !lit && response.hovered() && ui.input(|input| input.pointer.delta() != egui::Vec2::ZERO);
+    let said = if response.clicked() { Some(Said::Pressed) } else { moved.then_some(Said::Over) };
+    (said, place.right())
 }
 
 /// The name of the story in the middle of the header, a little dimmed; only when the steps reach that far, after them.
@@ -131,19 +203,29 @@ mod tests {
         assert_eq!(name_left(bar, 900.0, 200.0), 900.0 + qnc_style::size("navigation.pad"));
     }
 
-    /// Every part draws from the style with any share, and the arrows give their step.
-    #[test]
-    fn the_arrows_of_the_steps_give_their_step() {
+    /// Presses at `x` of a header with `steps`; what the steps gave.
+    fn press(steps: &Steps<'_>, x: f32) -> Option<Step> {
+        after(steps, x, true)
+    }
+
+    /// The mouse comes from below to `x` of the header and, with `press`, presses there.
+    fn after(steps: &Steps<'_>, x: f32, press: bool) -> Option<Step> {
         let ctx = egui::Context::default();
         let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(1700.0, qnc_style::size("title_bar.height")));
+        let at = pos2(x, bar.center().y);
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         let mut asked = None;
-        let at = pos2(100.0 - part("step_gap") + part("arrow_width") / 2.0, bar.center().y);
-        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
-        for events in [vec![egui::Event::PointerMoved(at)], vec![press(true)], vec![press(false)]] {
+        let mut all = vec![vec![egui::Event::PointerMoved(pos2(x, 300.0))], vec![egui::Event::PointerMoved(at)], vec![]];
+        if press {
+            all.extend([vec![button(true)], vec![button(false)]]);
+        }
+        for events in all {
             let _ = ctx.run(egui::RawInput { events, screen_rect: Some(bar), ..Default::default() }, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    let (step, end) = header_steps(ui, bar, 100.0, Id::new("steps"), "Pisanje", "Snimanje");
-                    asked = asked.or(step);
+                    let (step, end) = header_steps(ui, bar, 100.0, Id::new("steps"), steps);
+                    asked = step.or(asked);
+                    menu_items(ui, bar, Id::new("items"), &["Najava"], Some(0));
+                    // Every part draws from the style with any share.
                     header_name(ui, bar, end, "Prilog");
                     let place = Rect::from_min_size(pos2(1400.0, 0.0), vec2(44.0, bar.height()));
                     for share in [0.0, 0.3, 0.5, 0.91, 1.0] {
@@ -154,6 +236,20 @@ mod tests {
                 });
             });
         }
-        assert_eq!(asked, Some(Step::Back));
+        asked
+    }
+
+    #[test]
+    fn the_arrow_opens_the_menu_and_a_step_of_it_is_chosen() {
+        let names = ["Ingest", "Izjave", "Story"];
+        let steps = |chosen, open| Steps { names: &names, chosen, open, lit: None };
+        let (first, menu) = (100.0 - part("step_gap") + part("arrow_width") / 2.0, 100.0 + part("arrow_width"));
+        assert_eq!(press(&steps(None, false), first), Some(Step::Menu), "nothing chosen: the arrow forth stands first");
+        assert_eq!(after(&steps(None, false), first, false), Some(Step::Menu), "the mouse on it is enough");
+        assert_eq!(press(&steps(Some(1), false), first), Some(Step::Back));
+        assert_eq!(after(&steps(Some(1), false), first, false), None, "the arrow back is pressed");
+        let step = menu + qnc_style::size("navigation.pad") + 5.0;
+        assert_eq!(press(&steps(None, true), step), Some(Step::Choose(0)));
+        assert_eq!(press(&steps(None, false), step), None, "closed, there is no menu");
     }
 }

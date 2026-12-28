@@ -1,0 +1,14 @@
+{
+  "language": "it",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "Dichiarazioni",
+    "header.step.writing": "Scrittura",
+    "header.step.recording": "Registrazione",
+    "header.step.story": "Story",
+    "header.menu.intro": "Lancio",
+    "header.time.used": "Usato",
+    "header.time.left": "Rimasto",
+    "header.time.allowed": "Consentito"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "language": "fr",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "Sonores",
+    "header.step.writing": "Rédaction",
+    "header.step.recording": "Enregistrement",
+    "header.step.story": "Story",
+    "header.menu.intro": "Lancement",
+    "header.time.used": "Utilisé",
+    "header.time.left": "Restant",
+    "header.time.allowed": "Autorisé"
+  }
+}

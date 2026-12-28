@@ -1,0 +1,14 @@
+{
+  "language": "hr",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "Izjave",
+    "header.step.writing": "Pisanje",
+    "header.step.recording": "Snimanje",
+    "header.step.story": "Story",
+    "header.menu.intro": "Najava",
+    "header.time.used": "Iskorišteno",
+    "header.time.left": "Preostalo",
+    "header.time.allowed": "Dopušteno"
+  }
+}

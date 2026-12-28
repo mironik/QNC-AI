@@ -31,7 +31,7 @@ pub use track::{axis, meters, AxisMark, AxisPress, Change, MarkKind, Part, Track
 pub use button::{button, button_in, danger_button, even_buttons, filled_button, main_button, small_button};
 pub use feedback::{check_box, fill_block, on_dark, press_feedback, PRESS_FEEDBACK_KEY};
 pub use field_row::{field_row, field_row_height, field_row_with_buttons};
-pub use header::{header_name, header_online, header_steps, header_work, menu_times, MenuTime, Step};
+pub use header::{header_name, header_online, header_steps, header_work, menu_items, menu_times, MenuTime, Step, Steps};
 pub use surface::{card_frame, list_row, menu, panel_frame, rule, tab};
 pub use progress::{chip, paint_progress, progress, progress_row};
 pub use window::*;

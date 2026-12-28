@@ -1,0 +1,14 @@
+{
+  "language": "de",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "O-Töne",
+    "header.step.writing": "Texten",
+    "header.step.recording": "Aufnahme",
+    "header.step.story": "Story",
+    "header.menu.intro": "Anmoderation",
+    "header.time.used": "Verbraucht",
+    "header.time.left": "Übrig",
+    "header.time.allowed": "Erlaubt"
+  }
+}

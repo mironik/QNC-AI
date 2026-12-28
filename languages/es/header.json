@@ -1,0 +1,14 @@
+{
+  "language": "es",
+  "texts": {
+    "header.step.ingest": "Ingest",
+    "header.step.statements": "Totales",
+    "header.step.writing": "Redacción",
+    "header.step.recording": "Grabación",
+    "header.step.story": "Story",
+    "header.menu.intro": "Entradilla",
+    "header.time.used": "Usado",
+    "header.time.left": "Restante",
+    "header.time.allowed": "Permitido"
+  }
+}
