@@ -5,6 +5,7 @@ edition.workspace = true
 description = "QNC-AI block: opens the next program of the wizard (beside the one running, in the same QNC-AI root); draws nothing"
 
 [dependencies]
+qnc-guest = { workspace = true }
 qnc-tray = { workspace = true }
 qnc-work-settings = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }

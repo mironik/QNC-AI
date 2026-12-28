@@ -14,6 +14,9 @@ mod windows;
 #[cfg(windows)]
 mod menu_look;
 
+mod question;
+pub use question::Question;
+
 /// What the user did with the icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayEvent {

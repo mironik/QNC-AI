@@ -79,7 +79,7 @@ pub fn show_with(
     drop(drawn);
     let norm = toggled.map(qnc_action_event::ActionEvent::key);
     // The answer carries its target (what was written in the fields of the question).
-    let asked = view.question.as_ref().and_then(|choice| qnc_choice_box::show_option(ui.ctx(), theme, choice)).map(|option| {
+    let asked = view.question.as_ref().and_then(|choice| qnc_choice_box::show_option(ui.ctx(), choice)).map(|option| {
         let event = qnc_action_event::ActionEvent::key(option.action_id);
         match option.target {
             Some(target) => event.with_target(target),
@@ -126,9 +126,9 @@ pub fn header_actions<'a>(
         let id = action.action_id.unwrap_or_default();
         let (enabled, on) = (action.action_id.is_some_and(&enabled), action.action_id.is_some_and(&on));
         let response = if action.strong {
-            qnc_ui_kit::strong_button(ui, action.label, enabled, theme.accent, theme.chrome_control_height)
+            qnc_ui_kit::main_button(ui, action.label, enabled)
         } else {
-            qnc_ui_kit::chrome_button(ui, action.label, enabled, on, qnc_theme_styles::button(theme))
+            qnc_ui_kit::button(ui, action.label, enabled, on)
         };
         qnc_ui_kit::paint_focus(ui, response.rect.expand(2.0), action.action_id.is_some() && focused == Some(id), theme.focus);
         if response.clicked() {

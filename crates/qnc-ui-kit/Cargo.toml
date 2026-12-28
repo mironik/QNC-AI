@@ -6,6 +6,8 @@ description = "Shared passive QNC egui UI patterns"
 
 [dependencies]
 qnc-style = { workspace = true }
+qnc-wave-view = { workspace = true }
+serde_json = { workspace = true }
 eframe = { workspace = true }
 egui-wgpu = "0.31.1"
 qnc-dev-diagnostics = { workspace = true }

@@ -26,23 +26,23 @@ fn style_covers_width() -> f32 {
 /// covers, suggested or accepted (user 2026-11-30: "u desnoj strani mogu biti prijedlozi ili
 /// kategorije pokrivalica"), only where there are some. Nothing is boxed
 /// but the chosen block, which also shows its buttons (open, up, down, remove).
-pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle, shot_from: usize) -> Option<ActionEvent> {
+pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, shot_from: usize) -> Option<ActionEvent> {
     let chosen = view.selected == Some(block.block.id);
     let parts = crate::block_parts(block);
     let several = parts.len() > 1;
     let width = ui.available_width();
     let top = ui.cursor().min;
     let background = ui.painter().add(egui::Shape::Noop);
-    let pad = 8.0;
+    let pad = qnc_style::size("space.normal");
     let mut asked = None;
     let mut picked = false;
     let left = Rect::from_min_max(egui::pos2(top.x + pad, top.y + pad), egui::pos2(top.x + style_mark_width(), top.y + 100_000.0));
     let mut mark = ui.new_child(UiBuilder::new().max_rect(left).layout(Layout::top_down(Align::Min)));
     mark.set_width(left.width());
-    picked |= mark.add(egui::Label::new(RichText::new(&block.mark).color(crate::mark_colour(block, theme)).strong().size(theme.font_ui + 1.0)).sense(Sense::click())).clicked();
-    mark.label(RichText::new(qnc_script::seconds_label(block.seconds)).color(theme.text_muted).size(theme.font_ui));
+    picked |= mark.add(egui::Label::new(qnc_ui_kit::words(&block.mark, crate::mark_colour(block, theme)).strong().size(theme.font_ui + 1.0)).sense(Sense::click())).clicked();
+    mark.label(qnc_ui_kit::muted(qnc_script::seconds_label(block.seconds)));
     if block.is_clip() {
-        let small = |text: String| RichText::new(text).color(theme.text_muted).size(theme.font_ui - 1.0);
+        let small = |text: String| qnc_ui_kit::small(text);
         // Its timecode from-to and its length (user 2026-11-30: on the left, of every statement):
         // of a statement of one range its own, of a composite one a line for each part.
         if several {
@@ -56,7 +56,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
             mark.add(egui::Label::new(small(block.block.clip_name.clone())).truncate());
         }
         let (caption, colour) = crate::caption_text(block, theme);
-        mark.add(egui::Label::new(RichText::new(caption).color(colour).size(theme.font_ui)).wrap());
+        mark.add(egui::Label::new(qnc_ui_kit::words(caption, colour)).wrap());
     }
     // The covers of an OFF beside its text, where it has some and the row is wide enough.
     let id = block.block.id;
@@ -72,12 +72,12 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
                 // The join before the part, while the statement is open as a SubSegment.
                 let open = view.subsegment.as_ref().filter(|open| open.block_id == block.block.id).and_then(|open| Some((open, open.parts.get(index)?)));
                 if let Some((open, part)) = open {
-                    if let Some(event) = crate::part_controls::join_cell(&mut text, open, index, part, theme, view.ai.allows(qnc_script::JOIN_SMOOTH)) {
+                    if let Some(event) = crate::part_controls::join_cell(&mut text, open, index, part, view.ai.allows(qnc_script::JOIN_SMOOTH)) {
                         asked = Some(event);
                     }
                 }
             }
-            text.label(RichText::new(format!("{}.", index + 1)).color(theme.text_muted).size(theme.font_ui - 1.0));
+            text.label(qnc_ui_kit::small(format!("{}.", index + 1)));
         }
         let (event, clicked) = crate::part_text(&mut text, place, block, view, theme, index, said);
         if event.is_some() {
@@ -92,7 +92,7 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     if chosen {
         text.add_space(qnc_style::size("space.tight"));
         text.horizontal(|ui| {
-            if let Some(event) = crate::block_buttons(ui, block, view, theme, style, true) {
+            if let Some(event) = crate::block_buttons(ui, block, view, true) {
                 asked = Some(event);
             }
         });
@@ -115,8 +115,8 @@ pub fn line(ui: &mut Ui, place: &'static str, block: &BlockRow, view: &ScriptVie
     let bottom = bottom + pad;
     let rect = Rect::from_min_max(top, egui::pos2(top.x + width, bottom));
     if chosen {
-        ui.painter().set(background, egui::Shape::rect_filled(rect, 6.0, theme.surface));
-        ui.painter().rect_stroke(rect, 6.0, egui::Stroke::new(qnc_style::size("line.thin"), theme.focus), egui::StrokeKind::Inside);
+        ui.painter().set(background, egui::Shape::rect_filled(rect, qnc_style::size("corner.control"), theme.surface));
+        ui.painter().rect_stroke(rect, qnc_style::size("corner.control"), egui::Stroke::new(qnc_style::size("line.thin"), theme.focus), egui::StrokeKind::Inside);
     }
     // The row itself chooses the block where nothing else took the click. It is not a widget of
     // its own over the row: one laid over the buttons of the block took their clicks (live
@@ -148,7 +148,7 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
     let written = !block.block.broll_note.trim().is_empty() || kind.right.iter().any(|path| !view.field_value(id, path).trim().is_empty());
     let key = egui::Id::new(("qnc_script_notes_open", id));
     let mut open = ui.ctx().data(|data| data.get_temp::<bool>(key)).unwrap_or(false);
-    let arrow = if open { "▾" } else { "▸" };
+    let arrow = if open { "v" } else { ">" };
     let colour = if written { theme.focus } else { theme.text_muted };
     let label = egui::Label::new(RichText::new(format!("{arrow} {}", qnc_ui_text::text("writer.notes_drop"))).color(colour).size(theme.font_ui - 1.0)).sense(Sense::click());
     if ui.add(label).clicked() {
@@ -160,7 +160,7 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
     }
     let mut asked = None;
     if spoken {
-        ui.label(RichText::new(qnc_ui_text::text("writer.broll_note")).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(qnc_ui_text::text("writer.broll_note")));
         let mut note = view.field_value(id, qnc_script::BROLL_NOTE);
         let edit = ui.add(qnc_ui_kit::text_field(&mut note).hint_text(qnc_ui_text::text("writer.broll_note_hint")).desired_width(ui.available_width()));
         if edit.changed() {
@@ -171,15 +171,14 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
         // A category of the project's covers (what SigLIP wrote of its shots) goes into the shots
         // wanted beside what the journalist typed, written at once.
         if !view.cover_categories.is_empty() {
-            egui::ComboBox::from_id_salt(("qnc_script_cover_category", id)).selected_text(qnc_ui_text::text("writer.cover_category")).show_ui(ui, |ui| {
-                for (name, count) in &view.cover_categories {
-                    let has = qnc_script::wanted_terms(&note).iter().any(|term| term.eq_ignore_ascii_case(name));
-                    if ui.selectable_label(has, format!("{name}  ({count})")).clicked() && !has {
-                        let joined = if note.trim().is_empty() { name.clone() } else { format!("{}, {name}", note.trim().trim_end_matches(',')) };
-                        asked = Some(ActionEvent::key(qnc_script::FIELD_SET).with_target(qnc_script::FieldEdit::target(id, qnc_script::BROLL_NOTE, &joined)).at(PANEL));
-                    }
-                }
-            });
+            let has = |name: &str| qnc_script::wanted_terms(&note).iter().any(|term| term.eq_ignore_ascii_case(name));
+            let items = view.cover_categories.iter().map(|(name, count)| (has(name), format!("{name}  ({count})")));
+            let width = 180f32.min(ui.available_width());
+            let picked = qnc_ui_kit::menu(ui, ("qnc_script_cover_category", id), width, qnc_ui_text::text("writer.cover_category"), items).1;
+            if let Some((name, _)) = picked.and_then(|index| view.cover_categories.get(index)).filter(|(name, _)| !has(name)) {
+                let joined = if note.trim().is_empty() { name.clone() } else { format!("{}, {name}", note.trim().trim_end_matches(',')) };
+                asked = Some(ActionEvent::key(qnc_script::FIELD_SET).with_target(qnc_script::FieldEdit::target(id, qnc_script::BROLL_NOTE, &joined)).at(PANEL));
+            }
         }
         ui.add_space(qnc_style::size("space.tight"));
     }
@@ -191,26 +190,26 @@ fn notes_drop(ui: &mut Ui, block: &BlockRow, view: &ScriptView, theme: &qnc_desk
 
 /// The statements made in AI Media Assist that no block uses yet, as a narrow column of cards
 /// beside the story (user 2026-11-30): the caption, the time, what is said and "Into the story".
-pub fn waiting_cards(ui: &mut Ui, waiting: &[WaitingStatement], theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
+pub fn waiting_cards(ui: &mut Ui, waiting: &[WaitingStatement], theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let mut asked = None;
-    ui.label(RichText::new(qnc_ui_text::fill("writer.waiting_short", &[("n", &waiting.len().to_string())])).color(theme.text_muted).size(theme.font_ui));
+    ui.label(qnc_ui_kit::muted(qnc_ui_text::fill("writer.waiting_short", &[("n", &waiting.len().to_string())])));
     ui.add_space(qnc_style::size("space.tight"));
     for statement in waiting {
-        egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).corner_radius(6.0).inner_margin(egui::Margin::same(6)).show(ui, |ui| {
+        qnc_ui_kit::card_frame(false).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let caption = if statement.caption.is_empty() { statement.clip_name.as_str() } else { statement.caption.as_str() };
-            ui.add(egui::Label::new(RichText::new(caption).color(theme.text).size(theme.font_ui)).wrap());
-            ui.add(egui::Label::new(RichText::new(&statement.time).color(theme.text_muted).size(theme.font_ui - 1.0)).truncate());
+            ui.add(egui::Label::new(qnc_ui_kit::plain(caption)).wrap());
+            ui.add(egui::Label::new(qnc_ui_kit::small(&statement.time)).truncate());
             if statement.parts > 1 {
-                ui.label(RichText::new(qnc_ui_text::fill("writer.waiting_parts", &[("n", &statement.parts.to_string())])).color(theme.text_muted).size(theme.font_ui - 1.0));
+                ui.label(qnc_ui_kit::small(qnc_ui_text::fill("writer.waiting_parts", &[("n", &statement.parts.to_string())])));
             }
             if !statement.text.is_empty() {
                 let said: String = statement.text.chars().take(90).collect();
                 let said = if said.len() < statement.text.len() { format!("{said}…") } else { said };
-                ui.add(egui::Label::new(RichText::new(said).color(theme.text_muted).italics().size(theme.font_ui - 1.0)).wrap());
+                ui.add(egui::Label::new(qnc_ui_kit::muted(said).italics().size(theme.font_ui - 1.0)).wrap());
             }
             ui.add_space(qnc_style::size("space.hair"));
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("writer.waiting_add"), true, false, style).on_hover_text(qnc_ui_text::text("writer.waiting_add_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("writer.waiting_add"), true, false).on_hover_text(qnc_ui_text::text("writer.waiting_add_hint")).clicked() {
                 asked = Some(ActionEvent::key(ADD_STATEMENT).with_target(statement.shot_id.clone()).at(PANEL));
             }
         });

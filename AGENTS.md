@@ -3,6 +3,25 @@
 QNC-AI je samostalna aplikacija: AI wizard koji novinara vodi od kartice do exporta
 (`docs/01-wizard-plan.md`). Kod kocki koje vec postoje u QNC-u kopira se ovamo za samostalni rad.
 
+## 0. Prije svakog kodiranja
+
+STROGO PRAVILO (korisnik 2026-12-27: "ne smijes nista kodirati a da prethodno ne procitas pravila, ne smijes nista dodavati i
+mijenjati bez odobrenja"). Vrijedi prije svega ostalog u ovom dokumentu:
+
+- Nista se ne kodira dok pravila nisu procitana u tom zadatku.
+- Nista se ne dodaje, ne mijenja i ne brise bez korisnikova odobrenja: ni kod, ni stil, ni resurs, ni forma, ni pravilo. Najprije
+  se napise sto bi se promijenilo, radi se tek kad korisnik odobri, i samo ono sto je odobrio. Objasnjenje, primjedba ili
+  pitanje korisnika nije odobrenje.
+
+Korisnik 2026-12-27: "to pravilo je dano vise puta, a ti stalno mijenjas; zapisi da svaki put prije kodiranja moras procitati
+pravila."
+
+1. Prije prve izmjene koda u svakom zadatku procitaj odjeljke 2 i 3a ovog dokumenta za ono sto mijenjas; za sve sto se vidi i
+   `docs/ui-resursi.md` i `style/qnc.style.json`. Citanje iz pamcenja se ne racuna.
+2. Pravilo koje je korisnik vec dao ne mijenja se, ne zaobilazi i ne trazi se ponovno. Ako kod ili zadatak trazi suprotno, stani i
+   pitaj.
+3. Prije nego javis da je gotovo, usporedi napravljeno s tim pravilima.
+
 ## 1. Odnos prema QNC-u
 
 - QNC i QNC-AI nemaju nikakve veze (korisnik 2026-11-11). QNC-AI ne dohvaca nista iz QNC-a
@@ -85,6 +104,12 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
 - Tipke djeluju samo na panel u fokusu. Tab/Shift+Tab hoda panelima po redu iz rasporeda forme;
   klik u panel daje mu fokus.
 - Timeline i njegov zoom imaju iste radnje; zoom je samo uvecani isjecak.
+- Rasporedi tipki (korisnik 2026-12-26: "moras omoguciti gradnju korisnickih sortkata"; "qnc ce imati svoj zakljucan raspored, na
+  osnovu njega moze napraviti svoj"; upisano 2026-12-27): QNC raspored i rasporedi drugih programa za montazu su zakljucani;
+  korisnik na osnovi njih slaze svoj i sprema ga pod nazivom.
+- Tipke popularnih programa za montazu povezane su s nasim siframa, pa korisnik takvog programa moze odmah raditi.
+- Naredba koju drugi program ima, a QNC nema, samo se popisuje (`docs/tipke-drugih-programa.md`) i rjesava naknadno.
+- Tipke su funkcija, a ne stil: ne spremaju se u stil.
 
 ### Model reza i zoom (korisnik 2026-11-26, cvrsto)
 
@@ -217,6 +242,15 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
 
 ### Ingest, tray, AI
 
+- Tray je samo za uvoz (korisnik 2026-12-27): stanje, izbacivanje kartice, prekid obrade, "Otvori QNC" i izlaz; Projekti i
+  Administracija ostaju u njemu dok nemaju mjesto u desktopu. Nacin rada i pokretanje s Windowsima biraju se u Postavkama.
+  Uvoz iz direktorija je u aplikaciji: desktop pokrenut precacem otvara formu Ingest.
+- Tray ne pregledava diskove u krug nego ceka dojavu sustava da je disk spojen ili uklonjen (`qnc-disk-events`). Kartica krece
+  cim joj se procitaju zapisi, bez cekanja napamet; dok se ne daju procitati, pokusava se jos nekoliko sekundi. U krug se
+  gledaju samo mrezni citaci (za njih sustav ne javlja), i to samo kad nacin rada nije Lokalno.
+- Brisanje baze koje je ostalo nedovrseno tray dovrsi sam kad ga kartica te baze treba; ako se baza ne da obrisati, oznaka
+  brisanja se skida i korisnik dobiva poruku. Kartica nikad ne ceka bez poruke.
+- Kartica koja se nakon uvoza nije dala izbaciti javlja se korisniku; izbacuje se u izborniku traya.
 - Tray i projekt rade po postavkama projekta: kartica se kopira, link je samo za breaking news.
 - Wizard je samo prozor ingesta (korisnik 2026-12-01: "forma ne radi nista, ona je samo UI"): kad je
   kartica kopirana i AI prijepis gotov, prozor Wizarda se zatvara, izbacena kartica ili ne. Sve ostalo
@@ -243,24 +277,22 @@ ovdje, pa kod. Sto kod danas radi drukcije stoji na popisu za odluku u
 - AI model koji je sporiji od SigLIP-a (oko 0,45 s po slici) se ne uvodi (korisnik 2026-11-25).
 - Prijepisu ide samo zvuk u kojem Silero VAD nade govor (AI katalog racunala `vad`); racunalo bez
   njega koristi prag glasnoce prema sumu klipa. VAD govorom smatra i glas u pozadini i djecu.
-- Ispravak prijepisa hrvatskim modelom ne kvari ono sto je grubi model dobro cuo (korisnik
-  2026-11-30): broj koji je grubi model ispisao u vise rijeci ostaje ispisan (fini ga pise
-  znamenkama kao jednu rijec preko vise njih); dvije rijeci koje fini model slijepi ne prepisuju
-  jednu od njih; rijec koju fini model doda unutar vremena rijeci prije nje dijeli s njom to vrijeme
-  (nijedna rijec retka ne lezi unutar druge). Znamenke za jednu grubu rijec i dalje je ispravljaju.
-- Fini prolaz prijepisa je posao ingesta (korisnik 2026-11-30: "ako wav2vec moze napraviti popravke
-  prije nego zatrebaju korisniku, to je idealno"): pozadinski radnik, kad je svaki klip grubo prepisan
-  i kopija, valovi i filmstripovi su gotovi, sam ispravlja prijepis hrvatskim modelom, dio po dio, uz
-  AI korake (nijedan korak ga ne ceka) i ne zavrsava dok ima sto ispraviti. To je proizvod ingesta u
-  bazi u kojoj radnik radi. Dio koji je hrvatski model vec cuo ne slusa se ponovno ni pri Dodaj izjavu
-  ni pri dvokliku na rijec.
-- Hrvatski prijepis radi jedan model sam (korisnik 2026-11-30: "neka bude jedini prijepis za hrvatske
-  projekte"): AI katalog racunala imenuje motor koji jezik cuje sam (`transcribe.alone`, za `hr`
-  NVIDIA FastConformer-Hybrid, Transducer izlaz). Projekt na tom jeziku dobiva svaki prijepis od
-  njega (ingest, red prijepisa, prijepis dok klip svira, snimka OFF-a); finog prolaza i ispravka
-  drugim modelom tada nema, ni u radniku ni u formi ni pri Dodaj izjavu. Jezik bez takvog motora
-  radi kao prije (grubi pa fini). Model koji katalog imenuje mora biti na racunalu; nista ga ne
-  zamjenjuje.
+- Prijepis (korisnik 2026-12-27; zamjenjuje fini prolaz i ispravak hrvatskim modelom od 2026-11-30):
+  - Izvorni jezik nije bitan: prijepis je uvijek na jeziku iz Postavki ("ako je ciljani prijepis hrvatski ili srpski ili
+    bilo koji drugi jezik, prijepis se radi prema postavkama"). Jezik govornika prepoznaje aplikacija sama, samo da zna kojim
+    motorom slusati; korisnik ga ne bira. Izgovorene rijeci s vremenima ostaju u bazi, po njima se reze slika i ton. Dok
+    prepoznavanje i prijevod nisu izvedeni, prijepis je na jeziku na kojem ga motor napise.
+  - Jedan prolaz: klip slusa jedan motor, onaj koji racunalo ima za taj jezik (`transcribe.alone` AI kataloga), inace motor za
+    ostale jezike (`transcribe.fast`). To vrijedi za svaki prijepis: izjave uz val, red prijepisa, dok klip svira, zoom, snimka
+    OFF-a. Drugog prolaza i ispravka nema. Nijedan jezik nije poseban slucaj u kodu.
+  - "Ponovo" slusa oznaceni dio motorom jezika i zamjenjuje tekst na tom mjestu; samo na korisnikov zahtjev, nikad uz Dodaj
+    izjavu ni uz dvoklik na rijec.
+  - Motor je dodatak: vise ih moze biti instalirano, uvoze se kroz Postavke, a korisnik za svaki jezik bira koji slusa. Osnovni
+    rade na procesoru prosjecnog racunala bez zasebne graficke; tko ima jaci hardver, doda svoj. Motor koji katalog imenuje mora
+    biti na racunalu; nista ga ne zamjenjuje potajno. Licenca motora mora biti slobodna.
+  - Racunalo samo testira instalirane motore (brzina, tocnost, memorija) i daje ranglistu i preporuku; bira korisnik.
+  - Redoslijed izvedbe: motor po jeziku i prijepis izjava; uvoz motora kroz Postavke; test i ranglista; prepoznavanje jezika
+    govornika; prijevod na ciljani jezik. Nakon svakog koraka stati i pokazati korisniku.
 - AI motori su u zajednickom AI direktoriju racunala; mjesto rada (lokalno ili AI server) je
   postavka racunala, AI mogucnosti projekta su iz AI templatea izabranog pri kreiranju projekta i
   u pokrenutom projektu se ne mijenjaju.
@@ -444,6 +476,11 @@ izvedeno; dok nije, forme rade kako su opisane.
 
 ### Izgled odvojen od funkcija, korisnik slaze svoj izgled (korisnik 2026-12-26, temelj; sto je izvedeno pise u sljedecem odjeljku)
 
+- STROGO PRAVILO (korisnik 2026-12-27: "UI je potpuno odvojen iz koda.. UI je tabla, nista ne radi"): UI je ploca. Pokazuje
+  vrijednosti koje dobije i salje sifru kad se nesto pritisne; sam ne radi nista. Vrijedi za desktop, prozore, panele i forme.
+  - Ploca je datoteka: sto stoji gdje i koju sifru salje. Stil je datoteka: boje i mjere. U njima nema koda.
+  - Resursi crtaju plocu po stilu i vracaju sifru. Ne citaju bazu ni datoteke posla, nista ne zapisuju i nista ne pokrecu.
+  - Kod prima sifre, radi posao i daje ploci vrijednosti. Ne zna za boje, mjere ni raspored.
 - Obvezno: izgled i funkcije programa su odvojeni, tako da se sucelje moze mijenjati bez diranja funkcija. Najprije se
   radi sucelje, da se kasnije izmjene svedu na najmanju mjeru.
 - Panel je kocka koja samo crta i salje sifru radnje. Ne zna gdje stoji, koliki je, je li u ploci ili pluta, ni koji su
@@ -470,10 +507,80 @@ izvedeno; dok nije, forme rade kako su opisane.
   ("postavke imaju header, jer je to forma.. paneli unutar izjava nemaju jer oni nisu forma nego dio forme").
 - Izgled kao DaVinci Resolve: paneli su priljubljeni, dijeli ih samo tanka tamna linija, bez okvira i zaobljenja. Kvadratic
   se vidi kad je mis nad panelom, rub kad je mis na rubu. Povucena linija izmedu dva panela mijenja oba.
+- Gumbi koji nesto potvrduju ili otvaraju stoje desno u svom redu, glavni krajnji desni (korisnik 2026-12-26: "u mojem UI dugmadi imaju
+  desno poravnanje, ne lijevo"). Vrijedi za svaki prozor.
+- Stil se odreduje jednom za cijelu aplikaciju, ne po formi ni dijalogu (korisnik 2026-12-26: "ne dodajes ga manualno po formi ili
+  dialog boxu"). Okvir, naslov, zatamnjenje i red gumba svakog dijaloga crta `qnc-ui-kit` (`dialog.rs`), mjere su u grupi `dialog`
+  datoteke stila. Dijalog nema svojih razmaka, zaobljenja ni redoslijeda gumba.
+- Tri sloja (korisnik 2026-12-26: "moras imati definiranje UI resurse, njih koristis za slaganje UI, resursi kupe stil iz stilova"):
+  stil (boje i mjere), resursi (gumb, polje, izbornik, red gumba, okvir dijaloga...) koji stil uzimaju sami, i forme koje se samo
+  slazu od resursa. Forma ne upisuje boju, razmak ni velicinu. Popis: `docs/ui-resursi.md`.
+- Nema dodatnih resursa ni stilova (korisnik 2026-12-27: "sve treba koristiti zajednicke ui resurse i stilove, ne smije biti
+  dodatnih resursa i stilova"): prozor nema svoj gumb, tablicu, naslov, razmak, slova ni boju, ni svoju grupu mjera u stilu osim
+  velicine i polozaja. Kad se s postojecim resursima nesto ne da sloziti, pita se korisnika; u prozoru se ne izmislja.
+- ZAKLJUCANO (korisnik 2026-12-27: "zakljucaj stil i resurse"): stil (`style/qnc.style.json`) i zajednicki resursi
+  (`qnc-ui-kit`, `qnc-ui-board`) ostaju kakvi jesu. Ne mijenjaju se, ne dodaju i ne brisu bez izricitog korisnikova otkljucavanja koje
+  imenuje sto se mijenja. Forma se slaze od njih u datoteci ploce; ako joj resurs nedostaje, stati i pitati.
+  - Provjera `qnc-conformance` javlja svaku izmjenu ("the locked style and resources"); otisak je `tools/qnc-conformance/look-lock.json`.
+  - Novi otisak (`--print-look-lock`) upisuje se samo uz tu odobrenu izmjenu, nikad zato da provjera prode.
+  - Korisnikovi vlastiti stilovi (`data/users/<korisnik>/styles`) nisu zakljucani.
+  - Otkljucano jednom (korisnik 2026-12-27: "moras preurediti stil prema ovom uzorku.. mjenjj zakljucani stil"): stil i resursi
+    preuredjeni po izvornom AI Media Assistu, zatim opet zakljucani novim otiskom.
+  - Drugi put otkljucano (korisnik 2026-12-27: "ispravi stil i resurse da zadovolje to novi pravilo"): samo velicina slova.
+  - Treci put otkljucano (korisnik 2026-12-28: "Upisi u stil Segoe UI, izbornik 16, tekst 14, nista manje, visi mjeraci; forme ne diram").
+  - Cetvrti put otkljucano (korisnik 2026-12-28: "tretiraj kao nevidljive gumbe istih dimenzija, to ces dodati u stil kao posebnu grupu
+    Header ikone"; "visina headera mora biti visa", 40): grupa `header_icons` i visina headera.
+  - Peti put otkljucano (korisnik 2026-12-28: "to upisi u stil"): slova headera 20 (`title_bar.font`).
+  - Sesti put otkljucano (korisnik 2026-12-28: "dodaj sve"): dijelovi headera (koraci sa strelicama, naziv priloga, Online, torta
+    s postotkom) i vremena u redu izbornika.
+  - Sedmi put otkljucano (korisnik 2026-12-28: "podizbornik gdje je meni Najava i vremena treba biti visi i s vecim fontom"): red
+    izbornika je visok 36, slova 18.
+  - Osmi put otkljucano (korisnik 2026-12-28: "header neka bude crn, a podmeni Najava dobiva sadasnju headerovu boju").
+  - Deveti put otkljucano (korisnik 2026-12-28: "naziv projekta treba biti na sredini, a boja njegovog teksta treba biti lagano
+    zasivljena"): naziv je u sredini headera, boja `header_name`.
+- Ikone headera su nevidljivi gumbi istih dimenzija (`header_icons`): podloga se vidi tek pod misem. Header je visok 40.
+  Gumba za povecanje prozora u headeru nema; prozor se povecava i vraca dvoklikom na header (korisnik 2026-12-28).
+- Slova su sistemska, Segoe UI (`letters.file`), i nista nije manje od sistemskog fonta (korisnik 2026-12-28: "ne smijes imati nista
+  manje od sistemskog fonta.. to je osnovno pravilo dizajna"):
+  - sav tekst je 14 (`controls.font_ui`): prijepis, naziv polja, naziv klipa, vrijeme, gumb, i oznake traka A1, A2, V;
+  - izbornik je 18 (`navigation.font`; "izbornik je uvijek veci od teksta"), a header 20 (`title_bar.font`), i Online s brojem;
+  - naslov prozora i dijaloga je veci od teksta ("rekao sam tekst ne naslov").
+- Redoslijed rada (korisnik 2026-12-26): najprije kompletno okruzenje (desktop, stil, resursi), tek onda forma po forma, kako
+  korisnik kaze. Stare forme nisu uzor; resurs je definicija, forma je primjena.
 - Polozaj, velicina i redoslijed panela dio su stila, zajedno s bojama i mjerama. Stil nije funkcija (tipke su funkcija).
 - Sve boje i mjere su na jednom mjestu, u `style/qnc.style.json` (kocka `qnc-style`); u kodu i ugovorima rasporeda ih nema.
   Original je zakljucan. Korisnik svoje promjene sprema pod nazivom (`data/users/<korisnik>/styles`), ucitava ih i vraca
   original (Postavke, Korisnik, Stil; skrivena tocka u svakom prozoru otvara uredivac). Pomaknut panel pamti se sam.
+
+### Korisnici i prijava (korisnik 2026-12-26, izvedeno; prijava prema odluci od 2026-12-27)
+
+- Prijava se trazi tek kad korisnik hoce nesto zapisati (korisnik 2026-12-27: "prijava samo ako nesto hoce raditi.. desktop je
+  slobodan,, sve je slobodno dok ne zelis nesto zapisivati"; zamjenjuje pravilo da desktop najprije pita tko radi). Desktop se
+  otvara odmah, bez pitanja: projekti, klipovi, prijepisi i price gledaju se i sviraju slobodno, a zapisuje se nista.
+- Prijavu trazi prva radnja koja zapisuje (projekt, izjava, tekst, montaza, uvoz, Postavke), u dijalogu preko forme; Odustani vraca
+  na pregled. Ono sto program zapisuje sam (slike, val, prijepis, odabir) nikad ne trazi prijavu. Nakon prijave desktop se otvara
+  ponovno na istoj formi i istom projektu, ako je projekt korisnikov.
+- Na popisu prijave korisnik upisuje lozinku; zadnji prijavljeni je na vrhu. Bez ijednog korisnika prijava je registracija: ime,
+  uloga (novinar, montazer, urednik, lektor) i lozinka. U Postavkama je prva kartica Korisnik, s jezikom na vrhu.
+- Jezik se ne pita: uzima se iz sustava (korisnik 2026-12-27: "jezik se cita iz sustava"), a engleski je kad QNC nema taj jezik.
+  Jezik koji korisnik izabere u Postavkama ima prednost.
+- Pregled bez prijave ne zaustavlja tray: kartice se uvoze za zadnjeg prijavljenog. Zaustavlja ga samo izabrani Gost.
+- Korisnici su u tablicama koje su za to predvidene jos u prvom QNC-u (korisnik 2026-12-26: "je li za to predvidena baza korisnika
+  u staroj bazi"): registracija pise u `users` (tko je i uloga), svaka prijava red u `sessions` (na kojem racunalu; zadnji red kaze
+  tko sada radi), a tko napravi ili otvori projekt upisuje se u `project_members` tog projekta s ulogom. Ingest baza nema clanova.
+  Pise ih vlasnik registra (`qnc-project-store`). U mapi `data/users/<korisnik>` su samo osobne postavke (jezik, stil, tipke).
+- Korisnik QNC-a nije korisnik Windowsa. Prvi registrirani preuzima mapu korisnika Windowsa, a s njom postavke, predloske i
+  projekte nastale na tom racunalu prije; projekti sa starog racunala vode se na drugo ime i jos nisu njegovi.
+- Lozinka se ne zapisuje, samo ono sto je iz nje izvedeno (`qnc-users`). Ona pita tko radi; projekte i materijal na disku ne sifrira.
+- Gost (korisnik 2026-12-26: "uvedi korisnika Gost.. on moze samo citati, i nista vise"; "gostu bi omogucio export xml i export"):
+  uvijek je na dnu popisa prijave, nema lozinku ni registraciju i nigdje se ne zapisuje, ni njegova prijava. Vidi sve, a svaki upis
+  mu odbija kocka koja pise (posrednik baze, registar, katalog klipova, Ingest baze), ne samo gumb. Iznimka je izvoz iz Storyja
+  (datoteka, XML, cue sheet): pise gotovu datoteku u mapu exporta, u projekt nista. Projekt koji otvori otvoren je samo njemu, aktivni projekt racunala
+  ostaje. U Postavkama ima samo promjenu korisnika. Radnike ne pokrece, a oni koji vec rade rade dalje; dok je Gost za desktopom,
+  tray ne uvozi novu karticu ni direktorij, ne otvara Administraciju i ne zaustavlja rad (kartica ceka).
+- Zasto Gost izvozi (korisnik 2026-12-26): na jednom projektu moze raditi vise ljudi odjednom, podjelom po OFF-ovima ili grupama
+  OFF-ova, kad je projekt dug a prilog treba sto prije zavrsiti. Svatko izveze svoj dio.
+- Tray i radnici nemaju prijavu: rade za zadnjeg prijavljenog. Promjena korisnika ponovno pokrece desktop.
 
 ### Zapis montaze, pregled i XML (korisnik 2026-12-25)
 

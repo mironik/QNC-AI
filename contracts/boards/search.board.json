@@ -1,0 +1,11 @@
+{
+  "board": "archive-search",
+  "window": { "title": "search.title", "stands": "middle", "width": "search.width", "height": "search.height", "shuts": { "icon": "close", "code": "close" } },
+  "rows": [
+    { "is": "field", "value": "query", "hint": "search.hint" },
+    { "if": "error", "is": "words", "value": "error", "tone": "error" },
+    { "is": "words", "value": "found", "tone": "muted" },
+    { "is": "rule" },
+    { "is": "records", "entries": "hits" }
+  ]
+}

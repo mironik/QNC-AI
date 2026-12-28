@@ -1,0 +1,10 @@
+{
+  "board": "statement-exists",
+  "window": { "title": "statement.exists_title", "stands": "asking", "width": "dialog.confirm_width" },
+  "rows": [
+    { "is": "words", "text": "statement.exists", "tone": "plain" },
+    { "is": "words", "text": "statement.exists_solution", "tone": "muted" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [ { "text": "statement.overwrite", "code": "overwrite", "kind": "main" }, { "text": "common.cancel", "code": "ask_cancel" } ] }
+  ]
+}

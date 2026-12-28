@@ -59,7 +59,7 @@ pub(crate) fn show(ui: &mut egui::Ui, pen: &Pen, list: &mut List, new: &mut New)
                         if buttons.action(ui, "X") {
                             gone = Some(index);
                         }
-                        buttons.check(ui, &mut label.statement, &text("ai_labels.statement"), pen.metrics);
+                        buttons.check(ui, &mut label.statement, &text("ai_labels.statement"));
                     },
                 );
             }

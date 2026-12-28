@@ -96,16 +96,13 @@ pub fn show_dock(
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = style.header_item_gap;
                         for (index, caption) in header.actions_rtl.iter().enumerate() {
-                            if action_btn(ui, style, caption).clicked() {
+                            if action_btn(ui, caption).clicked() {
                                 action = DockAction::Button(index);
                             }
                         }
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.label(
-                                RichText::new(header.clip_label)
-                                    .color(style.text)
-                                    .strong()
-                                    .size(style.font_ui),
+                                qnc_ui_kit::heading(header.clip_label),
                             );
                             ui.add_space(qnc_style::size("space.wide"));
                             timecode_label(
@@ -176,9 +173,8 @@ fn chrome_row(ui: &mut egui::Ui, style: &DockStyle, add_contents: impl FnOnce(&m
 }
 
 /// Ghost text action button.
-fn action_btn(ui: &mut egui::Ui, style: &DockStyle, label: &str) -> egui::Response {
-    let response = ui.add(qnc_ui_kit::framed_button(RichText::new(label).color(style.text).size(style.font_ui), Vec2::new(0.0, style.chrome_control_height), Color32::TRANSPARENT, Some(style.border), false));
-    qnc_ui_kit::press_feedback(ui, response)
+fn action_btn(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    qnc_ui_kit::button(ui, label, true, false)
 }
 
 fn timecode_label(ui: &mut egui::Ui, style: &DockStyle, label: &str, value: &str, focused: bool) {

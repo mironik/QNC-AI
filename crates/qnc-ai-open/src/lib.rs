@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 mod desktop;
 
-pub use desktop::{asked, hold, leave, one_name, signal, Asked, How, DESKTOP, FORMS, INGEST, MEDIA_ASSIST, PROJECTS, SCRIPT, SETTINGS, SHOW};
+pub use desktop::{asked, desktop, hold, leave, guest_name, one_name, signal, Asked, How, DESKTOP, FORMS, FRONT, INGEST, MEDIA_ASSIST, PROJECTS, RESOURCES, SCRIPT, SETTINGS, SHOW, STATEMENTS};
 
 /// The program `name` beside the program running (with this system's suffix).
 pub fn beside(name: &str) -> Result<PathBuf, String> {
@@ -103,6 +103,7 @@ mod tests {
 /// `--folder-uri <uri>`, `--folder-label <text>`, `--goes-on`). It keeps one copy per base and
 /// source itself.
 pub fn run_card_ingest(root: &Path, base_id: &str, args: &[&str]) -> Result<std::process::Child, String> {
+    qnc_guest::may_change("ingest")?;
     let program = beside("qnc-card-ingest-run")?;
     let mut command = std::process::Command::new(&program);
     command.current_dir(root).env("QNC_ROOT", root).env(qnc_work_settings::PINNED_PROJECT_ENV, base_id).args(args);

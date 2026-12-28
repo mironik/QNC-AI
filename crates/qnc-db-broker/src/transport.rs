@@ -200,6 +200,9 @@ impl ProjectDbClient {
             .iter()
             .find(|factory| factory.id() == module)
             .ok_or_else(|| qnc_ui_text::fill("db.unknown_module", &[("module", module)]))?;
+        if factory.is_write(&payload) {
+            crate::guest_may(factory.as_ref(), &payload)?;
+        }
         if factory.is_write(&payload) && self.access == Access::ReadOnly {
             return Err(qnc_ui_text::text("db.access_read_only").into());
         }

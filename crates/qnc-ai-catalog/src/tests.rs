@@ -104,15 +104,20 @@ fn a_language_one_engine_hears_alone_is_its_and_another_language_has_none() {
     let path = folder.join("catalog.json");
     std::fs::write(
         &path,
-        r#"{"version":"1","transcribe":{"selected":"w.cpu","alone":{"hr":"hr.cpu"},"engines":[
+        r#"{"version":"1","transcribe":{"selected":"w.cpu","fast":"w.cpu","alone":{"hr":"hr.cpu"},"engines":[
           {"id":"w.cpu","program":"qnc-transcribe-whisper","backend":"cpu","model":"model.bin","threads":4},
           {"id":"hr.cpu","program":"qnc-transcribe-parakeet","backend":"cpu","model":"croatian","threads":2,"parallel":3}]}}"#,
     )
     .unwrap();
+    // Whatever is asked, its engine alone hears it; every other language goes to the engine for the rest.
+    assert_eq!(transcribers_in(&path, "hr").unwrap().into_iter().map(|engine| engine.id).collect::<Vec<_>>(), ["hr.cpu"]);
+    assert_eq!(transcribers_in(&path, "en").unwrap().into_iter().map(|engine| engine.id).collect::<Vec<_>>(), ["w.cpu"]);
+    assert_eq!(transcribers_used(&path).unwrap().into_iter().map(|(language, engine)| (language, engine.id)).collect::<Vec<_>>(), [(Some("hr".to_string()), "hr.cpu".to_string()), (None, "w.cpu".to_string())]);
     let alone = language_transcriber(&path, "hr").unwrap().expect("named for hr");
     assert_eq!((alone.id.as_str(), alone.model, alone.parallel), ("hr.cpu", folder.join("croatian"), 3));
     assert!(language_transcriber(&path, "en").unwrap().is_none());
     // Its model must be on the computer: nothing falls back.
     std::fs::remove_dir_all(folder.join("croatian")).unwrap();
     assert!(language_transcriber(&path, "hr").is_err());
+    assert!(transcribers_in(&path, "hr").is_err());
 }

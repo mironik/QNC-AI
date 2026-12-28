@@ -7,7 +7,7 @@
 //! gives the clicks as the catalog actions `shot_open_part` and `shot_cue`; it holds no state,
 //! reads nothing and knows no form.
 
-use eframe::egui::{self, RichText, Sense};
+use eframe::egui::{self, Sense};
 use qnc_action_event::ActionEvent;
 use qnc_clip_shots::{ShotsView, CUE_SHOT, OPEN_PART, PANEL};
 use qnc_segment_panel::{cover_fill, CoverLengthBand};
@@ -25,25 +25,25 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
     let inner = rect.shrink(8.0);
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
     ui.set_clip_rect(inner.intersect(ui.clip_rect()));
-    let muted = |text: &str| RichText::new(text).color(theme.text_muted).size(theme.font_ui);
+    let muted = |text: &str| qnc_ui_kit::muted(text);
     if !view.message.is_empty() {
         ui.label(muted(&view.message));
     }
     let Some(analysis) = view.analysis.as_ref() else {
-        ui.label(RichText::new(qnc_ui_text::text("shots.parts_title")).color(theme.text).strong());
+        ui.label(qnc_ui_kit::heading(qnc_ui_text::text("shots.parts_title")));
         let empty = if view.clip_id.is_some() { "shots.not_analysed" } else { "shots.no_clip" };
         ui.add(egui::Label::new(muted(qnc_ui_text::text(empty))).wrap());
         return None;
     };
     if !analysis.error.is_empty() {
-        ui.add(egui::Label::new(RichText::new(&analysis.error).color(theme.danger).size(theme.font_ui)).wrap());
+        ui.add(egui::Label::new(qnc_ui_kit::error(&analysis.error)).wrap());
         return None;
     }
     let seconds = analysis.took_ms as f64 / 1000.0;
     let at = |frame: u64| timecode.map_or_else(|| frame.to_string(), |tc| tc.label(frame));
     let mut asked = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(&mut ui, |ui| {
-        ui.label(RichText::new(qnc_ui_text::text("shots.parts_title")).color(theme.text).strong());
+        ui.label(qnc_ui_kit::heading(qnc_ui_text::text("shots.parts_title")));
         if analysis.parts.is_empty() {
             let empty = if view.statement { "shots.statement_whole" } else { "shots.no_parts" };
             ui.add(egui::Label::new(muted(qnc_ui_text::text(empty))).wrap());
@@ -70,7 +70,7 @@ pub fn show(ui: &mut egui::Ui, view: &ShotsView, theme: &qnc_desktop_theme::Them
             }
         }
         ui.add_space(qnc_style::size("space.wide"));
-        ui.label(RichText::new(qnc_ui_text::text("shots.title")).color(theme.text).strong());
+        ui.label(qnc_ui_kit::heading(qnc_ui_text::text("shots.title")));
         let lit = view.shot_at_playhead();
         for (index, shot) in analysis.shots.iter().enumerate() {
             let looks: Vec<&str> = shot.looks.iter().map(|look| look_text(look)).collect();
@@ -102,13 +102,13 @@ fn row(ui: &mut egui::Ui, theme: &qnc_desktop_theme::Theme, (index, lit, band): 
     let frame = egui::Frame::new().fill(fill).stroke(stroke).inner_margin(egui::Margin::symmetric(4, 3)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.label(RichText::new(span).color(theme.text).size(theme.font_ui));
+            ui.label(qnc_ui_kit::plain(span));
             if !what.is_empty() {
-                ui.label(RichText::new(what).color(theme.text_muted).size(theme.font_ui));
+                ui.label(qnc_ui_kit::muted(what));
             }
         });
         if let Some(caption) = caption {
-            ui.add(egui::Label::new(RichText::new(caption).color(theme.text_muted).size(theme.font_ui).italics()).wrap());
+            ui.add(egui::Label::new(qnc_ui_kit::muted(caption).italics()).wrap());
         }
     });
     let response = ui.interact(frame.response.rect, ui.id().with(("row", span, index)), Sense::click());

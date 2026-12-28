@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public block: camera profiles, one text file per camera model, kept in the camera database of this computer; recognises the camera of a card's records"
 
 [dependencies]
+qnc-guest = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

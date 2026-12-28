@@ -1,0 +1,15 @@
+[package]
+name = "qnc-board-form"
+version = "0.1.0"
+edition = "2021"
+description = "A form of the desktop from a file: which panels it has, where they stand and what is on each"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-board = { workspace = true }
+qnc-float-panels = { workspace = true }
+qnc-style = { workspace = true }
+qnc-ui-board = { workspace = true }
+qnc-wizard-text = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

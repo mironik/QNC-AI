@@ -18,6 +18,7 @@ use qnc_ingest_application::{action_ids, IngestApplication, IngestIntent};
 pub use qnc_work_progress::{progress_of, resume_all, stop, stop_all, Bar, Progress};
 use qnc_work_progress::progress;
 
+mod older;
 mod copying;
 pub use copying::Copying;
 pub use qnc_stopped_work::IMPORT;
@@ -106,6 +107,10 @@ pub struct CardIngest {
     /// The folder as the user's browser showed it (the run is given it; its own browser never
     /// went there).
     label: Option<String>,
+    /// The clips of an older day on the card, told of and asked about.
+    older: older::Older,
+    /// The older clips the user let in wait to be handed to the import.
+    older_in: bool,
 }
 
 /// Where the pick of a folder is.
@@ -298,7 +303,33 @@ impl CardIngest {
             card_cameras: Default::default(),
             only_card: None,
             label: None,
+            older: older::Older::new(root),
+            older_in: false,
         })
+    }
+
+    /// Every clip read into the base goes to the import, but those the base does not take.
+    fn hand_over(&mut self) {
+        self.application.dispatch(IngestIntent::empty(action_ids::INGEST_SELECT_ALL));
+        // A base made to take only the new clips of a card another base has: what that base
+        // has is not imported again (user 2026-11-12: "glupo je ponovo uvoziti ono što je uvezeno").
+        match qnc_ingest_base::not_taken(&self.root) {
+            Ok(not_taken) => {
+                let ticked: Vec<String> = self.application.view().clips.iter().filter(|clip| clip.selected && not_taken.contains(&clip.clip_id)).map(|clip| clip.clip_id.clone()).collect();
+                for clip_id in ticked {
+                    self.application.dispatch(IngestIntent::new(action_ids::INGEST_CLIP_TOGGLE, qnc_ingest_application::IngestPayload::ClipId(clip_id)));
+                }
+            }
+            Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-card-ingest not taken not read: {error}")),
+        }
+        self.application.import_into_base();
+        self.making = true;
+    }
+
+    /// Whether the card is still needed: the user is asked about its older clips, or let them in and they are
+    /// not counted yet.
+    pub fn older_waits(&self) -> bool {
+        self.older.asking() || self.older_in || self.progress.older > 0
     }
 
     /// One step: the cards attached, Ingest polled, the next action sent.
@@ -358,20 +389,16 @@ impl CardIngest {
         // Every card Selected: all its clips go to the import (link by the project's settings).
         if self.selected && self.looked && !self.auto.busy() && !view.command_busy && !view.work_settings_loading {
             self.selected = false;
-            self.application.dispatch(IngestIntent::empty(action_ids::INGEST_SELECT_ALL));
-            // A base made to take only the new clips of a card another base has: what that base
-            // has is not imported again (user 2026-11-12: "glupo je ponovo uvoziti ono što je uvezeno").
-            match qnc_ingest_base::not_taken(&self.root) {
-                Ok(not_taken) => {
-                    let ticked: Vec<String> = self.application.view().clips.iter().filter(|clip| clip.selected && not_taken.contains(&clip.clip_id)).map(|clip| clip.clip_id.clone()).collect();
-                    for clip_id in ticked {
-                        self.application.dispatch(IngestIntent::new(action_ids::INGEST_CLIP_TOGGLE, qnc_ingest_application::IngestPayload::ClipId(clip_id)));
-                    }
-                }
-                Err(error) => qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-card-ingest not taken not read: {error}")),
+            // A card (not a folder the user picked): its older days are left out until the user says.
+            if self.only_card.is_some() {
+                self.older.found(&self.cameras.join(", "));
             }
-            self.application.import_into_base();
-            self.making = true;
+            self.hand_over();
+        }
+        self.older_in |= self.older.answered();
+        if self.older_in && !self.application.view().command_busy && !self.auto.busy() {
+            self.older_in = false;
+            self.hand_over();
         }
         // The import handed over: Ingest would go on to the next application; here nothing does.
         let _ = self.application.take_navigation_request();

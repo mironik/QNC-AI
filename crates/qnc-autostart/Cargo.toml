@@ -1,0 +1,8 @@
+[package]
+name = "qnc-autostart"
+version.workspace = true
+edition.workspace = true
+description = "QNC-AI block: whether a program of QNC starts when this user signs in to the system; an adapter per system (Windows first)"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry"] }

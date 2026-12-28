@@ -126,7 +126,7 @@ fn length_label(frames: u64, fps: u32) -> String {
 
 /// A duration with its frames (after the last colon) in `frames` colour.
 fn duration_label(ui: &mut Ui, style: &TimelineDockStyle, name: &str, value: &str, frames: egui::Color32) {
-    ui.label(RichText::new(name).size(style.font_ui).color(style.border));
+    ui.label(qnc_ui_kit::muted(name));
     let (whole, part) = value.rsplit_once(':').map_or((value, None), |(whole, part)| (whole, Some(part)));
     let font = egui::FontId::monospace(style.font_ui);
     let mut job = egui::text::LayoutJob::default();
@@ -138,7 +138,7 @@ fn duration_label(ui: &mut Ui, style: &TimelineDockStyle, name: &str, value: &st
 }
 
 fn mark_label(ui: &mut Ui, style: &TimelineDockStyle, name: &str, value: &str) {
-    ui.label(RichText::new(name).size(style.font_ui).color(style.border));
+    ui.label(qnc_ui_kit::muted(name));
     ui.label(
         RichText::new(value)
             .monospace()
@@ -182,8 +182,8 @@ pub fn show_chrome_row(
         |ui| {
             ui.set_clip_rect(rect);
             ui.set_min_height(style.chrome_control_height);
-            ui.spacing_mut().button_padding = Vec2::new(8.0, 2.0);
-            ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+            ui.spacing_mut().button_padding = Vec2::new(style.chrome_pad_x, style.chrome_pad_y);
+            ui.spacing_mut().item_spacing = Vec2::new(qnc_style::size("space.normal"), 0.0);
             add_contents(ui);
         },
     );
@@ -220,8 +220,8 @@ pub fn show_timeline_dock_with(
         Stroke::new(qnc_style::size("line.thin"), style.border),
     );
     let inner = Rect::from_min_max(
-        egui::pos2(rect.left() + 8.0, rect.top()),
-        egui::pos2(rect.right() - 8.0, rect.bottom()),
+        egui::pos2(rect.left() + qnc_style::size("space.normal"), rect.top()),
+        egui::pos2(rect.right() - qnc_style::size("space.normal"), rect.bottom()),
     );
     let header_rect = Rect::from_min_size(
         inner.left_top(),
@@ -238,10 +238,7 @@ pub fn show_timeline_dock_with(
     );
     show_chrome_row(ui, header_rect, style, style.fill, true, |ui| {
         ui.label(
-            RichText::new(clip_label)
-                .color(style.text)
-                .strong()
-                .size(style.font_ui),
+            qnc_ui_kit::heading(clip_label),
         );
         ui.add_space(qnc_style::size("space.wide"));
         // The timecode of the clip's start, of the playhead, of the clip's end, and the duration
@@ -259,7 +256,7 @@ pub fn show_timeline_dock_with(
                 // A duration, not a timecode (user 2026-11-13: "njegovo trajanje, ne TC").
                 let length = timeline.timecode.as_ref().map_or_else(|| (end - start).to_string(), |tc| length_label(end - start, tc.fps));
                 // Its frames in another shade (user 2026-11-13: "da ne bi netko krivo shvatio").
-                duration_label(ui, style, qnc_ui_text::text("source.duration"), &length, timeline.theme.focus);
+                duration_label(ui, style, qnc_ui_text::text("source.duration"), &length, timeline.theme.muted);
             }
         }
         add_header(ui);

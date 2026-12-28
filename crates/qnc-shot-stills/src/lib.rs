@@ -134,6 +134,7 @@ fn write_and_publish(target: &ProjectDbTarget, locator: Option<&StillLocator>, j
 
 /// The JPEG of every picture of the job, in order (`in.jpg`, `out.jpg`); their URIs.
 fn write(locator: Option<&StillLocator>, job: &Job) -> Result<Vec<String>, String> {
+    qnc_guest::may_write()?;
     if job.shot.is_empty() || job.shot.contains(['/', '\\']) {
         return Err(qnc_ui_text::text("stills.invalid_subclip_identity").into());
     }

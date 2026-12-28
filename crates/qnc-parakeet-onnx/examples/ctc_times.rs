@@ -29,7 +29,7 @@ fn main() -> Result<(), String> {
         return Ok(());
     }
     let cancel = std::sync::atomic::AtomicBool::new(false);
-    let heard = qnc_transcribe_run::hear_samples_with(qnc_transcribe_run::Quality::Fast, &samples, "hr", &cancel)?;
+    let heard = qnc_transcribe_run::hear_samples(&samples, "hr", &cancel)?;
     let words: Vec<_> = heard.segments.iter().flat_map(|segment| &segment.words).filter(|word| word.start >= from && word.end <= to).cloned().collect();
     if words.is_empty() {
         return Err("no words in the range".into());

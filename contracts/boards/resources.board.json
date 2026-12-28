@@ -1,0 +1,198 @@
+{
+  "board": "resources",
+  "rows": [
+    { "is": "navigation", "value": "nav", "items": [
+      { "code": "a", "text": "resources.first" }, { "code": "b", "text": "resources.second" }, { "code": "c", "text": "resources.third" }
+    ] },
+    { "is": "rule" },
+    { "is": "columns", "columns": [
+      [ { "is": "panel", "rows": [
+        { "is": "words", "text": "resources.pool", "tone": "heading" },
+        { "is": "bar", "cells": [
+          { "size": "content", "rows": [ { "is": "tabs", "value": "pool_tab", "items": [ { "code": "all", "text": "pool.tab.all" }, { "code": "said", "text": "pool.tab.transcript" }, { "code": "statements", "text": "pool.tab.sot" } ] } ] },
+          { "size": "rest" },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [ { "text": "monitor.auto", "code": "pressed", "on": "turned" }, { "text": "monitor.on", "code": "pressed" } ] } ] }
+        ] },
+        { "is": "clips", "value": "clip", "entries": "clips", "tick": "tick" }
+      ] } ],
+      [ { "is": "panel", "rows": [
+        { "is": "words", "text": "resources.monitor", "tone": "heading" },
+        { "is": "picture", "value": "picture", "over": "time", "hint": "resources.no_picture", "code": "play" },
+        { "is": "signs", "items": [ { "icon": "back", "code": "pressed" }, { "icon": "play", "code": "play", "on": "plays" }, { "icon": "forth", "code": "pressed" } ] }
+      ] } ],
+      [ { "is": "panel", "rows": [
+        { "is": "words", "text": "transcript.title", "tone": "heading" },
+        { "is": "field", "value": "word_find", "label": "resources.find", "hint": "resources.find_hint", "beside": true },
+        { "is": "speech", "value": "word", "sentences": "spoken" },
+        { "is": "answers", "items": [ { "text": "story.add_statement", "code": "pressed", "kind": "main" }, { "text": "transcript.copy", "code": "pressed" } ] }
+      ] } ]
+    ] },
+    { "is": "panel", "rows": [
+      { "is": "bar", "cells": [
+        { "size": "content", "rows": [ { "is": "words", "text": "resources.timeline", "tone": "heading" } ] },
+        { "size": "content", "rows": [ { "is": "words", "value": "clip_name", "tone": "plain" } ] },
+        { "size": "content", "rows": [ { "is": "timecode", "value": "time", "label": "resources.at" } ] },
+        { "size": "content", "rows": [ { "is": "timecode", "value": "marked", "label": "resources.length" } ] },
+        { "size": "rest" },
+        { "size": "level_bar.meter_w", "rows": [ { "is": "meters", "sounds": [ { "value": "loud", "label": "resources.track_sound_1" }, { "value": "quiet", "label": "resources.track_sound_2" } ] } ] },
+        { "size": "content", "rows": [ { "is": "buttons", "items": [ { "text": "story.ui.normalized", "code": "turn", "on": "turned" }, { "text": "story.ui.sound_assist", "code": "pressed" }, { "text": "story.ui.sound_assist_keep", "code": "pressed", "works": "never" } ] } ] },
+        { "size": "rest" },
+        { "size": "content", "rows": [ { "is": "buttons", "items": [ { "text": "story.add_statement", "code": "pressed" }, { "text": "statement.caption_edit", "code": "pressed" } ] } ] }
+      ] },
+      { "is": "axis", "value": "playhead", "marks": "marks", "within": "within", "tracks": [
+        { "shows": "sound", "value": "sound_1", "label": "resources.track_sound_1" },
+        { "shows": "pictures", "value": "strip", "label": "resources.track_picture" },
+        { "shows": "sound", "value": "sound_2", "label": "resources.track_sound_2", "level": "level_2" },
+        { "shows": "words", "value": "words", "label": "resources.track_words" }
+      ] }
+    ] },
+    { "is": "panel", "rows": [
+      { "is": "columns", "columns": [
+        [ { "is": "words", "text": "resources.story", "tone": "heading" } ],
+        [ { "is": "timecode", "value": "story_time", "label": "resources.at" } ],
+        [ { "is": "timecode", "value": "length", "label": "resources.length", "tone": "error" } ]
+      ] },
+      { "is": "axis", "value": "row_1", "marks": "joints_1", "tracks": [
+        { "shows": "sound", "value": "sound_1", "label": "resources.track_sound_1" },
+        { "shows": "pictures", "value": "strip", "label": "resources.track_picture" },
+        { "shows": "parts", "value": "covers", "label": "resources.track_cover" },
+        { "shows": "sound", "value": "sound_2", "label": "resources.track_sound_2" }
+      ] },
+      { "is": "axis", "value": "row_2", "marks": "joints_2", "tracks": [
+        { "shows": "sound", "value": "sound_1", "label": "resources.track_sound_1" },
+        { "shows": "pictures", "value": "strip_2", "label": "resources.track_picture" },
+        { "shows": "parts", "value": "covers_2", "label": "resources.track_cover" },
+        { "shows": "sound", "value": "sound_2", "label": "resources.track_sound_2" }
+      ] }
+    ] },
+    { "is": "window", "title": "zoom.title", "rows": [
+      { "is": "columns", "columns": [
+        [ { "is": "picture", "value": "picture", "hint": "resources.no_picture", "code": "zoom_in", "taken": "in_taken", "lit": "in_taken" }, { "is": "words", "text": "story.still.in_first", "tone": "muted" } ],
+        [ { "is": "picture", "value": "picture_player", "over": "time", "hint": "resources.no_picture", "code": "zoom_player", "lit": "player_on" }, { "is": "words", "text": "zoom.player", "tone": "muted" } ],
+        [ { "is": "picture", "value": "picture_out", "hint": "resources.no_picture", "code": "zoom_out", "taken": "out_taken", "lit": "out_taken" }, { "is": "words", "text": "story.still.out_last", "tone": "muted" } ]
+      ] },
+      { "is": "axis", "value": "zoom_head", "tracks": [
+        { "shows": "parts", "value": "zoom_slot", "label": "resources.track_cover" },
+        { "shows": "sound", "value": "sound_1", "label": "resources.track_sound_1" },
+        { "shows": "words", "value": "words", "label": "resources.track_words" },
+        { "shows": "sound", "value": "sound_2", "label": "resources.track_sound_2" }
+      ] },
+      { "is": "space", "size": "space.normal" },
+      { "is": "answers", "items": [ { "text": "common.save", "code": "pressed", "kind": "main" }, { "text": "common.cancel", "code": "pressed" }, { "text": "zoom.play", "code": "play", "on": "plays" } ] }
+    ] },
+    { "is": "columns", "columns": [
+      [ { "is": "panel", "rows": [
+        { "is": "words", "text": "resources.script", "tone": "heading" },
+        { "is": "blocks", "value": "block", "entries": "blocks" }
+      ] } ],
+      [ { "is": "panel", "rows": [
+        { "is": "timecode", "value": "length", "label": "resources.length" },
+        { "is": "choice", "value": "kind", "items": [ { "code": "vo", "text": "story.kind.vo" }, { "code": "sot", "text": "story.kind.sot" }, { "code": "standup", "text": "sp.k.standup" } ] },
+        { "is": "field", "value": "off_text", "label": "resources.text", "lines": 5 },
+        { "is": "answers", "items": [ { "text": "common.save", "code": "pressed", "kind": "main" }, { "text": "common.cancel", "code": "pressed" } ] }
+      ] } ]
+    ] },
+    { "is": "columns", "columns": [
+      [
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.tags", "tone": "heading" },
+          { "is": "tags", "value": "tag", "entries": "tags" },
+          { "is": "key", "value": "key" }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.messages", "tone": "heading" },
+          { "is": "message", "text": "resources.plain_words" },
+          { "is": "message", "text": "resources.ready", "tone": "done" },
+          { "is": "message", "text": "resources.error", "tone": "error" }
+        ] }
+      ],
+      [
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.table", "tone": "heading" },
+          { "is": "table", "value": "table_row", "entries": "table", "heads": [ { "text": "resources.name" }, { "text": "resources.at" }, { "text": "resources.text" } ] }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.tree", "tone": "heading" },
+          { "is": "tree", "value": "folder", "entries": "tree", "turns": "folder_turn" }
+        ] }
+      ],
+      [
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.numbers", "tone": "heading" },
+          { "is": "stepper", "value": "number", "label": "resources.first" },
+          { "is": "slider", "value": "slide", "label": "resources.second" }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.names", "tone": "heading" },
+          { "is": "names", "entries": "names", "value": "next", "removes": "name_gone", "adds": "name_add", "hint": "resources.name" }
+        ] }
+      ]
+    ] },
+    { "is": "columns", "columns": [
+      [
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.buttons", "tone": "heading" },
+          { "is": "buttons", "items": [
+            { "text": "resources.main", "code": "pressed", "kind": "main" },
+            { "text": "resources.plain", "code": "pressed" },
+            { "text": "resources.on", "code": "turn", "on": "turned" },
+            { "text": "resources.off", "code": "pressed", "works": "never" }
+          ] },
+          { "is": "buttons", "items": [
+            { "text": "resources.small", "code": "pressed", "kind": "small" },
+            { "text": "resources.delete", "code": "pressed", "kind": "danger" },
+            { "text": "resources.records", "code": "record", "kind": "danger", "on": "recording" },
+            { "text": "resources.filled", "code": "pressed", "kind": "filled" }
+          ] },
+          { "is": "switch", "value": "side", "items": [ { "code": "a", "text": "resources.first" }, { "code": "b", "text": "resources.second" } ] },
+          { "is": "tabs", "value": "tab", "items": [
+            { "code": "a", "text": "resources.first" }, { "code": "b", "text": "resources.second" }, { "code": "c", "text": "resources.third" }
+          ] }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.words", "tone": "heading" },
+          { "is": "words", "text": "resources.title", "tone": "title" },
+          { "is": "words", "text": "resources.heading", "tone": "heading" },
+          { "is": "words", "text": "resources.plain_words", "tone": "plain" },
+          { "is": "words", "text": "resources.quiet", "tone": "muted" },
+          { "is": "words", "text": "resources.small", "tone": "small" },
+          { "is": "words", "text": "resources.error", "tone": "error" }
+        ] }
+      ],
+      [
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.fields", "tone": "heading" },
+          { "is": "field", "value": "name", "label": "resources.name", "beside": true },
+          { "is": "field", "value": "find", "label": "resources.find", "hint": "resources.find_hint", "beside": true },
+          { "is": "field", "value": "secret", "label": "users.password", "hidden": true, "beside": true },
+          { "is": "menu", "value": "menu", "label": "resources.menu", "items": [
+            { "code": "a", "text": "resources.first" }, { "code": "b", "text": "resources.second" }, { "code": "c", "text": "resources.third" }
+          ] },
+          { "is": "field", "value": "text", "label": "resources.text", "beside": false, "lines": 3 },
+          { "is": "check", "value": "check_on", "text": "resources.on" },
+          { "is": "check", "value": "check_off", "text": "resources.off_word" }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.lists", "tone": "heading" },
+          { "is": "list", "value": "row", "entries": "rows", "height": "user_gate.list_height" },
+          { "is": "card", "rows": [ { "is": "words", "text": "resources.card", "tone": "plain" } ] },
+          { "is": "card", "on": "yes", "rows": [ { "is": "words", "text": "resources.card_chosen", "tone": "plain" } ] }
+        ] }
+      ],
+      [
+        { "is": "window", "title": "resources.window", "rows": [
+          { "is": "words", "text": "resources.window_words", "tone": "plain" },
+          { "is": "field", "value": "name", "label": "resources.name" },
+          { "is": "space", "size": "space.normal" },
+          { "is": "answers", "items": [ { "text": "common.save", "code": "ask", "kind": "main" }, { "text": "common.cancel", "code": "pressed" } ] }
+        ] },
+        { "is": "panel", "rows": [
+          { "is": "words", "text": "resources.progress", "tone": "heading" },
+          { "is": "progress", "value": "share", "label": "resources.first" },
+          { "is": "works", "entries": "works", "code": "stop", "hint": "card_ingest.stop_hint" },
+          { "is": "chip", "value": "share", "text": "work.title" }
+        ] }
+      ]
+    ] }
+  ]
+}

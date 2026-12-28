@@ -5,9 +5,7 @@
   "module_kind": "ui_widget",
   "capabilities": [
     "ui.settings.title_row",
-    "ui.settings.section",
-    "ui.settings.inline_row",
-    "ui.settings.buttons"
+    "ui.settings.section"
   ],
   "input_contract_version": "0.1.0",
   "output_contract_version": "0.1.0",

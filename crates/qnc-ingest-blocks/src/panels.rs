@@ -136,7 +136,6 @@ pub(super) fn source_dock(ui: &mut Ui, contracts: &IngestContracts, theme: &Them
         show_edit_actions: dock.show_edit_actions,
         filter_labels: [&dock.clip_filter_labels[0], &dock.clip_filter_labels[1]],
         filter_colors: dock.clip_filter_colors.map(qnc_ingest_layout::rgb),
-        filter_width: dock.clip_filter_width,
         // Import (the strong one), Select all, Clear, drawn right to left.
         actions: dock.actions_rtl.iter().rev().filter(|action| action.action_id().is_some()).map(|action| HeaderAction { label: action.label(), action_id: action.action_id(), strong: action.action_id() == Some(action_ids::INGEST_IMPORT_SELECTED) }).collect(),
         edit_actions: &dock.edit_actions,

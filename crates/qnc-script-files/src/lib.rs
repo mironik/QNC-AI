@@ -27,6 +27,7 @@ pub fn write(locator: &StillLocator, target: &ProjectDbTarget, mut story: Story)
         story_id: format!("{}-script", settings.project_id),
         message_id: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()),
     };
+    qnc_guest::may_change("script files")?;
     let av = folder.join(format!("{base}.html"));
     // The review of the editor and the proofreader (user 2026-11-24): the file the status links to.
     let review = folder.join(format!("{base}_review.html"));

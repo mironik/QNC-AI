@@ -14,8 +14,15 @@ use qnc_wizard_text::{fill, text};
 
 /// Draws the tab's group into `ui`.
 pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen) {
+    if qnc_user_settings::guest() {
+        // The guest has no settings of their own: only who works can be changed.
+        pen.heading(ui, &fill("user.heading", &[("user", &text("users.guest"))]));
+        pen.hint(ui, &text("users.guest_hint"));
+        user_row(ui, pen, &text("users.guest"));
+        return;
+    }
     match qnc_user_settings::user_name() {
-        Ok(user) => pen.heading(ui, &fill("user.heading", &[("user", &user)])),
+        Ok(user) => pen.heading(ui, &fill("user.heading", &[("user", &qnc_users::name_of(root, &user))])),
         Err(error) => {
             pen.said(ui, &Some(Err(fill("user.no_user", &[("error", &error)]))));
             return;
@@ -26,11 +33,25 @@ pub fn show(ui: &mut egui::Ui, root: &Path, pen: &Pen) {
     let said_id = egui::Id::new(("qnc-user-settings-said", root.to_string_lossy().to_string()));
     let mut said = ui.ctx().data_mut(|data| data.get_temp::<Option<Result<String, String>>>(said_id)).flatten();
     language(ui, root, pen, &mut said);
+    if let Some(user) = qnc_users::signed_in(root) {
+        let words = format!("{}   {}", user.name, text(&format!("users.role.{}", user.role)));
+        user_row(ui, pen, &words);
+    }
     navigation(ui, root, pen, &mut said);
     wheel(ui, root, pen, &mut said);
     microphone(ui, root, pen, &mut said);
     pen.said(ui, &said);
     ui.ctx().data_mut(|data| data.insert_temp(said_id, said));
+}
+
+/// Who works here, and the way to another user.
+fn user_row(ui: &mut egui::Ui, pen: &Pen, words: &str) {
+    let other = |ui: &mut egui::Ui, buttons: &qnc_settings_block::Buttons| {
+        if buttons.action(ui, &text("users.other")) {
+            qnc_user_gate::ask_other_user(ui.ctx());
+        }
+    };
+    pen.row(ui, &text("users.user"), |ui, row| row.words(ui, words), other);
 }
 
 fn language(ui: &mut egui::Ui, root: &Path, pen: &Pen, said: &mut Option<Result<String, String>>) {

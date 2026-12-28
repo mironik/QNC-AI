@@ -225,7 +225,7 @@ fn field_cell(
                 .unwrap_or_else(|| minutes_seconds(seconds));
             let before = text.clone();
             labelled(ui, width, &field.label, style, |ui| {
-                ui.add(text_box(&mut text, field, width, style).hint_text(&field.hint));
+                ui.add(text_box(&mut text, field, width).hint_text(&field.hint));
             });
             ui.data_mut(|data| data.insert_temp(id, text.clone()));
             match parse_seconds(&text) {
@@ -249,23 +249,16 @@ pub fn choice_cell(
     choices: &[(String, String)],
     style: &GridStyle,
 ) -> Option<String> {
-    let mut value = current.to_string();
+    let mut value = None;
     let display = choices
         .iter()
         .find(|(option, _)| option == current)
         .map(|(_, label)| label.clone())
         .unwrap_or_else(|| current.to_string());
     labelled(ui, width, label, style, |ui| {
-        egui::ComboBox::from_id_salt(id)
-            .selected_text(display)
-            .width(width)
-            .show_ui(ui, |ui| {
-                for (option, label) in choices {
-                    ui.selectable_value(&mut value, option.clone(), label);
-                }
-            });
+        value = qnc_ui_kit::menu(ui, id, width, display, choices.iter().map(|(option, label)| (option == current, label.clone()))).1;
     });
-    (value != current).then_some(value)
+    value.map(|picked| choices[picked].0.clone()).filter(|value| value != current)
 }
 
 fn number_cell(
@@ -279,16 +272,13 @@ fn number_cell(
     let mut text = before.to_string();
     labelled(ui, width, &field.label, style, |ui| {
         if choices.is_empty() {
-            ui.add(text_box(&mut text, field, width, style).hint_text("0"));
+            ui.add(text_box(&mut text, field, width).hint_text("0"));
         } else {
-            egui::ComboBox::from_id_salt(&field.id)
-                .selected_text(if text.is_empty() { "—" } else { text.as_str() })
-                .width(width)
-                .show_ui(ui, |ui| {
-                    for (option, label) in choices {
-                        ui.selectable_value(&mut text, option.clone(), label);
-                    }
-                });
+            let shown = if text.is_empty() { "—".to_string() } else { text.clone() };
+            let picked = qnc_ui_kit::menu(ui, &field.id, width, shown, choices.iter().map(|(option, label)| (*option == text, label.clone()))).1;
+            if let Some(picked) = picked {
+                text = choices[picked].0.clone();
+            }
         }
     });
     text
@@ -297,15 +287,14 @@ fn number_cell(
 fn text_cell(ui: &mut egui::Ui, width: f32, field: &FieldSpec, before: &str, style: &GridStyle) -> String {
     let mut text = before.to_string();
     labelled(ui, width, &field.label, style, |ui| {
-        ui.add(text_box(&mut text, field, width, style).hint_text(&field.hint));
+        ui.add(text_box(&mut text, field, width).hint_text(&field.hint));
     });
     text
 }
 
 /// A field's text box; beside its label it is as tall as the row, its text in the middle.
-fn text_box<'t>(text: &'t mut String, field: &FieldSpec, width: f32, style: &GridStyle) -> egui::TextEdit<'t> {
-    let row = style.label_beside.map_or(0.0, |(_, height)| height);
-    qnc_ui_kit::row_field(text, width, row).id(text_id(field))
+fn text_box<'t>(text: &'t mut String, field: &FieldSpec, width: f32) -> egui::TextEdit<'t> {
+    qnc_ui_kit::row_field(text, width).id(text_id(field))
 }
 
 fn settings_seconds(settings: &Value, path: &str) -> i64 {

@@ -42,32 +42,28 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
     // The form under it is dimmed and takes no clicks.
     let screen = ctx.screen_rect();
     egui::Area::new(Id::new("qnc_story_header_dim")).order(egui::Order::Middle).fixed_pos(screen.min).show(ctx, |ui| {
-        ui.painter().rect_filled(screen, 0.0, egui::Color32::from_black_alpha(150));
+        ui.painter().rect_filled(screen, 0.0, qnc_ui_kit::dialog_shade());
         ui.allocate_rect(screen, egui::Sense::click());
     });
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     egui::Area::new(Id::new("qnc_story_header")).order(egui::Order::Foreground).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
-        egui::Frame::new().fill(theme.surface).stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.focus)).corner_radius(6.0).inner_margin(20.0).show(ui, |ui| {
+        qnc_ui_kit::dialog_frame().show(ui, |ui| {
             ui.set_width(style_width());
-            ui.label(RichText::new(qnc_ui_text::text("header.title")).color(theme.text).strong().size(theme.font_ui + 5.0));
-            ui.label(RichText::new(&view.sheet_name).color(theme.text_muted).size(theme.font_ui));
+            qnc_ui_kit::dialog_title(ui, qnc_ui_text::text("header.title"));
+            ui.label(qnc_ui_kit::muted(&view.sheet_name));
             ui.add_space(qnc_style::size("space.wide"));
             // The fields in order; Enter goes from one typed row to the next.
             let mut order: Vec<Id> = Vec::new();
             let mut entered: Option<usize> = None;
             for field in &view.fields {
                 ui.horizontal_top(|ui| {
-                    ui.add_sized([style_label(), theme.chrome_control_height], egui::Label::new(RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui)));
+                    ui.add_sized([style_label(), theme.chrome_control_height], egui::Label::new(qnc_ui_kit::muted(&field.label)));
                     ui.vertical(|ui| match field.kind {
                         Some(FieldKind::Choice) => {
                             let shown = field.choices.iter().find(|(code, _)| *code == field.value).map_or(field.value.clone(), |(_, name)| name.clone());
-                            egui::ComboBox::from_id_salt(field_id(&field.path, 0)).width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
-                                for (code, name) in &field.choices {
-                                    if ui.selectable_label(*code == field.value, name).clicked() {
-                                        asked = Some(ActionEvent::key(TEXT).with_target(format!("{}\u{1f}{code}", field.path)).at(PANEL));
-                                    }
-                                }
-                            });
+                            let width = ui.available_width();
+                            if let (_, Some(picked)) = qnc_ui_kit::menu(ui, field_id(&field.path, 0), width, shown, field.choices.iter().map(|(code, name)| (*code == field.value, name.clone()))) {
+                                asked = Some(ActionEvent::key(TEXT).with_target(format!("{}\u{1f}{}", field.path, field.choices[picked].0)).at(PANEL));
+                            }
                         }
                         Some(FieldKind::Names) => {
                             // A row per name and an empty row to add one.
@@ -84,7 +80,7 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
                                     if edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                                         entered = Some(order.len() - 1);
                                     }
-                                    if index < field.names.len() && qnc_ui_kit::chrome_button(ui, "×", true, false, style).clicked() {
+                                    if index < field.names.len() && qnc_ui_kit::button(ui, "×", true, false).clicked() {
                                         asked = Some(ActionEvent::key(REMOVE_NAME).with_target(format!("{}\u{1f}{index}", field.path)).at(PANEL));
                                     }
                                 });
@@ -120,14 +116,14 @@ pub fn overlay(ctx: &egui::Context, view: &HeaderView, theme: &qnc_desktop_theme
                 None => {}
             }
             if !view.message.is_empty() {
-                ui.label(RichText::new(&view.message).color(theme.danger).size(theme.font_ui));
+                ui.label(qnc_ui_kit::error(&view.message));
             }
             ui.add_space(qnc_style::size("space.wide"));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("header.write"), true, true, style).clicked() {
+            qnc_ui_kit::answer_row(ui, |ui| {
+                if qnc_ui_kit::main_button(ui, qnc_ui_text::text("header.write"), true).clicked() {
                     asked = Some(ActionEvent::key(CONFIRM).at(PANEL));
                 }
-                if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("header.cancel"), true, false, style).clicked() {
+                if qnc_ui_kit::button(ui, qnc_ui_text::text("header.cancel"), true, false).clicked() {
                     asked = Some(ActionEvent::key(CANCEL).at(PANEL));
                 }
             });
@@ -150,7 +146,7 @@ pub fn shown(ui: &mut Ui, view: &HeaderView, theme: &qnc_desktop_theme::Theme) {
     }
     egui::Grid::new("qnc_story_header_shown").num_columns(COLUMNS * 2).spacing([10.0, 2.0]).show(ui, |ui| {
         for (index, (label, value)) in view.shown.iter().enumerate() {
-            ui.label(RichText::new(label).color(theme.text_muted).size(theme.font_ui - 1.0));
+            ui.label(qnc_ui_kit::small(label));
             ui.label(RichText::new(value).color(theme.text).size(theme.font_ui - 1.0));
             if (index + 1) % COLUMNS == 0 {
                 ui.end_row();

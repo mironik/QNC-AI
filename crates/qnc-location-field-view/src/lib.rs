@@ -70,8 +70,7 @@ pub fn show_browser(
         return Some(BrowserAnswer::Browser(action));
     }
     ui.add_space(qnc_style::size("space.normal"));
-    let bar = qnc_ui_kit::FormActionBarStyle::new(theme.text, theme.accent, theme.border, theme.font_ui, theme.chrome_control_height);
-    let pressed = qnc_ui_kit::show_form_action_bar(ui, &bar, labels.confirm, field.can_confirm(), labels.cancel);
+    let pressed = qnc_ui_kit::show_form_action_bar(ui, labels.confirm, field.can_confirm(), labels.cancel);
     if pressed.cancel_clicked {
         Some(BrowserAnswer::Cancel)
     } else if pressed.confirm_clicked {

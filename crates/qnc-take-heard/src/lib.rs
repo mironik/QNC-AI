@@ -122,8 +122,8 @@ fn claim(locator: &StillLocator, take: &Wanted) -> (String, i64, u16) {
     (locator.project_id().to_string(), take.block_id, take.take)
 }
 
-/// Why this project's takes cannot be heard: it does not transcribe, or its speech is not the
-/// language of the engine.
+/// Why this project's takes cannot be heard: it does not check the reading, or its language
+/// of speech is not set.
 pub fn barred(locator: &StillLocator) -> Option<String> {
     let settings = locator.settings();
     match settings.ai_feature(qnc_ai_features::READ_CHECK) {
@@ -131,11 +131,7 @@ pub fn barred(locator: &StillLocator) -> Option<String> {
         Ok(false) => return Some(qnc_ui_text::text("script.read_check_off").into()),
         Err(error) => return Some(error.to_string()),
     }
-    match settings.speech_language() {
-        Ok(language) if language == "hr" => None,
-        Ok(_) => Some(qnc_ui_text::text("script.read_check_language").into()),
-        Err(error) => Some(error.to_string()),
-    }
+    settings.speech_language().err().map(|error| error.to_string())
 }
 
 /// The words of a take, kept with it.

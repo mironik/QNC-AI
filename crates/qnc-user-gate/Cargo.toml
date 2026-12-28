@@ -1,0 +1,15 @@
+[package]
+name = "qnc-user-gate"
+version.workspace = true
+edition.workspace = true
+description = "What the desktop asks when something is to be written: who works here, the user and the password or the registration"
+
+[dependencies]
+qnc-user-settings = { workspace = true }
+eframe = { workspace = true }
+qnc-dev-diagnostics = { workspace = true }
+qnc-style = { workspace = true }
+qnc-ui-board = { workspace = true }
+qnc-ui-text = { workspace = true }
+qnc-users = { workspace = true }
+qnc-wizard-text = { workspace = true }

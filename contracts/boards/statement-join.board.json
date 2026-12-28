@@ -1,0 +1,14 @@
+{
+  "board": "statement-join",
+  "window": { "title": "statement.join_title", "stands": "asking", "width": "choice_box.width" },
+  "rows": [
+    { "is": "words", "text": "statement.join_message", "tone": "plain" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [
+      { "text": "statement.join_cut", "code": "join_cut", "kind": "main" },
+      { "text": "statement.join_smooth", "code": "join_smooth" },
+      { "text": "statement.join_blic", "code": "join_blic" },
+      { "text": "common.cancel", "code": "ask_cancel" }
+    ] }
+  ]
+}

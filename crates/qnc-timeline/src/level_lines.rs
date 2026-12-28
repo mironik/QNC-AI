@@ -80,7 +80,7 @@ pub fn paint_level_curves(
             .into_iter()
             .map(|(at, db10)| Pos2::new(x_at(band, start, duration, at), level_y(band, db10)))
             .collect();
-        painter.add(egui::Shape::line(line, Stroke::new(if curve.taken { 1.5 } else { 1.0 }, color)));
+        painter.add(egui::Shape::line(line, Stroke::new(qnc_style::size(if curve.taken { "line.medium" } else { "line.thin" }), color)));
         for (at, db10) in &curve.points {
             let center = Pos2::new(x_at(band, start, duration, *at), level_y(band, f64::from(*db10)));
             painter.rect_filled(Rect::from_center_size(center, egui::vec2(4.0, 4.0)), 0.0, color);
@@ -120,7 +120,7 @@ pub fn paint_scale(painter: &egui::Painter, band: Rect, color: Color32) {
     let faint = color.gamma_multiply(0.35);
     for db in [12, 6, 0, -6, -12, -24, -40] {
         let y = level_y(band, f64::from(db) * 10.0);
-        let stroke = Stroke::new(if db == 0 { 1.0 } else { 0.5 }, faint);
+        let stroke = Stroke::new(qnc_style::size(if db == 0 { "line.thin" } else { "line.faint" }), faint);
         painter.line_segment([Pos2::new(band.left(), y), Pos2::new(band.right(), y)], stroke);
         let text = if db > 0 { format!("+{db}") } else { db.to_string() };
         painter.text(Pos2::new(band.right() - 3.0, y - 1.0), egui::Align2::RIGHT_BOTTOM, text, egui::FontId::proportional(qnc_style::size("text.mini")), faint);

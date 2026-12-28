@@ -1,0 +1,18 @@
+{
+  "module_id": "qnc.module.statements-form",
+  "module_name": "statements-form",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["statements_form.read"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.probe.full", "source.scan", "player.command", "project.workflow"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-statements-form",
+  "reader_policy": "The form Statements of the desktop from its file, with test values until the functions are joined. It reads no project and writes nothing."
+}

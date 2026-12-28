@@ -1,11 +1,11 @@
-//! The AI engines of this computer (`qnc-ai-catalog-edit`): which transcription engine is the best,
-//! the fast and the live one, the threads and the clips at once of each, and the model of every
+//! The AI engines of this computer (`qnc-ai-catalog-edit`): which transcription engine hears each
+//! language and every other one, the threads and the clips at once of each, and the model of every
 //! other AI job; Save writes the catalog unless it would break an engine that worked.
 
 use std::path::Path;
 
 use eframe::egui;
-use qnc_ai_catalog_edit::{Catalog, JOBS, TRANSCRIBE_SLOTS};
+use qnc_ai_catalog_edit::{Catalog, JOBS, OTHERS};
 use qnc_settings_form::{FieldKind, FieldSpec, OptionSets};
 use qnc_settings_block::Pen;
 use qnc_wizard_text::text;
@@ -31,6 +31,22 @@ fn as_text(value: Option<&Value>) -> String {
     }
 }
 
+/// The languages a project's transcription can have (code and name), as the project settings offer
+/// them (`contracts/ui/project.layout.json`); not `auto`, which is no language.
+fn languages() -> Vec<(String, String)> {
+    let contract: Value = serde_json::from_str(include_str!("../../../contracts/ui/project.layout.json")).unwrap_or_default();
+    let mut found = Vec::new();
+    let mut open = vec![&contract];
+    while let Some(value) = open.pop() {
+        if let Some(list) = value.get("transcription_languages").and_then(Value::as_array) {
+            found.extend(list.iter().map(|pair| (as_text(pair.get(0)), as_text(pair.get(1)))).filter(|(code, _)| code != "auto"));
+            break;
+        }
+        open.extend(value.as_object().into_iter().flat_map(|object| object.values()));
+    }
+    found
+}
+
 /// Draws the engines of `catalog` and keeps what is typed in it; gives what Save said.
 pub(crate) fn show(
     ui: &mut egui::Ui,
@@ -46,8 +62,8 @@ pub(crate) fn show(
         .collect();
     options.insert("engines".into(), ids.clone());
     options.insert(
-        "engines_or_none".into(),
-        std::iter::once((String::new(), text("ai_engines.none")))
+        "engines_or_others".into(),
+        std::iter::once((String::new(), text("ai_engines.as_others")))
             .chain(ids)
             .collect(),
     );
@@ -66,22 +82,13 @@ pub(crate) fn show(
 
     let mut settings = Map::new();
     let mut slot_fields = Vec::new();
-    for (slot, code) in TRANSCRIBE_SLOTS {
-        settings.insert(
-            slot.into(),
-            Value::from(catalog.slot(slot).unwrap_or_default()),
-        );
-        slot_fields.push(spec(
-            FieldKind::Choice,
-            text(code),
-            slot.into(),
-            Some(if slot == "selected" {
-                "engines"
-            } else {
-                "engines_or_none"
-            }),
-        ));
+    settings.insert(OTHERS.into(), Value::from(catalog.slot(OTHERS).unwrap_or_default()));
+    let languages = languages();
+    for (code, name) in &languages {
+        settings.insert(format!("language_{code}"), Value::from(catalog.language(code).unwrap_or_default()));
+        slot_fields.push(spec(FieldKind::Choice, name.clone(), format!("language_{code}"), Some("engines_or_others")));
     }
+    slot_fields.push(spec(FieldKind::Choice, text("ai_engines.others"), OTHERS.into(), Some("engines")));
     let mut engine_fields = Vec::new();
     for (index, engine) in engines.iter().enumerate() {
         settings.insert(format!("t{index}"), Value::from(engine.threads));
@@ -162,10 +169,16 @@ pub(crate) fn show(
 
     // What was typed goes into the catalog as a draft; a value it refuses is said.
     let mut refused = Vec::new();
-    for (slot, _) in TRANSCRIBE_SLOTS {
-        let id = as_text(settings.get(slot));
-        if catalog.slot(slot).unwrap_or_default() != id {
-            if let Err(error) = catalog.set_slot(slot, (!id.is_empty()).then_some(id.as_str())) {
+    let others = as_text(settings.get(OTHERS));
+    if !others.is_empty() && catalog.slot(OTHERS).unwrap_or_default() != others {
+        if let Err(error) = catalog.set_slot(OTHERS, Some(&others)) {
+            refused.push(error);
+        }
+    }
+    for (code, _) in &languages {
+        let id = as_text(settings.get(format!("language_{code}").as_str()));
+        if catalog.language(code).unwrap_or_default() != id {
+            if let Err(error) = catalog.set_language(code, (!id.is_empty()).then_some(id.as_str())) {
                 refused.push(error);
             }
         }
@@ -205,4 +218,14 @@ pub(crate) fn show(
         said = Some(catalog.save().map(|()| text("machine.saved")));
     }
     said
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_language_of_the_project_settings_has_its_row_and_detecting_one_has_none() {
+        let languages = super::languages();
+        assert!(languages.iter().any(|(code, _)| code == "hr") && languages.iter().any(|(code, _)| code == "en"));
+        assert!(languages.iter().all(|(code, name)| code != "auto" && !name.is_empty()));
+    }
 }

@@ -90,9 +90,6 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
     let cancel = AtomicBool::new(false);
     // The steps go round while this is set; it is cleared once every step is idle.
     let going = AtomicBool::new(true);
-    // Set while the fine pass of the transcription has anything left: the run does not end before.
-    let fine = AtomicBool::new(false);
-    let fine = &fine;
     let run = qnc_ingest_import_worker::ImportRun { project_id: &started, lease: &lease, cancel: stops.flag(qnc_stopped_work::IMPORT) };
     let steps: Vec<Step> = plan.stages.iter().flatten().copied().collect();
     let begun: Vec<AtomicBool> = steps.iter().map(|_| AtomicBool::new(false)).collect();
@@ -107,10 +104,11 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
     // vrijeme"): each step's share of its work done is kept level, the one behind gets the
     // processor's threads. The copy is not conducted: it reads the card and feeds them all.
     let cores = std::thread::available_parallelism().map_or(4, std::num::NonZeroUsize::get);
+    let language = snapshot.settings.speech_language().unwrap_or_default();
     // The transcription's places are its programs (the AI catalog: how many and their threads).
     // With the graphics card's engine too, its program is one place more (it costs the processor
     // little; a place costs the threads of the processor's programs).
-    let (programs, program_threads) = qnc_ai_catalog::installed_fast_transcribers().map_or((1, 4), |engines| {
+    let (programs, program_threads) = qnc_ai_catalog::installed_transcribers_in(&language).map_or((1, 4), |engines| {
         let programs = engines.iter().map(|engine| engine.parallel.max(1) as usize).sum();
         let threads = engines.iter().filter(|engine| engine.backend == "cpu").map(|engine| engine.threads.max(1) as usize).max().unwrap_or(1);
         (programs, threads)
@@ -182,7 +180,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
         Some(0) | None => true,
         Some(stage) => plan.stages[stage - 1].iter().all(|before| begun[at(*before)].load(Relaxed)),
     };
-    let hear_programs = qnc_ai_catalog::installed_fast_transcribers().map_or(1, |engines| engines.iter().map(|engine| engine.parallel.max(1) as usize).sum::<usize>()).max(1);
+    let hear_programs = qnc_ai_catalog::installed_places_in(&language);
     let stuck_records = std::sync::Mutex::new(std::collections::BTreeSet::<String>::new());
     let failure = std::sync::Mutex::new(None::<String>);
     let result = std::thread::scope(|scope| {
@@ -311,7 +309,7 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                 // the watch left, the copy went on and the user's stop was never read).
                 {
                     let rounds = rounds.lock().unwrap_or_else(|e| e.into_inner());
-                    let all_idle = *rounds == 0 && steps.iter().enumerate().all(|(i, _)| begun[i].load(Relaxed) && idle[i].load(Relaxed)) && !fine.load(Relaxed);
+                    let all_idle = *rounds == 0 && steps.iter().enumerate().all(|(i, _)| begun[i].load(Relaxed) && idle[i].load(Relaxed));
                     quiet = if all_idle { quiet + 1 } else { 0 };
                     if quiet >= 2 {
                         going.store(false, Relaxed);
@@ -435,15 +433,12 @@ pub(crate) fn run_once(root: &Path) -> Result<bool, String> {
                             // The clips whose wave this run reads are heard from its sound (statements only); the
                             // queue takes the rest once the copy and the waves are done (live 2026-11-19: before
                             // anything was copied the waves looked done and a long clip was heard twice).
-                            // The fine pass once the copy, the waves and the filmstrips are done: beside the AI steps.
                             crate::transcribe::run(
                                 root,
                                 going,
                                 stops.flag(qnc_stopped_work::TRANSCRIPTS),
                                 idle,
                                 &|| !not_done(Step::Import) && !not_done(Step::Waves),
-                                &|| ![Step::Import, Step::Waves, Step::Filmstrips].into_iter().any(not_done),
-                                fine,
                             );
                             idle.store(true, Relaxed);
                             return;

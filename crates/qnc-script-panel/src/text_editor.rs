@@ -96,7 +96,7 @@ pub(crate) fn show(
         }
     }
     if edited != said {
-        ui.label(egui::RichText::new(qnc_ui_text::text("script.text_edit_hint")).color(theme.text_muted).size(theme.font_ui - 1.0));
+        ui.label(qnc_ui_kit::small(qnc_ui_text::text("script.text_edit_hint")));
     } else if output.response.hovered() {
         output.response.on_hover_text(qnc_ui_text::text("script.word_hint"));
     }

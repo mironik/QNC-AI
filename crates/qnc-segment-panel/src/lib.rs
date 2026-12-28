@@ -40,9 +40,10 @@ fn style_row_gap() -> f32 {
 fn style_bottom_gap() -> f32 {
     qnc_style::size("segments.bottom_gap")
 }
-/// Above the program row: the separator, the bar and the gap under it.
-fn style_playlist_bar_h() -> f32 {
-    18.0 + bar::style_compact_ctrl_h()
+/// Above the program row: the separator, the bar and the gap under it, with the room between them.
+fn style_playlist_bar_h(ui: &egui::Ui) -> f32 {
+    let separator = 6.0;
+    separator + 2.0 * ui.spacing().item_spacing.y + qnc_style::size("space.hair") + bar::style_compact_ctrl_h()
 }
 fn style_header_label_size() -> f32 {
     qnc_style::size("segments.header_label_size")
@@ -152,6 +153,8 @@ fn show_panel(
         egui::Stroke::new(qnc_style::size("line.thin"), style.border),
         egui::StrokeKind::Inside,
     );
+    // Nothing is painted outside what the form shows of the panel (a panel scrolled away).
+    let seen = ui.clip_rect();
     let content_rect = panel_rect.shrink(style_panel_margin());
     let mut command = None;
     if !content_rect.is_positive() {
@@ -162,18 +165,18 @@ fn show_panel(
             .max_rect(content_rect)
             .layout(egui::Layout::top_down(egui::Align::Min)),
         |ui| {
-            ui.set_clip_rect(content_rect);
+            ui.set_clip_rect(content_rect.intersect(seen));
             header(ui, segments, style);
             ui.add_space(qnc_style::size("space.normal"));
             if segments.is_empty() {
                 // The bar (level meter, NORM) stays at the bottom without segments too (user
                 // 2026-10-29: the meter vanished in a story without segments).
                 let body = ui.available_rect_before_wrap().intersect(content_rect);
-                let bar_top = body.bottom() - style_playlist_bar_h().min(body.height());
+                let bar_top = body.bottom() - style_playlist_bar_h(ui).min(body.height());
                 ui.scope_builder(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(body.left_top(), egui::pos2(body.right(), bar_top))), |ui| {
                     ui.vertical_centered(|ui| {
                         ui.add_space(ui.available_height() * 0.35);
-                        ui.label(RichText::new(qnc_ui_text::text("story.ui.no_segments")).color(style.muted));
+                        ui.label(qnc_ui_kit::muted(qnc_ui_text::text("story.ui.no_segments")));
                     });
                 });
                 ui.scope_builder(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(body.left(), bar_top), body.max)), |ui| {
@@ -186,7 +189,7 @@ fn show_panel(
             let body = ui.available_rect_before_wrap().intersect(content_rect);
             // The bar and a whole program row, its A2 band included (user 2026-10-15).
             let overview = TimelineMetrics::default().outer_height(layers(segments.video_compact), AudioLane::None);
-            let playlist_top = body.bottom() - (style_playlist_bar_h() + overview).min(body.height());
+            let playlist_top = body.bottom() - (style_playlist_bar_h(ui) + overview).min(body.height());
             let stack_bottom = (playlist_top - style_bottom_gap()).max(body.top());
             // The rows' scroll bar fills the panel's right margin (user 2026-10-17): the rows
             // keep their width.
@@ -194,7 +197,7 @@ fn show_panel(
             let playlist =
                 egui::Rect::from_min_max(egui::pos2(body.left(), playlist_top), body.max);
             ui.scope_builder(egui::UiBuilder::new().max_rect(stack), |ui| {
-                ui.set_clip_rect(stack);
+                ui.set_clip_rect(stack.intersect(seen));
                 // The wheel over a Wrap row moves its playhead (user 2026-10-16), so the rows
                 // scroll by a solid bar as wide as the panel's right margin, always shown and
                 // easy to see (user 2026-10-17): the wheel over it or a drag of it.
@@ -231,7 +234,7 @@ fn show_panel(
                     });
             });
             ui.scope_builder(egui::UiBuilder::new().max_rect(playlist), |ui| {
-                ui.set_clip_rect(playlist);
+                ui.set_clip_rect(playlist.intersect(seen));
                 ui.separator();
                 command = command.take().or(bar::show(ui, segments, timeline_theme));
                 ui.add_space(qnc_style::size("space.hair"));

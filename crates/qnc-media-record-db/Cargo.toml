@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+qnc-guest = { workspace = true }
 qnc-ui-text = { workspace = true }
 qnc-media-records.workspace = true
 qnc-json-transport.workspace = true

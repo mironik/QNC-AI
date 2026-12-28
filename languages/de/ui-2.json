@@ -168,7 +168,7 @@
     "transcript.empty": "Noch kein Transkript dieses Clips: Clips im Media Pool markieren (oder IN/OUT dieses Clips setzen, ohne sie gilt der ganze Clip) und auf Transkribieren drücken.",
     "transcript.no_clip": "Wählen Sie einen Clip im Media Pool.",
     "ma.transcribe": "Transkribieren",
-    "ma.transcribe_repass": "Nochmals (HR)",
+    "ma.transcribe_repass": "Nochmals",
     "ma_script.media": "Media Pool und Player",
     "ma_script.media_title": "Media Pool, Player und Quell-Timeline",
     "writer.untitled": "Story ohne Arbeitstitel",

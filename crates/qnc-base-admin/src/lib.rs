@@ -92,10 +92,26 @@ impl Delete {
     }
 }
 
+/// Deletes the base; one that cannot be deleted stays whole and no longer says it closes (user
+/// 2026-12-27: a delete left half done held the card of that base back for good).
 fn delete(root: &Path, base: &IngestBase) -> Result<(), String> {
+    let result = forget(root, base);
+    if result.is_err() && !gone(root, base) {
+        if let Err(error) = qnc_ingest_base::clear_closing(root, &base.id) {
+            log(format!("base still marked closing {}: {error}", base.label()));
+        }
+    }
+    result
+}
+
+fn gone(root: &Path, base: &IngestBase) -> bool {
+    qnc_ingest_base::by_id(root, &base.id).is_err_and(|error| error.starts_with("no Ingest base"))
+}
+
+fn forget(root: &Path, base: &IngestBase) -> Result<(), String> {
     // A base deleted meanwhile (its ingest window deleted it the same moment, 2026-11-22: the
     // administration then said "NoOwner") is deleted: nothing to refuse.
-    if qnc_ingest_base::by_id(root, &base.id).is_err_and(|error| error.starts_with("no Ingest base")) {
+    if gone(root, base) {
         log(format!("base {} was deleted already", base.label()));
         return Ok(());
     }
@@ -117,6 +133,10 @@ fn delete(root: &Path, base: &IngestBase) -> Result<(), String> {
     let mut result = Err(String::new());
     for _ in 0..60 {
         result = qnc_ingest_base::forget(root, &base.id);
+        // Another program may have finished it meanwhile.
+        if result.is_err() && gone(root, base) {
+            result = Ok(());
+        }
         if result.is_ok() {
             break;
         }

@@ -10,11 +10,10 @@ eframe = { workspace = true }
 qnc-action-event = { workspace = true }
 qnc-ai-open = { workspace = true }
 qnc-base-search-view = { workspace = true }
-qnc-desktop-theme = { workspace = true }
+qnc-ui-kit = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
 qnc-wizard-text = { workspace = true }
 qnc-work-info = { workspace = true }
 qnc-form-look = { workspace = true }
-
-[dev-dependencies]
+serde = { workspace = true }
 serde_json = { workspace = true }

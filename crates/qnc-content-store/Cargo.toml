@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC project content database store and transport"
 
 [dependencies]
+qnc-guest = { workspace = true }
 qnc-ui-text = { workspace = true }
 qnc-write-lease = { workspace = true }
 qnc-import-fit = { workspace = true }

@@ -1,11 +1,42 @@
-use eframe::egui::{self, Button, Color32, CornerRadius, RichText, Stroke, Vec2};
+use eframe::egui;
 
-mod chrome_button;
+mod bar;
+mod block;
+mod button;
+mod clip;
+mod common;
+mod dialog;
+mod feedback;
+mod field_row;
+mod header;
+mod number;
 mod option_columns;
+mod progress;
 mod raster;
+mod speech;
+mod surface;
+mod table;
 mod text_field;
+mod track;
 mod two_way_switch;
-pub use chrome_button::{chrome_button, fill_block, on_dark, check_box, framed_button, look_button, press_feedback, sized_button, small_button, strong_button, ButtonLook, ChromeButtonStyle, PRESS_FEEDBACK_KEY};
+mod window;
+mod words;
+pub use bar::*;
+pub use block::{key, message, tag, text_block, timecode};
+pub use number::{slider, stepper};
+pub use table::{table_head, table_row, tree_row};
+pub use clip::{clip_card, clip_width, picture, Clip, ClipPress, Dot};
+pub use speech::speech;
+pub use track::{axis, meters, AxisMark, AxisPress, Change, MarkKind, Part, Track};
+pub use button::{button, button_in, danger_button, even_buttons, filled_button, main_button, small_button};
+pub use feedback::{check_box, fill_block, on_dark, press_feedback, PRESS_FEEDBACK_KEY};
+pub use field_row::{field_row, field_row_height, field_row_with_buttons};
+pub use header::{header_name, header_online, header_steps, header_work, menu_times, MenuTime, Step};
+pub use surface::{card_frame, list_row, menu, panel_frame, rule, tab};
+pub use progress::{chip, paint_progress, progress, progress_row};
+pub use window::*;
+pub use words::{done, error, heading, muted, plain, small, title, words};
+pub use dialog::{answer_row, dialog_frame, dialog_shade, dialog_title};
 pub use option_columns::*;
 pub use raster::{paint_rgba_image, paint_rgba_image_filled};
 pub use raster::paint_stream_frame;
@@ -29,43 +60,6 @@ pub fn style_standard_action_button_gap() -> f32 {
     qnc_style::size("buttons.standard_action_button_gap")
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FormActionBarStyle {
-    pub text: Color32,
-    pub primary_text: Color32,
-    pub primary_fill: Color32,
-    pub border: Color32,
-    pub font_size: f32,
-    pub height: f32,
-    pub button_width: f32,
-    pub gap: f32,
-    pub right_margin: f32,
-}
-
-impl FormActionBarStyle {
-    pub fn new(
-        text: Color32,
-        primary_fill: Color32,
-        border: Color32,
-        font_size: f32,
-        height: f32,
-    ) -> Self {
-        // On the dark desktop the main button is never light (`on_dark`).
-        let (primary_fill, primary_text, _) = on_dark(primary_fill, Color32::WHITE);
-        Self {
-            text,
-            primary_text,
-            primary_fill,
-            border,
-            font_size,
-            height,
-            button_width: style_standard_action_button_width(),
-            gap: style_standard_action_button_gap(),
-            right_margin: style_standard_action_button_gap(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FormActionBarResponse {
     pub confirm_clicked: bool,
@@ -75,80 +69,11 @@ pub struct FormActionBarResponse {
     pub cancel_rect: Option<egui::Rect>,
 }
 
-pub fn show_form_action_bar(
-    ui: &mut egui::Ui,
-    style: &FormActionBarStyle,
-    confirm_label: &str,
-    confirm_enabled: bool,
-    cancel_label: &str,
-) -> FormActionBarResponse {
-    let mut response = FormActionBarResponse::default();
-    ui.allocate_ui_with_layout(
-        Vec2::new(ui.available_width(), style.height),
-        egui::Layout::right_to_left(egui::Align::Center),
-        |ui| {
-            ui.spacing_mut().item_spacing.x = style.gap;
-            ui.add_space(style.right_margin);
-            let confirm = primary_button(ui, style, confirm_label, confirm_enabled);
-            (response.confirm_clicked, response.confirm_rect) = (confirm.clicked(), Some(confirm.rect));
-            let cancel = action_button(ui, style, cancel_label);
-            (response.cancel_clicked, response.cancel_rect) = (cancel.clicked(), Some(cancel.rect));
-        },
-    );
-    response
+/// The one bar that confirms or cancels (a browser of folders, a sheet): the row of answers, the same everywhere.
+pub fn show_form_action_bar(ui: &mut egui::Ui, confirm: &str, enabled: bool, cancel: &str) -> FormActionBarResponse {
+    answer_row(ui, |ui| {
+        let (yes, no) = (main_button(ui, confirm, enabled), button(ui, cancel, true, false));
+        FormActionBarResponse { confirm_clicked: yes.clicked(), cancel_clicked: no.clicked(), confirm_rect: Some(yes.rect), cancel_rect: Some(no.rect) }
+    })
 }
 
-fn primary_button(
-    ui: &mut egui::Ui,
-    style: &FormActionBarStyle,
-    label: &str,
-    enabled: bool,
-) -> egui::Response {
-    ui.add_enabled(
-        enabled,
-        Button::new(
-            RichText::new(label)
-                .color(style.primary_text)
-                .strong()
-                .size(style.font_size),
-        )
-        .fill(style.primary_fill)
-        .stroke(Stroke::new(0.0, Color32::TRANSPARENT))
-        .corner_radius(CornerRadius::same(0))
-        .min_size(action_button_size(style)),
-    )
-}
-
-fn action_button(ui: &mut egui::Ui, style: &FormActionBarStyle, label: &str) -> egui::Response {
-    ui.add(
-        Button::new(RichText::new(label).color(style.text).size(style.font_size))
-            .fill(Color32::TRANSPARENT)
-            .stroke(Stroke::new(qnc_style::size("line.thin"), style.border))
-            .corner_radius(CornerRadius::same(0))
-            .min_size(action_button_size(style)),
-    )
-}
-
-fn action_button_size(style: &FormActionBarStyle) -> Vec2 {
-    Vec2::new(style.button_width, style.height)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn standard_action_buttons_have_equal_width() {
-        let style = FormActionBarStyle::new(
-            Color32::WHITE,
-            Color32::from_rgb(1, 2, 3),
-            Color32::from_rgb(4, 5, 6),
-            14.0,
-            30.0,
-        );
-
-        assert_eq!(style.button_width, style_standard_action_button_width());
-        assert_eq!(style.gap, style_standard_action_button_gap());
-    }
-
-}

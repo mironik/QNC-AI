@@ -1,0 +1,10 @@
+[package]
+name = "qnc-guest"
+version.workspace = true
+edition.workspace = true
+description = "The guest only reads: what every block that writes asks before it does"
+
+[dependencies]
+qnc-dev-diagnostics = { workspace = true }
+qnc-ui-text = { workspace = true }
+qnc-user-settings = { workspace = true }

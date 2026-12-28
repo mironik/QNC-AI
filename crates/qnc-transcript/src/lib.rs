@@ -32,8 +32,8 @@ pub const TRANSCRIBE: &str = "transcribe_marks";
 /// Fast (on the processor) or Quality (the best engine) for what is queued next.
 pub const FAST: &str = "transcribe_fast";
 pub const BEST: &str = "transcribe_best";
-/// The shown clip's IN/OUT heard again with the best engine of this computer (user 2026-11-07:
-/// "a second pass of a chosen part with wav2vec2"); the new text replaces what was said there.
+/// The shown clip's IN/OUT heard again by the engine of the language, only when the user asks
+/// (2026-12-27); the new text replaces what was said there.
 pub const REPASS: &str = "transcribe_repass";
 /// A clip's tick in the pool (target: the clip).
 pub const MARK: &str = "transcribe_mark";
@@ -55,8 +55,6 @@ pub const DELETE_QUOTE: &str = "transcript_delete_quote";
 pub const FORGET_CLIP: &str = "transcript_forget_clip";
 /// The panel the transcript is shown on.
 pub const PANEL: &str = "transcript";
-/// The least part the fine pass asks of the Croatian model (frames).
-const LEAST_PLAYED: u64 = 25;
 /// How often the queue is read again.
 const QUEUE_EVERY: Duration = Duration::from_secs(1);
 
@@ -179,7 +177,7 @@ fn said_between(lines: &[Line], from: u64, to: u64) -> String {
 }
 
 /// The queue, the statements and the transcribed clips, read together.
-type QueueRead = (Vec<Queued>, Vec<Quote>, Vec<String>, Vec<qnc_transcript_db::Span>);
+type QueueRead = (Vec<Queued>, Vec<Quote>, Vec<String>);
 
 /// Whether something of the queue still waits or runs.
 fn pending(queue: &[Queued]) -> bool {
@@ -206,7 +204,6 @@ pub struct Transcript {
     running: Option<Running>,
     queue: Vec<Queued>,
     /// The range and the engine of every kept transcript, as last read with the queue.
-    spans: Vec<qnc_transcript_db::Span>,
     queue_read: Option<mpsc::Receiver<Result<QueueRead, String>>>,
     /// A clip and IN/OUT to open on the source timeline (a statement chosen).
     source_request: Option<(String, u64, u64)>,
@@ -224,8 +221,6 @@ pub struct Transcript {
     built: Option<(u64, u64, Option<String>)>,
     /// The streaming of what the source timeline plays.
     stream: qnc_stream_transcript::StreamTranscript,
-    /// What the name of the Croatian engine's model is (its transcripts are the fine pass), once.
-    fine_mark: Option<Option<String>>,
 }
 
 impl Default for Transcript {
@@ -237,7 +232,6 @@ impl Default for Transcript {
             runner: QueueRunner::new(),
             running: None,
             queue: Vec::new(),
-            spans: Vec::new(),
             queue_read: None,
             source_request: None,
             queue_at: None,
@@ -247,7 +241,6 @@ impl Default for Transcript {
             rev: 0,
             built: None,
             stream: Default::default(),
-            fine_mark: None,
         }
     }
 }
@@ -413,8 +406,8 @@ impl Transcript {
         true
     }
 
-    /// The shown clip's IN/OUT queued again with the best engine (the Croatian wav2vec2 model,
-    /// so only for a Croatian project); the transcript saved for it replaces what was there.
+    /// The shown clip's IN/OUT queued again for the engine of the language; the transcript saved
+    /// for it replaces what was there.
     fn repass(&mut self, preview: &SourcePreview, timeline: &TimelineProjection) -> bool {
         let Some(target) = preview.project_target().cloned() else {
             self.view.message = qnc_ui_text::text("transcribe.choose_clip").into();
@@ -425,68 +418,19 @@ impl Transcript {
             self.view.message = qnc_ui_text::text("transcribe.off_in_project").into();
             return true;
         }
-        if !settings.as_ref().is_some_and(|settings| settings.speech_language().is_ok_and(|language| language == "hr")) {
-            self.view.message = qnc_ui_text::text("transcribe.repass_croatian").into();
-            return true;
-        }
         let (Some(clip_id), Some((from_frame, to_frame))) = (preview.view().clip_id.clone(), timeline.visible_source_marks()) else {
             self.view.message = qnc_ui_text::text("transcribe.repass_marks").into();
             return true;
         };
-        // What the Croatian model has heard already (the ingest's fine pass, or the form's) is not
-        // heard again (user 2026-11-30): the correction is there before the user needs it.
-        // Without a fine engine (one engine hears the language alone) nothing is heard again.
-        if self.fine_mark().is_none_or(|mark| qnc_transcript_db::heard_by(&self.spans, &clip_id, &mark, from_frame, to_frame)) {
-            return true;
-        }
         self.queue_repass(target, clip_id, from_frame, to_frame);
         true
     }
 
-    /// `[from_frame, to_frame)` of `clip_id` queued with the best engine, quietly (user
+    /// `[from_frame, to_frame)` of `clip_id` queued to be heard again, quietly (user
     /// 2026-11-08: the panel does not change for a repass, nothing is said).
     fn queue_repass(&mut self, target: ProjectDbTarget, clip_id: String, from_frame: u64, to_frame: u64) {
         let queued = Queued { clip_id, from_frame, to_frame, quality: QueueQuality::Best, state: QueueState::Waiting, error: String::new(), took_ms: 0 };
         self.ask(target, Box::new(move |target| qnc_transcript_db::enqueue(target, vec![queued])));
-    }
-
-    /// The name of the fine (Croatian) model of this computer, read once.
-    fn fine_mark(&mut self) -> Option<String> {
-        self.fine_mark
-            .get_or_insert_with(|| {
-                // Croatian heard by one engine alone has no fine pass (user 2026-11-30).
-                if !matches!(qnc_ai_catalog::installed_language_transcriber("hr"), Ok(None)) {
-                    return None;
-                }
-                qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()))
-            })
-            .clone()
-    }
-
-    /// The fine pass (user 2026-11-16: "isti proces bi trebao nakon grubog prepisa s Parakeetom;
-    /// ako ništa ne radi treba također raditi u pozadini; kad klikne na poster također može u
-    /// pozadini odmah krenuti"): once nothing waits in the queue, the next part of a clip that only
-    /// the rough engine heard is asked of the Croatian model, the clip on the preview (the poster
-    /// clicked) first. The queue's runner gives way to the player, so it works while the user does
-    /// not. A part whose repass failed is not asked again. Only in a Croatian project with the
-    /// transcription on. Nothing is said.
-    fn fine_pass(&mut self, preview: &SourcePreview, spans: &[qnc_transcript_db::Span]) {
-        if pending(&self.queue) || self.asking.is_some() || !self.asks.is_empty() {
-            return;
-        }
-        let settings = preview.still_locator().map(|locator| locator.settings().clone());
-        let croatian = settings.as_ref().is_some_and(|settings| {
-            settings.ai_feature(qnc_ai_features::TRANSCRIPTION).unwrap_or(false) && settings.speech_language().is_ok_and(|language| language == "hr")
-        });
-        let Some(target) = preview.project_target().cloned().filter(|_| croatian) else { return };
-        let Some(mark) = self.fine_mark() else { return };
-        let failed = |clip: &str, from: u64, to: u64| self.queue.iter().any(|q| q.quality == QueueQuality::Best && q.state == QueueState::Failed && q.clip_id == clip && q.from_frame < to && from < q.to_frame);
-        let left: Vec<_> = qnc_transcript_db::not_heard_by(spans, &mark, LEAST_PLAYED).into_iter().filter(|(clip, from, to)| !failed(clip, *from, *to)).collect();
-        let shown = preview.view().clip_id.clone();
-        let next = left.iter().find(|(clip, _, _)| Some(clip) == shown.as_ref()).or(left.first()).cloned();
-        if let Some((clip, from, to)) = next {
-            self.queue_repass(target, clip, from, to);
-        }
     }
 
     /// While the source timeline plays, what it plays is transcribed as it goes (user 2026-11-16:
@@ -559,7 +503,7 @@ impl Transcript {
             (Some(from), Some(to)) if to > from => Some((from, to)),
             _ => None,
         };
-        // A repass (the Croatian model, Best) runs in the background and goes to the database only
+        // A part heard again (Best) runs in the background and goes to the database only
         // (user 2026-11-08): its row is not in the panel's list, which would move the text below.
         self.view.queue = self.queue.iter().filter(|q| q.quality != QueueQuality::Best).map(|q| self.queue_row(q)).collect();
         let kept = clip_id.as_deref().and_then(|clip| transcripts.of(clip)).map(|kept| kept.as_slice()).unwrap_or_default();
@@ -654,7 +598,7 @@ impl Transcript {
             match done.try_recv() {
                 Ok(read) => {
                     match read {
-                        Ok((queue, quotes, transcribed, spans)) => {
+                        Ok((queue, quotes, transcribed)) => {
                             // All that was asked is transcribed (user 2026-10-28): its list goes
                             // and the Transcript tab opens; failed entries stay, with why.
                             let finished = pending(&self.queue) && !pending(&queue) && queue.iter().any(|q| q.state == QueueState::Done);
@@ -664,14 +608,12 @@ impl Transcript {
                                 self.view.transcribed = Arc::new(transcribed.into_iter().collect());
                             }
                             if finished {
-                                // A repass alone (the Croatian model, Best) is written to the
+                                // A part heard again alone (Best) is written to the
                                 // database only: the form does not move to the Transcript tab
                                 // (user 2026-11-08).
                                 self.view.all_done |= self.queue.iter().any(|q| q.state == QueueState::Done && q.quality == QueueQuality::Fast);
                                 self.write(preview, qnc_transcript_db::clear_done);
                             }
-                            self.fine_pass(preview, &spans);
-                            self.spans = spans;
                         }
                         Err(error) => self.view.message = error,
                     }
@@ -685,7 +627,7 @@ impl Transcript {
         }
         let (send, done) = mpsc::channel();
         let target = project.clone();
-        if std::thread::Builder::new().name("qnc-transcript-queue-read".into()).spawn(move || _ = send.send(qnc_transcript_db::read_queue(&target).and_then(|queue| Ok((queue, qnc_transcript_db::read_quotes(&target)?, qnc_transcript_db::read_spoken(&target)?, qnc_transcript_db::read_spans(&target)?))))).is_ok() {
+        if std::thread::Builder::new().name("qnc-transcript-queue-read".into()).spawn(move || _ = send.send(qnc_transcript_db::read_queue(&target).and_then(|queue| Ok((queue, qnc_transcript_db::read_quotes(&target)?, qnc_transcript_db::read_spoken(&target)?))))).is_ok() {
             self.queue_read = Some(done);
             self.queue_at = Some(Instant::now());
         }

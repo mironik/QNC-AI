@@ -3,7 +3,7 @@
 //! excluded segment stays listed greyed where it was with Uključi and Izbriši
 //! (user rule 2026-09-25) and cannot be picked.
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, Color32};
 use qnc_action_event::ActionEvent;
 use qnc_program_view::SegmentsView;
 use qnc_timeline::TimelineTheme;
@@ -47,13 +47,13 @@ pub fn show_segment_list(
                             } else {
                                 theme.muted
                             };
-                            let kind = RichText::new(row.kind.label()).color(kind_color);
+                            let kind = qnc_ui_kit::words(row.kind.label(), kind_color);
                             ui.label(kind.strong());
-                            ui.label(RichText::new(&row.segment_id).color(theme.text).small());
-                            let duration = RichText::new(&row.duration_label).color(theme.muted);
+                            ui.label(qnc_ui_kit::plain(&row.segment_id).small());
+                            let duration = qnc_ui_kit::muted(&row.duration_label);
                             ui.label(duration.small());
                             if !row.active {
-                                ui.label(RichText::new(qnc_ui_text::text("story.ui.excluded")).color(theme.muted).small());
+                                ui.label(qnc_ui_kit::muted(qnc_ui_text::text("story.ui.excluded")).small());
                             }
                             if row.selected || !row.active {
                                 let layout = egui::Layout::right_to_left(egui::Align::Center);

@@ -78,6 +78,9 @@ impl CardOut {
     pub fn over(&mut self) -> bool {
         if let Some(result) = self.answer.as_ref().and_then(|answer| answer.try_recv().ok()) {
             crate::log(format!("ai-card-ingest card eject: {result:?}"));
+            if let (Err(_), Some(serial)) = (&result, &self.serial) {
+                qnc_tray::Signal::fire(&qnc_card_eject::stays_signal(serial));
+            }
             self.said = Some(result);
             self.answer = None;
         }

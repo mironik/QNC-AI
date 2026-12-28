@@ -34,9 +34,6 @@ fn style_transport_gap() -> f32 {
 fn style_transport_controls_w() -> f32 {
     style_transport_btn_w() * 7.0 + style_transport_gap() * 6.0
 }
-fn style_font_ui() -> f32 {
-    qnc_style::size("segments.font_ui")
-}
 
 /// The middle buttons (previous/next segment, slot, marker, program start) are hidden
 /// (user 2026-10-16: hidden, not deleted). The level meter with NORM that stood in their
@@ -124,16 +121,16 @@ pub(crate) fn show(
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = style_edit_action_gap();
-                ui.spacing_mut().button_padding = Vec2::new(6.0, 1.0);
-                if clicked(action_button(ui, qnc_ui_text::text("story.ui.m_marker"), true, theme)) {
+                ui.spacing_mut().button_padding = Vec2::new(qnc_style::size("controls.chrome_pad_x"), qnc_style::size("controls.chrome_pad_y"));
+                if clicked(action_button(ui, qnc_ui_text::text("story.ui.m_marker"), true)) {
                     command = Some("add_marker"); // the M key
                 }
                 let quick = segments.quick_cover_slot().is_ok();
-                if clicked(flash_button(ui, qnc_ui_text::text("story.ui.cover_slot"), quick, flashing(ui, segments, false), theme)) {
+                if clicked(flash_button(ui, qnc_ui_text::text("story.ui.cover_slot"), quick, flashing(ui, segments, false))) {
                     command = Some("quick_overwrite_cover"); // the B key
                 }
                 let overwrite = segments.overwrite_cover_slot().is_ok();
-                if clicked(flash_button(ui, qnc_ui_text::text("story.ui.overwrite"), overwrite, flashing(ui, segments, true), theme)) {
+                if clicked(flash_button(ui, qnc_ui_text::text("story.ui.overwrite"), overwrite, flashing(ui, segments, true))) {
                     command = Some("overwrite_cover"); // the Overwrite key
                 }
             },
@@ -148,11 +145,11 @@ pub(crate) fn show(
             right,
             egui::Layout::right_to_left(egui::Align::Center),
             |ui| {
-                ui.spacing_mut().button_padding = Vec2::new(6.0, 1.0);
+                ui.spacing_mut().button_padding = Vec2::new(qnc_style::size("controls.chrome_pad_x"), qnc_style::size("controls.chrome_pad_y"));
                 // Export of the story (user 2026-10-08: moved here from under the monitor, where
                 // Sync/B-roll was; that went to the source dock as a switch with Pokrivalice).
                 // It opens the box of the project's export settings (user 2026-10-24).
-                if clicked(action_button(ui, qnc_ui_text::text("story.export_hires"), !segments.is_empty(), theme)) {
+                if clicked(action_button(ui, qnc_ui_text::text("story.export_hires"), !segments.is_empty())) {
                     command = Some("export_open");
                 }
                 // Right to left: Redo, then Undo, left of Export HI-res.
@@ -164,7 +161,7 @@ pub(crate) fn show(
                     (qnc_ui_text::text("story.ui.undo_selected"), "undo_selected"),
                 ] {
                     let enabled = segments.action_enabled(target);
-                    if clicked(action_button(ui, label, enabled, theme)) {
+                    if clicked(action_button(ui, label, enabled)) {
                         command = Some(target);
                     }
                 }
@@ -202,30 +199,18 @@ fn flashing(ui: &egui::Ui, segments: &SegmentsView, overwrite: bool) -> bool {
 }
 
 /// An action button lit with the focus colour while `flash`.
-fn flash_button(ui: &mut egui::Ui, label: &str, enabled: bool, flash: bool, theme: TimelineTheme) -> egui::Response {
-    if !flash {
-        return action_button(ui, label, enabled, theme);
-    }
-    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, theme.focus, theme.focus, style_font_ui(), 0.0))
+fn flash_button(ui: &mut egui::Ui, label: &str, enabled: bool, flash: bool) -> egui::Response {
+    qnc_ui_kit::button(ui, label, enabled, flash)
 }
 
-fn action_button(
-    ui: &mut egui::Ui,
-    label: &str,
-    enabled: bool,
-    theme: TimelineTheme,
-) -> egui::Response {
-    qnc_ui_kit::look_button(ui, label, enabled, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, style_font_ui(), 0.0))
-}
-
-/// The look of a button of the bar (gui-kit, C15): the bar's text, its fill and border, rounded.
-fn bar_look(theme: TimelineTheme, fill: egui::Color32, border: egui::Color32, font: f32, width: f32) -> qnc_ui_kit::ButtonLook {
-    qnc_ui_kit::ButtonLook { text: theme.text, fill, border: Some(border), font_size: Some(font), strong: false, square: false, min_size: Vec2::new(width, style_compact_ctrl_h()) }
+fn action_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
+    qnc_ui_kit::button(ui, label, enabled, false)
 }
 
 /// Icon button; an empty icon paints the small slot rectangle of v5.
 fn icon_button(ui: &mut egui::Ui, icon: &str, hint: &str, theme: TimelineTheme) -> egui::Response {
-    let response = qnc_ui_kit::look_button(ui, icon, true, bar_look(theme, egui::Color32::TRANSPARENT, theme.border, 18.0, style_transport_btn_w()));
+    qnc_ui_kit::even_buttons(ui, style_transport_btn_w());
+    let response = qnc_ui_kit::button(ui, icon, true, false);
     if icon.is_empty() && ui.is_rect_visible(response.rect) {
         let color = if response.hovered() {
             theme.text
@@ -236,7 +221,7 @@ fn icon_button(ui: &mut egui::Ui, icon: &str, hint: &str, theme: TimelineTheme) 
         ui.painter().rect_stroke(
             slot,
             0.0,
-            egui::Stroke::new(1.4, color),
+            egui::Stroke::new(qnc_style::size("line.icon"), color),
             egui::StrokeKind::Inside,
         );
     }

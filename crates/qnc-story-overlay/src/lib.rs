@@ -40,7 +40,7 @@ pub fn show(
             ],
             ..Default::default()
         };
-        return match qnc_choice_box::show(ctx, theme, &choice).as_deref() {
+        return match qnc_choice_box::show(ctx, &choice).as_deref() {
             Some(GO_ON) => Some(Chosen::GoOn),
             Some(NEW) => Some(Chosen::New),
             Some(_) => Some(Chosen::Cancel),

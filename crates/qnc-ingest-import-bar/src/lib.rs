@@ -4,7 +4,7 @@
 //! archive and AI ticks. It paints what the form gives and returns what the user asked; it
 //! knows no catalog, no Select and no database.
 
-use eframe::egui::{Align, Color32, Layout, RichText, Ui};
+use eframe::egui::{Align, Color32, Layout, Ui};
 use qnc_source_timeline_view::HeaderAction;
 
 pub const MODULE_ID: &str = "qnc.module.ingest-import-bar";
@@ -16,7 +16,6 @@ pub struct ImportBarSpec<'a> {
     /// New | All: labels, colours and width of the switch.
     pub filter_labels: [&'a str; 2],
     pub filter_colors: [Color32; 2],
-    pub filter_width: f32,
     /// The import actions right to left (the strong one first).
     pub actions: Vec<HeaderAction<'a>>,
     pub edit_actions: &'a [String],
@@ -58,18 +57,16 @@ pub fn show(
     let (mut asked, mut status_width) = (None, 0.0);
     ui.add_space(qnc_style::size("space.wide"));
     if spec.show_import_actions && !now.status.is_empty() {
-        let status = ui.label(RichText::new(now.status).color(theme.text_muted)).on_hover_text(now.detail.0);
+        let status = ui.label(qnc_ui_kit::muted(now.status)).on_hover_text(now.detail.0);
         status_width = status.rect.width() + 2.0 * qnc_style::size("space.wide");
     }
-    if let Some(action) = now.detail.1.and_then(|choice| qnc_choice_box::show(ui.ctx(), theme, choice)) {
+    if let Some(action) = now.detail.1.and_then(|choice| qnc_choice_box::show(ui.ctx(), choice)) {
         asked = Some(ImportBarAction::Action(action));
     }
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.spacing_mut().item_spacing.x = qnc_ui_kit::style_standard_action_button_gap();
         if spec.show_import_actions {
-            let mut style = qnc_theme_styles::action_bar(theme);
-            style.button_width = spec.filter_width / 2.0;
-            if let Some(index) = qnc_ui_kit::show_two_way_switch(ui, spec.filter_labels, usize::from(now.filter_all), spec.filter_colors, &style) {
+            if let Some(index) = qnc_ui_kit::show_two_way_switch(ui, spec.filter_labels, usize::from(now.filter_all), spec.filter_colors) {
                 asked = Some(ImportBarAction::Filter(index == 1));
             }
             let actions = spec.actions.iter().map(|action| HeaderAction { label: action.label, action_id: action.action_id, strong: action.strong });
@@ -79,10 +76,10 @@ pub fn show(
         }
         if spec.show_edit_actions {
             for label in spec.edit_actions {
-                let _ = qnc_ui_kit::chrome_button(ui, label, false, false, qnc_theme_styles::button(theme));
+                let _ = qnc_ui_kit::button(ui, label, false, false);
             }
         }
-        let tick = |text: &str| RichText::new(text).color(theme.text).size(theme.font_ui);
+        let tick = |text: &str| qnc_ui_kit::plain(text);
         if now.archive_available {
             let mut archive = now.archive;
             if qnc_ui_kit::check_box(ui, &mut archive, tick(spec.archive_label), true).changed() {

@@ -112,19 +112,9 @@ impl Blocks<'_> {
     }
 
     fn delete_questions(&mut self, ctx: &egui::Context) {
-        let t = Theme::from_contract(&self.contracts.shell.colors);
-        let style = qnc_confirm_dialog::DialogStyle {
-            surface: t.surface,
-            border: t.border,
-            text: t.text,
-            muted: t.muted,
-            accent: t.accent,
-            font_size: self.contracts.shell.theme_metrics.font_ui,
-            button_height: self.contracts.shell.theme_metrics.chrome_control_height,
-        };
         if let Some(project) = self.session.delete_candidate.clone() {
             let asked = question("delete_project", &self.contracts.project.texts.delete_project_question, &project.name);
-            match qnc_confirm_dialog::show(ctx, &style, asked) {
+            match qnc_confirm_dialog::show(ctx, asked) {
                 Some(true) => self.intents.push(ProjectIntent::ConfirmDeleteProject),
                 Some(false) => self.intents.push(ProjectIntent::CancelDeleteProject),
                 None => {}
@@ -132,7 +122,7 @@ impl Blocks<'_> {
         }
         if let Some(template) = self.session.delete_template_candidate.clone() {
             let asked = question("delete_template", &self.contracts.project.texts.delete_template_question, &template.name);
-            match qnc_confirm_dialog::show(ctx, &style, asked) {
+            match qnc_confirm_dialog::show(ctx, asked) {
                 Some(true) => self.intents.push(ProjectIntent::ConfirmDeleteTemplate),
                 Some(false) => self.intents.push(ProjectIntent::CancelDeleteTemplate),
                 None => {}

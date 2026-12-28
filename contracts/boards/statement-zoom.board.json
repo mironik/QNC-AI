@@ -1,0 +1,26 @@
+{
+  "board": "statement-zoom",
+  "window": { "title": "zoom.title", "stands": "asking", "width": "settings.window_width", "shuts": { "icon": "close", "code": "zoom_shut" } },
+  "rows": [
+    { "is": "columns", "columns": [
+      [ { "is": "picture", "value": "picture", "hint": "resources.no_picture", "over": "time_in", "code": "zoom_in", "taken": "in_taken", "lit": "in_taken" }, { "is": "words", "text": "story.still.in_first", "tone": "muted" } ],
+      [ { "is": "picture", "value": "picture", "hint": "resources.no_picture", "over": "time", "code": "zoom_player", "lit": "player_on" }, { "is": "words", "text": "zoom.player", "tone": "muted" } ],
+      [ { "is": "picture", "value": "picture", "hint": "resources.no_picture", "over": "time_out", "code": "zoom_out", "taken": "out_taken", "lit": "out_taken" }, { "is": "words", "text": "story.still.out_last", "tone": "muted" } ]
+    ] },
+    { "is": "axis", "value": "zoom_head", "marks": "zoom_marks", "within": "zoom_within", "tracks": [
+      { "shows": "sound", "value": "zoom_sound_1", "label": "resources.track_sound_1" },
+      { "shows": "words", "value": "zoom_words", "label": "resources.track_words" },
+      { "shows": "sound", "value": "zoom_sound_2", "label": "resources.track_sound_2" }
+    ] },
+    { "is": "space", "size": "space.normal" },
+    { "is": "columns", "columns": [
+      [ { "is": "signs", "items": [
+        { "icon": "back", "code": "step_back" },
+        { "icon": "play", "code": "play", "on": "plays", "hint": "zoom.play" },
+        { "icon": "forth", "code": "step_forth" }
+      ] } ],
+      [ { "is": "timecode", "value": "marked", "label": "source.duration" } ],
+      [ { "is": "answers", "items": [ { "text": "common.save", "code": "zoom_save", "kind": "main", "works": "mark_taken" }, { "text": "common.cancel", "code": "zoom_cancel", "works": "mark_taken" } ] } ]
+    ] }
+  ]
+}

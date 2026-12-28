@@ -6,3 +6,5 @@ description = "QNC-AI public piece: the settings of the user of this computer (u
 
 [dependencies]
 qnc-dev-diagnostics = { workspace = true }
+qnc-workstation-identity = { workspace = true }
+rusqlite = { workspace = true }

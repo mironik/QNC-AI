@@ -87,9 +87,9 @@ pub fn show(ui: &mut Ui, id: Id, rect: Rect, lanes: &[(&str, Option<f32>)], styl
         return;
     }
     let now = ui.input(|input| input.time);
-    let gap = 2.0;
+    let gap = qnc_style::size("level_bar.lane_gap");
     let height = ((rect.height() - gap * (lanes.len() as f32 - 1.0)) / lanes.len() as f32).max(2.0);
-    let label_width = 22.0;
+    let label_width = qnc_style::size("level_bar.label_width");
     let mut moving = false;
     for (index, (label, level)) in lanes.iter().enumerate() {
         let top = rect.top() + index as f32 * (height + gap);
@@ -100,13 +100,13 @@ pub fn show(ui: &mut Ui, id: Id, rect: Rect, lanes: &[(&str, Option<f32>)], styl
         ui.data_mut(|data| data.insert_temp(key, state));
         moving |= state.moves_alone(now);
         ui.painter().text(egui::pos2(row.left(), row.center().y), Align2::LEFT_CENTER, *label, FontId::proportional(qnc_style::size("text.small")), style.text);
-        ui.painter().rect_filled(bar, 1.0, style.background);
+        ui.painter().rect_filled(bar, qnc_style::size("corner.control"), style.background);
         paint_level(ui, bar, state.shown, style.zones);
         if state.peak > FLOOR_DBFS {
             let x = bar.left() + bar.width() * scale(state.peak);
             ui.painter().line_segment([egui::pos2(x, bar.top()), egui::pos2(x, bar.bottom())], Stroke::new(qnc_style::size("line.strong"), colour(state.peak, style.zones)));
         }
-        ui.painter().rect_stroke(bar, 1.0, Stroke::new(qnc_style::size("line.thin"), style.border), StrokeKind::Inside);
+        ui.painter().rect_stroke(bar, qnc_style::size("corner.control"), Stroke::new(qnc_style::size("line.thin"), style.border), StrokeKind::Inside);
     }
     if moving {
         ui.ctx().request_repaint_after(Duration::from_millis(30));

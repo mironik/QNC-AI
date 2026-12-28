@@ -4,7 +4,7 @@
 //! options as catalog actions; the caller runs the chosen one. Passive paint only: the box
 //! decides and remembers nothing and knows no form, card or database.
 
-use eframe::egui::{self, Align2, RichText, ScrollArea, Stroke, Vec2};
+use eframe::egui::{self, Align2, ScrollArea, Vec2};
 
 pub const MODULE_ID: &str = "qnc.module.choice-box";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -21,38 +21,32 @@ pub use qnc_notice::{Choice, ChoiceOption};
 
 /// Shows `choice` in the middle of the screen over everything; the action of the option the
 /// user clicked.
-pub fn show(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice: &Choice) -> Option<String> {
-    show_option(ctx, theme, choice).map(|option| option.action_id)
+pub fn show(ctx: &egui::Context, choice: &Choice) -> Option<String> {
+    show_option(ctx, choice).map(|option| option.action_id)
 }
 
 /// Shows `choice` like `show`; the option the user clicked, with its target.
-pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice: &Choice) -> Option<ChoiceOption> {
+pub fn show_option(ctx: &egui::Context, choice: &Choice) -> Option<ChoiceOption> {
     let mut chosen = None;
     egui::Area::new(egui::Id::new("qnc_choice_box"))
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
-            egui::Frame::NONE
-                .fill(theme.panel)
-                .stroke(Stroke::new(qnc_style::size("line.strong"), theme.focus))
-                .corner_radius(6.0)
-                .inner_margin(16.0)
-                .show(ui, |ui| {
+            qnc_ui_kit::dialog_frame().show(ui, |ui| {
                     ui.set_width(style_width());
-                    ui.label(RichText::new(&choice.title).color(theme.text).size(theme.font_ui + 4.0).strong());
-                    ui.add_space(qnc_style::size("space.normal"));
-                    ui.label(RichText::new(&choice.message).color(theme.text).size(theme.font_ui));
+                    qnc_ui_kit::dialog_title(ui, &choice.title);
+                    ui.label(qnc_ui_kit::plain(&choice.message));
                     if !choice.items.is_empty() {
                         ui.add_space(qnc_style::size("space.small"));
                         ScrollArea::vertical().max_height(style_items_height()).show(ui, |ui| {
                             for item in &choice.items {
-                                ui.label(RichText::new(item).color(theme.text_muted).size(theme.font_ui));
+                                ui.label(qnc_ui_kit::muted(item));
                             }
                         });
                     }
                     if !choice.solution.is_empty() {
                         ui.add_space(qnc_style::size("space.normal"));
-                        ui.label(RichText::new(&choice.solution).color(theme.text).size(theme.font_ui));
+                        ui.label(qnc_ui_kit::plain(&choice.solution));
                     }
                     // The fields the user writes in (user 2026-11-19: the name and the role of who
                     // speaks), kept by the box while it is open (filled in from the question when
@@ -68,9 +62,9 @@ pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice
                     let mut entered = false;
                     for (index, field) in choice.fields.iter().enumerate() {
                         ui.add_space(qnc_style::size("space.normal"));
-                        ui.label(RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui));
+                        ui.label(qnc_ui_kit::muted(&field.label));
                         let id = egui::Id::new(("qnc_choice_box_field", index));
-                        let response = ui.add(qnc_ui_kit::row_field(&mut values[index], style_width(), theme.chrome_control_height).id(id));
+                        let response = ui.add(qnc_ui_kit::row_field(&mut values[index], style_width()).id(id));
                         if index == 0 && !opened {
                             response.request_focus();
                         }
@@ -101,13 +95,14 @@ pub fn show_option(ctx: &egui::Context, theme: &qnc_desktop_theme::Theme, choice
                         chosen = choice.options.iter().find(|option| option.strong).map(with_fields);
                     }
                     ui.add_space(qnc_style::size("space.wider"));
-                    // Many options (the groups of a shot) wrap onto more lines.
-                    ui.horizontal_wrapped(|ui| {
-                        for option in &choice.options {
+                    // The proposed one first, so it stands rightmost; many (the groups of a shot) wrap.
+                    let ordered = choice.options.iter().filter(|option| option.strong).chain(choice.options.iter().filter(|option| !option.strong));
+                    qnc_ui_kit::answer_row(ui, |ui| {
+                        for option in ordered {
                             let clicked = if option.strong {
-                                qnc_ui_kit::strong_button(ui, &option.label, true, theme.accent, theme.chrome_control_height).clicked()
+                                qnc_ui_kit::main_button(ui, &option.label, true).clicked()
                             } else {
-                                qnc_ui_kit::chrome_button(ui, &option.label, true, false, qnc_theme_styles::button(theme)).clicked()
+                                qnc_ui_kit::button(ui, &option.label, true, false).clicked()
                             };
                             if clicked {
                                 chosen = Some(with_fields(option));

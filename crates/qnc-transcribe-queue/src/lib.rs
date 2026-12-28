@@ -107,10 +107,10 @@ fn run(locator: &StillLocator, db: &ProjectDbTarget, cancel: &AtomicBool, send: 
         Ok(None) => return, // another process runs this project's queue
         Err(error) => return log(&format!("transcribe-queue lease: {error}")),
     };
-    // One worker more than the programs of the fast engine (user 2026-11-17: "AI prijepis mora
+    // One worker more than the programs of the language's engine (user 2026-11-17: "AI prijepis mora
     // biti najbrži"): while a program hears one clip, the next worker reads its clip's sound,
     // so the engine never waits for a read (live: 46 s of 193 s went to waiting for the read).
-    let workers = qnc_ai_catalog::installed_fast_transcribers().map_or(1, |engines| engines.iter().map(|engine| engine.parallel.max(1)).sum::<u32>() as usize + 1);
+    let workers = locator.settings().speech_language().map_or(1, |language| qnc_ai_catalog::installed_places_in(&language) + 1);
     let picking = std::sync::Mutex::new(std::collections::BTreeSet::<String>::new());
     std::thread::scope(|scope| {
         for _ in 0..workers {
@@ -225,10 +225,8 @@ fn work(
                 },
                 &mut |progress| {
                     // Every piece heard is kept at once: what is done so far, as a part.
-                    // The fine pass keeps no part and gives way to nobody (audit 2026-11-29 C-K2, user:
-                    // its text is seen only once it is done): its part, saved as fine, cut the rough
-                    // words it is there to correct out of the transcript, and with them their
-                    // punctuation; without a part a request that gave way would start over each time.
+                    // A part the user asked for again keeps none: its text is seen only once it is
+                    // done, and until then the text it replaces stays (audit 2026-11-29 C-K2).
                     let fast = matches!(next.quality, QueueQuality::Fast);
                     if let (Progress::Heard { until, .. }, true) = (progress, fast) {
                         keep_part(db, &next, until, &heard.borrow(), &language);

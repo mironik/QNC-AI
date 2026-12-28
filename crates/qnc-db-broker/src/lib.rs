@@ -88,15 +88,22 @@ pub struct Request {
     pub author: Option<String>,
 }
 
-/// The user and the computer of this process (`user@computer`), read once.
+/// Refuses a write of the guest. An edit (what the journal of the project keeps) asks for the sign-in;
+/// what is written beside the edits (a selection, a lease, a picture) never does.
+fn guest_may(factory: &dyn TableModuleFactory, payload: &Value) -> std::result::Result<(), String> {
+    if !factory.journaled().is_empty() && factory.journals(payload) {
+        let kind = payload.get("kind").and_then(|kind| kind.as_str()).unwrap_or("write");
+        return qnc_guest::may_change(&format!("{} {kind}", factory.id()));
+    }
+    qnc_guest::may_write()
+}
+
+/// The user signed in to QNC and the computer of this process (`user@computer`).
 pub fn local_author() -> String {
-    static AUTHOR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    AUTHOR
-        .get_or_init(|| {
-            let (user, computer) = qnc_workstation_identity::read_user_and_workstation();
-            format!("{}@{}", user.unwrap_or_default(), computer.unwrap_or_default())
-        })
-        .clone()
+    static HERE: std::sync::OnceLock<(Option<String>, Option<String>)> = std::sync::OnceLock::new();
+    let (system, computer) = HERE.get_or_init(qnc_workstation_identity::read_user_and_workstation);
+    let user = qnc_user_settings::user_name().ok().or_else(|| system.clone());
+    format!("{}@{}", user.unwrap_or_default(), computer.as_deref().unwrap_or_default())
 }
 
 #[derive(Debug, Serialize, Deserialize)]

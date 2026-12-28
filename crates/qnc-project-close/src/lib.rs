@@ -192,6 +192,7 @@ pub fn respond(
 }
 
 fn close_local_registry(path: &Path) -> Result<CloseProjectOutcome, String> {
+    qnc_guest::may_write()?;
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,

@@ -1,0 +1,24 @@
+{
+  "board": "register",
+  "window": { "title": "users.register", "stands": "asking", "width": "user_gate.width" },
+  "rows": [
+    { "is": "words", "text": "users.guest_reads", "tone": "muted" },
+    { "is": "field", "value": "name", "label": "users.name" },
+    { "is": "words", "text": "users.role", "tone": "muted" },
+    { "is": "choice", "value": "role", "items": [
+      { "code": "journalist", "text": "users.role.journalist" },
+      { "code": "video_editor", "text": "users.role.video_editor" },
+      { "code": "editor", "text": "users.role.editor" },
+      { "code": "proofreader", "text": "users.role.proofreader" }
+    ] },
+    { "is": "field", "value": "password", "label": "users.password", "hidden": true },
+    { "is": "field", "value": "again", "label": "users.password_again", "hidden": true, "enter": "register" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [
+      { "text": "users.register_do", "code": "register", "kind": "main" },
+      { "text": "common.cancel", "code": "cancel" },
+      { "if": "has_users", "text": "users.back", "code": "back" }
+    ] },
+    { "if": "said", "is": "words", "value": "said", "tone": "error" }
+  ]
+}

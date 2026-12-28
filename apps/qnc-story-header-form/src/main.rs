@@ -42,7 +42,7 @@ impl eframe::App for Form {
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(theme.bg)).show(ctx, |ui| {
             let view = self.header.view();
             if !view.open && !view.saving && !view.message.is_empty() {
-                ui.label(egui::RichText::new(&view.message).color(theme.danger));
+                ui.label(qnc_ui_kit::error(&view.message));
             }
         });
         if let Some(event) = qnc_story_header_view::overlay(ctx, self.header.view(), theme) {

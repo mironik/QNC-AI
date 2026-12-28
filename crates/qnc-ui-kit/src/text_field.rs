@@ -5,24 +5,29 @@
 
 use eframe::egui::{self, Align, TextEdit, Vec2};
 
-/// A field of one line.
-pub fn text_field(text: &mut String) -> TextEdit<'_> {
-    TextEdit::singleline(text)
+/// The space round what is written, the same as in a button and a menu.
+fn margin() -> egui::Margin {
+    egui::Margin::symmetric(qnc_style::size("controls.chrome_pad_x") as i8, qnc_style::size("controls.chrome_pad_y") as i8)
 }
 
-/// A field of one line beside a label: as tall as the row (`height`), its text in the middle.
-pub fn row_field(text: &mut String, width: f32, height: f32) -> TextEdit<'_> {
-    text_field(text).desired_width(width).min_size(Vec2::new(0.0, height)).vertical_align(Align::Center)
+/// A field of one line.
+pub fn text_field(text: &mut String) -> TextEdit<'_> {
+    TextEdit::singleline(text).margin(margin())
+}
+
+/// A field of one line beside a label: as tall as a button, its text in the middle.
+pub fn row_field(text: &mut String, width: f32) -> TextEdit<'_> {
+    text_field(text).desired_width(width).min_size(Vec2::new(0.0, qnc_style::size("controls.chrome_control_height"))).vertical_align(Align::Center)
 }
 
 /// A field of several lines (a text that is written, not a value).
 pub fn text_area(text: &mut String) -> TextEdit<'_> {
-    TextEdit::multiline(text)
+    TextEdit::multiline(text).margin(margin())
 }
 
 /// A field of one line that does not take more of the row than the `width` it is given.
 pub fn search_field<'t>(text: &'t mut String, width: f32, hint: &str, font: egui::FontId) -> TextEdit<'t> {
-    text_field(text).desired_width(width).hint_text(hint.to_string()).font(font)
+    text_field(text).desired_width(width).hint_text(crate::muted(hint)).font(font)
 }
 
 #[cfg(test)]
@@ -36,7 +41,7 @@ mod tests {
         let (mut row, mut plain) = (0.0, 0.0);
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
-                row = ui.add(row_field(&mut row_text, 200.0, 32.0)).rect.height();
+                row = ui.add(row_field(&mut row_text, 200.0)).rect.height();
                 plain = ui.add(text_field(&mut plain_text)).rect.height();
             });
         });

@@ -14,6 +14,7 @@ pub struct Store {
 impl Store {
     /// Private storage-owner binding only; never exposed in a wire request.
     pub fn open_owner_binding(path: &Path, access: Access, initialize: bool) -> Result<Self> {
+        let access = if qnc_guest::here() { Access::ReadOnly } else { access };
         if initialize && access == Access::ReadOnly {
             return Err(Error::AccessDenied);
         }

@@ -3,7 +3,7 @@
 //! "klip s prvim audio kanalom koji sadrži izjave ne analizira se sa AI kadrovi"; decided: the
 //! words cover at least 30 % of the clip). Each clip once imported (copied, when the template
 //! copies) goes into the project's transcription queue (`qnc-transcript-db`) as a whole, with the
-//! fast engine and the speech channel of the project; the queue's runner (`qnc-transcribe-queue`)
+//! engine of the language and the speech channel of the project; the queue's runner (`qnc-transcribe-queue`)
 //! hears it from the clip's medium (the copy, through the player input). A clip whose words cover
 //! the share of a statement is not given to the AI shots.
 
@@ -14,29 +14,11 @@ use qnc_transcript_db::{QueueQuality, QueueState, Queued};
 /// The longest piece of a clip given to one transcription program.
 const PIECE_SECONDS: f64 = 60.0;
 
-/// The shortest part the fine pass is asked for, in frames (as the form's fine pass).
-const LEAST_FINE: u64 = 25;
-
 /// The project of the active project's transcription, read once a run.
 pub(crate) struct Transcription {
     db: qnc_db_broker::ProjectDbTarget,
     locator: qnc_still_locator::StillLocator,
     content: qnc_content_read::ContentReader,
-    /// The name of the fine (Croatian) model, when the project speaks Croatian and the computer
-    /// has it: the fine pass of this run.
-    fine: Option<String>,
-    /// What the fine pass of this run asked for: nothing is asked twice.
-    fine_asked: std::sync::Mutex<Vec<(String, u64, u64)>>,
-}
-
-/// Where the fine pass is.
-enum Fine {
-    /// Nothing is left for it.
-    Done,
-    /// A part waits for the steps before it.
-    Left,
-    /// A part is asked of the queue or being heard.
-    Working,
 }
 
 impl Transcription {
@@ -49,48 +31,16 @@ impl Transcription {
         }
         let reader = active.settings_reader().clone();
         let settings = snapshot.settings;
-        // One engine hears Croatian alone (user 2026-11-30): nothing is corrected, no fine pass.
-        let croatian = settings.speech_language().is_ok_and(|language| language == "hr");
-        let alone = !matches!(qnc_ai_catalog::installed_language_transcriber("hr"), Ok(None));
-        let fine = (croatian && !alone)
-            .then(|| qnc_ai_catalog::installed_transcriber_for(qnc_ai_catalog::Quality::Best).ok())
-            .flatten()
-            .and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned()));
         let db = qnc_db_broker::ProjectDbTarget::for_project(&reader, &settings)?;
         let content = qnc_content_read::ContentReader::for_project(&reader, &settings)?;
         let sources = qnc_source_bindings::load(root)?.sources;
         let target = qnc_content_store::ContentTarget::for_project(&reader, &settings).map_err(|e| e.to_string());
         let clips = Arc::new(qnc_player_clip_content::PlayerClipContent { target });
         let locator = qnc_still_locator::StillLocator::new(reader, settings, sources, clips);
-        Ok(Some(Self { db, locator, content, fine, fine_asked: Default::default() }))
+        Ok(Some(Self { db, locator, content }))
     }
 
-    /// The fine pass (user 2026-11-30: "ako wav2vec može napraviti popravke prije nego zatrebaju
-    /// korisniku, to je idealno"): once nothing waits in the queue and `may`, the next part only
-    /// the rough engine heard is asked of the Croatian model, one part at a time. A part whose
-    /// fine pass failed, or asked once by this run, is not asked again.
-    fn fine_pass(&self, may: bool) -> Result<Fine, String> {
-        let Some(mark) = &self.fine else { return Ok(Fine::Done) };
-        let queue = qnc_transcript_db::read_queue(&self.db)?;
-        let pending = |quality: QueueQuality| queue.iter().any(|q| q.quality == quality && matches!(q.state, QueueState::Waiting | QueueState::Running));
-        if pending(QueueQuality::Best) {
-            return Ok(Fine::Working);
-        }
-        let failed = |clip: &str, from: u64, to: u64| queue.iter().any(|q| q.quality == QueueQuality::Best && q.state == QueueState::Failed && q.clip_id == clip && q.from_frame < to && from < q.to_frame);
-        let spans = qnc_transcript_db::read_spans(&self.db)?;
-        let mut asked = self.fine_asked.lock().unwrap_or_else(|e| e.into_inner());
-        let next = qnc_transcript_db::not_heard_by(&spans, mark, LEAST_FINE).into_iter().find(|part| !failed(&part.0, part.1, part.2) && !asked.contains(part));
-        let Some((clip_id, from_frame, to_frame)) = next else { return Ok(Fine::Done) };
-        if !may || pending(QueueQuality::Fast) {
-            return Ok(Fine::Left);
-        }
-        crate::trace(format!("transcription fine pass {clip_id} {from_frame}-{to_frame}"));
-        asked.push((clip_id.clone(), from_frame, to_frame));
-        qnc_transcript_db::enqueue(&self.db, vec![Queued { clip_id, from_frame, to_frame, quality: QueueQuality::Best, state: QueueState::Waiting, error: String::new(), took_ms: 0 }])?;
-        Ok(Fine::Working)
-    }
-
-    /// Every imported clip not in the queue yet goes in, whole, with the fast engine.
+    /// Every imported clip not in the queue yet goes in, whole.
     pub(crate) fn queue_imported(&self) -> Result<usize, String> {
         // A clip that failed because its record was not final yet goes in again (live 2026-11-12:
         // queued once copied, its record still being completed: "player input: NotFinal").
@@ -141,9 +91,8 @@ impl Transcription {
         Ok(count)
     }
 
-    /// Whether the queue still has clips to hear the first time. A correction by the Croatian
-    /// model (Best) does not count (live 2026-11-19: the fine pass over 104 clips held the AI
-    /// shots at no worker and the filmstrips behind them); the form's runner hears it.
+    /// Whether the queue still has clips to hear the first time. A part the user asked for again
+    /// (Best) does not count: the form's runner hears it.
     pub(crate) fn busy(&self) -> bool {
         qnc_transcript_db::read_queue(&self.db)
             .is_ok_and(|queue| queue.iter().any(|entry| entry.quality == QueueQuality::Fast && matches!(entry.state, QueueState::Waiting | QueueState::Running)))
@@ -154,34 +103,23 @@ impl Transcription {
 /// waits until the queue is heard out (or `stop`). `idle`: nothing waits to be heard now. The
 /// clips are queued only once `waves_done` (user 2026-11-19: "val i prijepis zajedno"): those
 /// whose wave this run read were heard from its sound by [`Statements`], the queue takes the
-/// clips it did not decide. Once every clip is heard and `fine_may` (the steps the editing waits
-/// for are done), the Croatian model corrects what was heard, part by part; `fine` is set while
-/// anything is left for it: the run does not end before, and no other step waits for it (live
-/// 2026-11-19: counted as the transcription's work it held the AI shots and the filmstrips).
-#[allow(clippy::too_many_arguments)]
+/// clips it did not decide.
 pub(crate) fn run(
     root: &Path,
     running: &std::sync::atomic::AtomicBool,
     stop: &std::sync::atomic::AtomicBool,
     idle: &std::sync::atomic::AtomicBool,
     waves_done: &dyn Fn() -> bool,
-    fine_may: &dyn Fn() -> bool,
-    fine: &std::sync::atomic::AtomicBool,
 ) {
     let transcription = match Transcription::of_active(root) {
         Ok(Some(transcription)) => transcription,
         Ok(None) => return,
         Err(error) => return crate::trace(format!("transcription not started: {error}")),
     };
-    let relaxed = std::sync::atomic::Ordering::Relaxed;
-    // Not known yet: the run waits until the fine pass says nothing is left.
-    fine.store(transcription.fine.is_some(), relaxed);
-    let mut fine_said = false;
     let mut runner = qnc_transcribe_queue::QueueRunner::new();
     loop {
         if stop.load(std::sync::atomic::Ordering::Relaxed) {
             runner.stop();
-            fine.store(false, relaxed);
             return;
         }
         let more = running.load(std::sync::atomic::Ordering::Relaxed);
@@ -191,26 +129,11 @@ pub(crate) fn run(
             Err(error) => crate::trace(format!("transcription queue: {error}")),
         }
         let busy = transcription.busy();
-        let all_queued = waves_done();
-        let fine_now = match transcription.fine_pass(!busy && all_queued && fine_may()) {
-            Ok(fine_now) => fine_now,
-            Err(error) => {
-                crate::trace(format!("transcription fine pass: {error}"));
-                Fine::Done
-            }
-        };
-        let fine_left = !matches!(fine_now, Fine::Done) || (transcription.fine.is_some() && !all_queued);
-        if !fine_left && transcription.fine.is_some() && !fine_said {
-            fine_said = true;
-            crate::trace("transcription fine pass: nothing left".to_string());
-        }
-        fine.store(fine_left, relaxed);
         idle.store(!busy, std::sync::atomic::Ordering::Relaxed);
-        if busy || matches!(fine_now, Fine::Working) {
+        if busy {
             runner.ensure(&transcription.locator, &transcription.db);
         } else if !more {
             runner.stop();
-            fine.store(false, relaxed);
             return;
         }
         let _ = runner.take();
@@ -238,7 +161,7 @@ pub(crate) fn ai_takes(root: &Path, stopped: bool) -> Result<AiTakes, String> {
     // A long clip is queued in pieces: it is heard when every piece is; a statement is judged on
     // its whole transcript once.
     let mut pieces: HashMap<String, (bool, bool)> = HashMap::new();
-    // The fine pass corrects what is heard: its entries say nothing about a clip being heard.
+    // A part the user asked for again: its entries say nothing about a clip being heard.
     for entry in qnc_transcript_db::read_queue(&transcription.db)?.into_iter().filter(|entry| entry.quality == QueueQuality::Fast) {
         let heard = match entry.state {
             // A clip that failed only because its record was not final is heard again.
@@ -281,8 +204,8 @@ pub(crate) fn ai_takes(root: &Path, stopped: bool) -> Result<AiTakes, String> {
 
 /// The statements heard from the sound the waves read (user 2026-11-19: "val i prijepis
 /// zajedno"; "prijepisi samo izjava s prvim kanalom"): each clip's first channel, handed over by
-/// the wave worker once its wave is made, waits here at 16 kHz; as many hearers as the fast
-/// engine has programs take them, the clip a preview has open first. A statement's transcript is
+/// the wave worker once its wave is made, waits here at 16 kHz; as many hearers as the
+/// engine of the language has programs take them, the clip a preview has open first. A statement's transcript is
 /// kept and its queue entry done; a clip that is no statement is marked so in the queue (the AI
 /// shots take it, the queue does not hear it again). Nothing is read from the medium again.
 pub(crate) struct Statements {
@@ -307,7 +230,7 @@ impl Statements {
         let transcription = Arc::new(transcription);
         let preview = qnc_content_store::ContentTarget::for_project(transcription.locator.reader(), transcription.locator.settings()).ok();
         let waiting = Arc::new(Waiting::default());
-        let count = qnc_ai_catalog::installed_fast_transcribers().map_or(1, |engines| engines.iter().map(|engine| engine.parallel.max(1) as usize).sum::<usize>()).max(1);
+        let count = transcription.locator.settings().speech_language().map_or(1, |language| qnc_ai_catalog::installed_places_in(&language));
         let hearers = (0..count)
             .map(|_| {
                 let (transcription, waiting, preview, stopped) = (transcription.clone(), waiting.clone(), preview.clone(), stopped.clone());

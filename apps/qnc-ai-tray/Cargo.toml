@@ -23,4 +23,7 @@ qnc-base-admin = { workspace = true }
 qnc-work-progress = { workspace = true }
 qnc-wizard-text = { workspace = true }
 qnc-work-settings = { workspace = true }
-qnc-wizard-open = { workspace = true }
+qnc-ui-text = { workspace = true }
+qnc-card-eject = { workspace = true }
+qnc-card-readers = { workspace = true }
+qnc-disk-events = { workspace = true }

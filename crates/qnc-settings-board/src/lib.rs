@@ -191,6 +191,8 @@ pub fn show_settings(ui: &mut egui::Ui, contracts: &qnc_project_blocks::layout_c
 pub fn show(ui: &mut egui::Ui, root: &Path, metrics: &PanelMetrics, theme: &Theme, texts: &ProjectTexts, session: &mut ProjectSession, caller: Caller<'_>) -> Vec<ProjectIntent> {
     let id = egui::Id::new(("qnc-settings-board", root.to_string_lossy().to_string()));
     let tabs = match tabs() {
+        // The guest only reads: of Settings they have who works here.
+        Ok(_) if qnc_guest::here() => vec![(Tab::User, vec![Group::User])],
         Ok(tabs) => tabs,
         Err(error) => {
             Pen::new(metrics, theme, ui.available_width()).said(ui, &Some(Err(error)));
@@ -201,7 +203,7 @@ pub fn show(ui: &mut egui::Ui, root: &Path, metrics: &PanelMetrics, theme: &Them
     tab = tab.min(tabs.len() - 1);
     let mut intents = Vec::new();
     // The menu as wide as a row's label and button columns, the group the rest.
-    let menu_w = metrics.inline_label_width + metrics.inline_button_width;
+    let menu_w = qnc_style::size("field_row.label_width") + qnc_style::size("field_row.buttons_width");
     egui::Frame::NONE.fill(theme.bg).inner_margin(egui::Margin::same(metrics.panel_pad as i8)).show(ui, |ui| {
         let names: Vec<String> = tabs.iter().map(|(tab, _)| qnc_wizard_text::text(tab.name())).collect();
         if let Some(clicked) = Pen::new(metrics, theme, ui.available_width()).tabs(ui, &names, tab) {
@@ -270,10 +272,10 @@ mod tests {
     #[test]
     fn the_board_has_the_tabs_of_the_layout_and_a_group_only_under_its_own_tab() {
         let tabs = tabs().unwrap();
-        assert_eq!(tabs.iter().map(|(tab, _)| *tab).collect::<Vec<_>>(), vec![Tab::General, Tab::User, Tab::Project, Tab::Ai, Tab::Export]);
-        assert_eq!(tabs[0].1.first(), Some(&Group::Locations));
-        assert!(tabs[0].1.contains(&Group::System) && tabs[0].1.contains(&Group::CardReaders) && !tabs[0].1.contains(&Group::Ai) && !tabs[0].1.contains(&Group::Export));
-        assert_eq!(tabs[1].1, vec![Group::User, Group::Style, Group::Keyboard, Group::Habits]);
+        assert_eq!(tabs.iter().map(|(tab, _)| *tab).collect::<Vec<_>>(), vec![Tab::User, Tab::General, Tab::Project, Tab::Ai, Tab::Export]);
+        assert_eq!(tabs[1].1.first(), Some(&Group::Locations));
+        assert!(tabs[1].1.contains(&Group::System) && tabs[1].1.contains(&Group::CardReaders) && !tabs[1].1.contains(&Group::Ai) && !tabs[1].1.contains(&Group::Export));
+        assert_eq!(tabs[0].1, vec![Group::User, Group::Style, Group::Keyboard, Group::Habits]);
         assert_eq!(tabs[2].1, vec![Group::Templates]);
         assert_eq!((tabs[3].1.as_slice(), tabs[4].1.as_slice()), (&[Group::Ai][..], &[Group::Export][..]));
         assert!(tabs_of(r#"{"tabs":[{"tab":"general","groups":["ai"]}]}"#).is_err(), "AI is a tab of its own");

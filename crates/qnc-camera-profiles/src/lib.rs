@@ -154,6 +154,7 @@ pub struct Synced {
 
 /// Reads the text profiles of `root` into its camera database and gives what the database holds.
 pub fn sync(root: &Path) -> Result<Synced, String> {
+    qnc_guest::may_write()?;
     let (files, mut refused) = read_dir(&root.join(PROFILE_DIR));
     let database = root.join(DATABASE);
     if let Some(parent) = database.parent() {

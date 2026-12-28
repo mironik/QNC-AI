@@ -450,6 +450,44 @@ pub fn clip_originals_of_file(file: &std::path::Path) -> Result<Vec<ClipOriginal
     rows.collect::<rusqlite::Result<Vec<_>>>().map_err(|error| error.to_string())
 }
 
+/// When a clip was shot and whether it still waits to be given to the import.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClipDay {
+    pub clip_id: String,
+    /// The day of the camera's own clock (`2026-12-18`); none when the camera wrote none.
+    pub day: Option<String>,
+    pub seconds: f64,
+    /// Read into the base, not queued, copied or imported.
+    pub waits: bool,
+}
+
+/// The day of every camera clip of the project database `file`, read only (user 2026-12-27: clips of an
+/// older shooting left on a card are told of and asked about).
+pub fn clip_days_of_file(file: &std::path::Path) -> Result<Vec<ClipDay>, String> {
+    if !file.is_file() {
+        return Err(qnc_ui_text::text("db.project_database_longer_exists").to_string());
+    }
+    let conn = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| error.to_string())?;
+    conn.busy_timeout(Duration::from_secs(5)).map_err(|error| error.to_string())?;
+    if !has_view(&conn, "public_clips")? {
+        return Ok(Vec::new());
+    }
+    let camera = camera_only(&conn)?;
+    let mut statement = conn
+        .prepare(&format!(
+            "SELECT clip_id, substr(created_at_utc, 1, 10), coalesce(duration_seconds, 0.0), import_status IN ('detected', 'failed') FROM public_clips
+             WHERE original_uri IS NOT NULL {camera} ORDER BY clip_id"
+        ))
+        .map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| {
+            let day: Option<String> = row.get(1)?;
+            Ok(ClipDay { clip_id: row.get(0)?, day: day.filter(|day| day.len() == 10), seconds: row.get(2)?, waits: row.get(3)? })
+        })
+        .map_err(|error| error.to_string())?;
+    rows.collect::<rusqlite::Result<Vec<_>>>().map_err(|error| error.to_string())
+}
+
 /// The stored media of clip `clip_id`: its original and, when it has one, its proxy
 /// (QNC URIs), on a connection another public module holds. `None`: not in it.
 pub fn media_uris_on(

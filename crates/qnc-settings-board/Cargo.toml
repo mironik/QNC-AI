@@ -5,6 +5,8 @@ edition.workspace = true
 description = "QNC-AI Settings form board: the groups of this computer's settings on the left, the group chosen on the right; every group a block of its own"
 
 [dependencies]
+qnc-style = { workspace = true }
+qnc-guest = { workspace = true }
 eframe = { workspace = true }
 qnc-ai-settings-view = { workspace = true }
 qnc-card-readers-view = { workspace = true }

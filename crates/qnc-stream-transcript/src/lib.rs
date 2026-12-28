@@ -2,7 +2,7 @@
 //! vremenom moći čekati AI agente; striming agent pomaže novinaru jer ne mora prepisivati ručno
 //! izjavu"). From the moment a clip is shown on the source timeline, playing or paused, its sound
 //! is transcribed in pieces of a few seconds from the playhead on, up to a little ahead of it, with
-//! the best engine of the project's language (the Croatian model for Croatian), and each piece is
+//! the engine of the project's language, and each piece is
 //! kept in the project's database at once: the transcript panel reads it from there (the one
 //! truth), so the text comes as the clip is heard. A pause leaves the processor to it (user
 //! 2026-11-18: on the laptop it did not keep up with a play of the original); a playhead that jumps
@@ -91,10 +91,8 @@ impl StreamTranscript {
 fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &AtomicBool) -> Result<(), String> {
     let settings = locator.settings();
     let language = settings.speech_language().map_err(|error| error.to_string())?;
-    // Croatian with an engine that hears it alone is heard by it as any piece (user 2026-11-30);
-    // without one the fine model hears what plays.
-    let alone = qnc_ai_catalog::installed_language_transcriber(&language)?.is_some();
-    let quality = if language == "hr" && !alone { qnc_transcribe_run::Quality::Best } else { qnc_transcribe_run::Quality::Fast };
+    // The engine of the language hears what plays as any piece (user 2026-12-27).
+    let quality = qnc_transcribe_run::Quality::Fast;
     let place = locator.locate_sound(clip_id)?;
     let second = u64::from(place.fps.0 / place.fps.1.max(1)).max(1);
     let end = place.media.streams.iter().find_map(|stream| match &stream.details {
@@ -102,8 +100,8 @@ fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &At
         _ => None,
     });
     let target = qnc_db_broker::ProjectDbTarget::for_project(locator.reader(), settings)?;
-    // What a transcript of the fine engine already says is not heard again.
-    let fine = qnc_ai_catalog::installed_transcribers_in(&language, quality).ok().and_then(|engines| engines.first().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned())));
+    // What a transcript of the language's engine already says is not heard again.
+    let fine = qnc_ai_catalog::installed_transcribers_in(&language).ok().and_then(|engines| engines.first().and_then(|engine| engine.model.file_name().map(|name| name.to_string_lossy().into_owned())));
     let mut heard: Vec<(u64, u64)> = qnc_transcript_db::read_spans(&target)?
         .into_iter()
         .filter(|span| span.clip_id == clip_id && fine.as_deref().is_some_and(|fine| span.engine.contains(fine)))
@@ -157,7 +155,7 @@ fn stream(locator: &StillLocator, clip_id: &str, playhead: &AtomicU64, stop: &At
     }
 }
 
-/// Loads the fine engine's model once per process, before the first play (user 2026-11-18: the
+/// Loads the language's engine once per process, before the first play (user 2026-11-18: the
 /// first piece waited 19 s for it): one second of silence heard on a thread of its own.
 fn warm(locator: &StillLocator) {
     static WARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -166,9 +164,6 @@ fn warm(locator: &StillLocator) {
         return;
     }
     let Ok(language) = settings.speech_language() else { return };
-    if language != "hr" {
-        return;
-    }
     let _ = std::thread::Builder::new().name("qnc-stream-transcript-warm".into()).spawn(move || {
         let silence = vec![0.0f32; qnc_transcribe_jobs::WHISPER_RATE as usize];
         let began = std::time::Instant::now();

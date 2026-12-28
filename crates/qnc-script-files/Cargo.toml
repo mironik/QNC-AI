@@ -5,6 +5,7 @@ edition = "2021"
 description = "QNC public module: the script of a story written out into the export folder of the project on this computer, in the three forms of qnc-script-export (clean text, the two-column A/V script, a MOS story), with the project's name and its story sheet"
 
 [dependencies]
+qnc-guest = { workspace = true }
 qnc-db-broker = { workspace = true }
 qnc-newsroom-sheet-db = { workspace = true }
 qnc-script-export = { workspace = true }

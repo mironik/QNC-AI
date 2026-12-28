@@ -82,7 +82,7 @@ fn source_dock(ui: &mut Ui, contracts: &EditorialContracts, theme: &Theme, view:
     let actions = contracts.composition().source_dock.actions_rtl.iter().map(|action| qnc_source_timeline_view::HeaderAction { label: action.label(), action_id: action.action_id(), strong: false });
     let header = |ui: &mut Ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.spacing_mut().item_spacing.x = qnc_ui_kit::style_standard_action_button_gap();
             let (enabled, on) = (|id: &str| view.action_enabled(id), |id: &str| view.segments.action_selected(id) || view.focus.transcript.selected(id));
             clicked = qnc_source_timeline_view::header_actions(ui, theme, actions, enabled, on, view.focus.button.as_deref());
             qnc_source_timeline_view::header_takes(ui, ui.min_rect().width());

@@ -5,6 +5,8 @@ edition = "2021"
 description = "QNC Project owner store"
 
 [dependencies]
+qnc-work-settings = { workspace = true }
+qnc-guest = { workspace = true }
 qnc-user-settings = { workspace = true }
 qnc-ingest-plan = { workspace = true }
 qnc-ui-text = { workspace = true }

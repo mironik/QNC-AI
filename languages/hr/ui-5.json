@@ -258,7 +258,7 @@
     "key.transcribe_fast": "Transkribiraj brzo (procesor)",
     "key.transcribe_mark": "Označi klip za transkripciju",
     "key.transcribe_marks": "Transkribiraj IN-OUT (bez oznaka cijeli klip)",
-    "key.transcribe_repass": "Ponovni prijepis IN-OUT hrvatskim modelom (wav2vec2)",
+    "key.transcribe_repass": "Ponovni prijepis IN-OUT motorom jezika projekta",
     "key.transcript_add_quote": "Dodaj tekst IN-OUT u izjave",
     "key.transcript_cue_word": "Playhead na riječ transkripta",
     "key.transcript_cut_word": "Rez na riječi transkripta (dvoklik: IN na početku, OUT na kraju)",

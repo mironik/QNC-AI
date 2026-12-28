@@ -15,9 +15,16 @@ pub const SETTINGS: &str = "qnc-ai-settings";
 pub const INGEST: &str = "qnc-ingest";
 pub const MEDIA_ASSIST: &str = "qnc-media-assist-audio-ai";
 pub const SCRIPT: &str = "qnc-ma-script";
+/// The test form of the desktop: every resource of the interface.
+pub const RESOURCES: &str = "qnc-resources";
+/// The form Statements made of the shared resources.
+pub const STATEMENTS: &str = "qnc-statements";
+
+/// The signal that only brings the desktop up.
+pub const FRONT: &str = "front";
 
 /// The programs whose form the desktop holds.
-pub const FORMS: [&str; 9] = [PROJECTS, INGEST, MEDIA_ASSIST, SCRIPT, "qnc-media-assist-audio", "qnc-media-assist-video", "qnc-s-story", "qnc-story", SETTINGS];
+pub const FORMS: [&str; 11] = [PROJECTS, INGEST, MEDIA_ASSIST, SCRIPT, "qnc-media-assist-audio", "qnc-media-assist-video", "qnc-s-story", "qnc-story", SETTINGS, RESOURCES, STATEMENTS];
 
 /// How a form is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,10 +86,15 @@ pub(crate) fn show(root: &Path, name: &str, how: How) -> Result<std::path::PathB
     if ask(Asked::Show(name.into(), how)) || qnc_tray::Signal::fire(&signal(root, name)) {
         return Ok(program);
     }
-    // The desktop follows the active project, never the one its opener works in.
+    start(root, &[SHOW, name])
+}
+
+/// Starts the desktop. It follows the active project, never the one its opener works in.
+fn start(root: &Path, args: &[&str]) -> Result<std::path::PathBuf, String> {
+    let program = crate::beside(DESKTOP)?;
     let start = |flags: u32| {
         let mut command = std::process::Command::new(&program);
-        command.current_dir(root).env("QNC_ROOT", root).env_remove(qnc_work_settings::PINNED_PROJECT_ENV).args([SHOW, name]);
+        command.current_dir(root).env("QNC_ROOT", root).env_remove(qnc_work_settings::PINNED_PROJECT_ENV).args(args);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, flags);
         #[cfg(not(windows))]
@@ -97,6 +109,14 @@ pub(crate) fn show(root: &Path, name: &str, how: How) -> Result<std::path::PathB
 /// `CREATE_BREAKAWAY_FROM_JOB`.
 const BREAKAWAY: u32 = 0x0100_0000;
 
+/// Brings up the desktop as it stands, or starts it (it then opens on Ingest).
+pub fn desktop(root: &Path) -> Result<(), String> {
+    if qnc_tray::Signal::fire(&signal(root, FRONT)) {
+        return Ok(());
+    }
+    start(root, &[]).map(drop)
+}
+
 /// The name one desktop of `root` keeps.
 pub fn one_name(root: &Path) -> String {
     use std::hash::{Hash, Hasher};
@@ -104,6 +124,11 @@ pub fn one_name(root: &Path) -> String {
     let mut hash = std::hash::DefaultHasher::new();
     root.to_string_lossy().trim_start_matches(r"\\?\").to_lowercase().hash(&mut hash);
     format!("QNC-AI-desktop-{:016x}", hash.finish())
+}
+
+/// The name the desktop of `root` keeps while the guest sits at it: the tray asks for it.
+pub fn guest_name(root: &Path) -> String {
+    format!("{}-guest", one_name(root))
 }
 
 /// The signal that asks the desktop of `root` for the form `name`.

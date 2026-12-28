@@ -7,13 +7,10 @@
 //! its words come back as frames of the clip. Nothing is written but that temporary WAV; no
 //! probe.
 //!
-//! Two engines at once (user 2026-10-26: "the zoom does not stop the background
-//! transcription, it transcribes on the processor; the background one slows down or pauses
-//! when the user needs the resources"; Fast or Quality beside Transcribe). The trim zoom's
-//! few seconds run now on the fast engine. A background range runs in pieces of 30 s on the
-//! engine it was asked with; before each piece it waits while the player plays or the user
-//! edits, and a piece the user interrupts that way is stopped and done again once the player
-//! is idle.
+//! One engine hears a language, in one pass (user 2026-12-27; `qnc-ai-catalog`). The trim zoom's
+//! few seconds run now. A background range runs in pieces of 30 s; before each piece it waits
+//! while the player plays or the user edits, and a piece the user interrupts that way is stopped
+//! and done again once the player is idle.
 
 use std::{
     collections::HashMap,
@@ -66,7 +63,8 @@ pub enum Pace {
     YieldToPlayer,
 }
 
-/// Transcribes `ask` of the project `locator` reads with the `quality` engine at `pace`,
+/// Transcribes `ask` of the project `locator` reads with the engine of its language at `pace`
+/// (`Best`: the user asked for this part again, no later transcript says over it),
 /// handing every line to `on_line` as it is heard. A project that does not transcribe, a
 /// missing engine or model, or a clip without its sound on this machine is an error.
 pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pace, cancel: &AtomicBool, on_line: &mut dyn FnMut(&Line), on_progress: &mut dyn FnMut(Progress)) -> Result<ClipTranscript, String> {
@@ -77,15 +75,14 @@ pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pac
     if !settings.ai_feature(qnc_ai_features::TRANSCRIPTION).map_err(|e| e.to_string())? {
         return Err(qnc_ui_text::text("transcribe.off_in_project").into());
     }
-    // The fast pieces go to every fast engine of the computer: the graphics card's first, then the
-    // processor's (user 2026-11-18: "grafička i procesor zajedno").
-    // A language one engine hears alone (Croatian, user 2026-11-30) goes to it whatever is asked.
-    let engines = qnc_ai_catalog::installed_transcribers_in(&settings.speech_language().map_err(|e| e.to_string())?, quality)?;
+    let language = settings.speech_language().map_err(|e| e.to_string())?;
+    // One pass by the engine of the language, whatever is asked (user 2026-12-27).
+    let engines = qnc_ai_catalog::installed_transcribers_in(&language)?;
     let place = locator.locate_sound(&ask.clip_id)?;
     let job = Job {
         locator,
         engines: &engines,
-        language: settings.speech_language().map_err(|e| e.to_string())?,
+        language,
         channel: u16::try_from(settings.transcribe_channel().map_err(|e| e.to_string())?)
             .map_err(|_| qnc_ui_text::text("transcribe.no_channel").to_string())?,
         place: &place,
@@ -114,13 +111,8 @@ pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pac
             }
         }
     };
-    // A part nothing was heard in still names its engine (live 2026-11-19: with no name the fine
-    // pass did not know it heard it and asked it again every half second).
+    // A part nothing was heard in still names its engine.
     let made_by = if made_by.is_empty() { engines.first().map(engine_name).unwrap_or_default() } else { made_by };
-    // The fine engine corrects the rough transcript of the part, it does not write over it (user
-    // 2026-11-19: "wav2vec bi trebao zadržati Paraketovo poravnanje... ispraviti, a ne prepisati").
-    let second = u64::from(place.fps.0 / place.fps.1.max(1)).max(1);
-    let lines = if quality == Quality::Best { corrected_by_fine(locator, &ask.clip_id, ask.from, ask.to, second, lines) } else { lines };
     Ok(ClipTranscript {
         clip_id: ask.clip_id.clone(),
         from_frame: ask.from,
@@ -130,7 +122,7 @@ pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pac
         // pieces of a clip went to more than one).
         engine: made_by,
         lines,
-        // The fine engine of the language: a later fast transcript never says over it.
+        // Asked by the user for this part: a later transcript of the clip never says over it.
         fine: quality == Quality::Best,
     })
 }
@@ -139,21 +131,6 @@ pub fn transcribe(locator: &StillLocator, ask: &Ask, quality: Quality, pace: Pac
 fn engine_name(engine: &qnc_ai_catalog::Transcriber) -> String {
     let model = engine.model.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     format!("{} {model}", engine.program)
-}
-
-/// `fine` (the lines the fine engine heard in frames `[from, to)`) written into the rough
-/// transcript of that part already kept, when there is one: its sentences, capitals and
-/// punctuation stay, its words are corrected; without one (or unread) `fine` as it is.
-fn corrected_by_fine(locator: &StillLocator, clip_id: &str, from: u64, to: u64, second: u64, fine: Vec<Line>) -> Vec<Line> {
-    let Ok(db) = qnc_db_broker::ProjectDbTarget::for_project(locator.reader(), locator.settings()) else { return fine };
-    let Ok(kept) = qnc_transcript_db::read_clip(&db, clip_id) else { return fine };
-    // What is kept there, Parakeet's or already corrected (a part heard again by the fine engine
-    // keeps the punctuation the first correction kept; user 2026-11-22).
-    let rough: Vec<Line> = kept.iter().flat_map(|transcript| qnc_transcript_db::lines_cut(&transcript.lines, from, to, true)).collect();
-    if rough.is_empty() || fine.is_empty() {
-        return fine;
-    }
-    qnc_transcript_db::without_echoes(&qnc_transcript_db::corrected(&qnc_transcript_db::without_echoes(&rough), &fine, second))
 }
 
 /// `ask` with a second of the clip either side (within the clip's saved frames; a range from the
@@ -695,8 +672,8 @@ pub const STATEMENT_SHARE: f32 = 0.3;
 /// Whether the clip `clip_id` is a statement and, when it is, its transcript (user 2026-11-19:
 /// "prijepisi samo izjava s prvim kanalom"; the sound the wave read, so the medium is not read
 /// again). `samples`: its first camera channel at 16 kHz from the medium's start. The loudest
-/// `PROBE_SECONDS` are heard by the fast engine; when their words cover `STATEMENT_SHARE` of
-/// them the whole clip is heard and its transcript returned (rough, never over a fine one);
+/// `PROBE_SECONDS` are heard by the engine of the language; when their words cover `STATEMENT_SHARE` of
+/// them the whole clip is heard and its transcript returned (never over a part the user had heard again);
 /// otherwise none. With the clip's frames the samples cover.
 pub fn hear_statement(locator: &StillLocator, clip_id: &str, samples: &[f32], cancel: &AtomicBool) -> Result<(Option<ClipTranscript>, u64), String> {
     let settings = locator.settings();
@@ -704,11 +681,12 @@ pub fn hear_statement(locator: &StillLocator, clip_id: &str, samples: &[f32], ca
         return Err(qnc_ui_text::text("transcribe.off_in_project").into());
     }
     let place = locator.locate_sound(clip_id)?;
-    let engines = qnc_ai_catalog::installed_fast_transcribers()?;
+    let language = settings.speech_language().map_err(|e| e.to_string())?;
+    let engines = qnc_ai_catalog::installed_transcribers_in(&language)?;
     let job = Job {
         locator,
         engines: &engines,
-        language: settings.speech_language().map_err(|e| e.to_string())?,
+        language,
         channel: 0,
         place: &place,
     };
@@ -770,15 +748,10 @@ fn spoken(lines: &[Line], from: u64, to: u64) -> f32 {
     covered as f32 / (to - from) as f32
 }
 
-/// What the Best engine of this computer hears in `samples` (16 kHz) that are not of a clip: a
+/// What the engine of `language` on this computer hears in `samples` (16 kHz) that are not of a clip: a
 /// take of the voice-over (user 2026-11-08). Its words are seconds of `samples`.
 pub fn hear_samples(samples: &[f32], language: &str, cancel: &AtomicBool) -> Result<qnc_transcribe_jobs::Transcript, String> {
-    hear_samples_with(Quality::Best, samples, language, cancel)
-}
-
-/// `samples` heard by the engine of `quality` (the first of the fast ones for `Fast`).
-pub fn hear_samples_with(quality: Quality, samples: &[f32], language: &str, cancel: &AtomicBool) -> Result<qnc_transcribe_jobs::Transcript, String> {
-    let engine = qnc_ai_catalog::installed_transcribers_in(language, quality)?.into_iter().next().ok_or("no transcription engine")?;
+    let engine = qnc_ai_catalog::installed_transcribers_in(language)?.into_iter().next().ok_or("no transcription engine")?;
     run_engine(std::slice::from_ref(&engine), language, samples, cancel, &mut |_| {}).inspect_err(|_| forget_transcriber(&engine.program))
 }
 

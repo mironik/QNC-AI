@@ -30,18 +30,6 @@ pub struct BarsLook {
     pub x_at: f32,
 }
 
-impl Default for BarsLook {
-    fn default() -> Self {
-        Self { row: 26.0, bar: 6.0, x: 22.0, name_at: 0.0, track_from: 132.0, track_to: 186.0, count_at: 96.0, time_at: 34.0, x_at: 0.0 }
-    }
-}
-
-/// Draws the bars of `progress` in colour `ink`; `time_of` gives the time shown beside a bar (how
-/// long its function took, or runs). Gives the function whose X was pressed.
-pub fn bars(ui: &mut egui::Ui, progress: &Progress, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>) -> Option<&'static str> {
-    bars_with(ui, progress, None, ink, time_of, &BarsLook::default())
-}
-
 /// What a function is at now, on its own row between the bar and the count (user 2026-12-25: "tekst
 /// mora biti u istom redu s UVOZ i brojem koliko od koliko"): the bar shows this share instead of
 /// its clips done.
@@ -62,13 +50,13 @@ fn style_track_least() -> f32 {
     qnc_style::size("work_bars.track_least")
 }
 
-/// As [`bars`], with the measures of `look` and what one function is at now (`look.track_to` leaves its place).
+/// Draws the bars of `progress` in colour `ink` (`time_of`: how long a function took, or runs) with the measures of `look` and what one function is at now (`look.track_to` leaves its place).
 pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink: Color32, time_of: &dyn Fn(&Bar) -> Option<Duration>, look: &BarsLook) -> Option<&'static str> {
     // Every row is laid out in the same columns (user 2026-11-16: "dizajn ti je očajan": the X and
     // the time slid right row by row), at the places the look gives, running or not.
     let mut stop = None;
     let total = progress.clips.max(1) as f32;
-    let (muted, track, done_fill) = (ui.visuals().weak_text_color(), ui.visuals().extreme_bg_color, ui.visuals().selection.bg_fill);
+    let (muted, track) = (ui.visuals().weak_text_color(), ui.visuals().extreme_bg_color);
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = ui.available_width();
     for bar in progress.bars() {
@@ -80,13 +68,9 @@ pub fn bars_with(ui: &mut egui::Ui, progress: &Progress, now: Option<&Now>, ink:
         let bar_right = (row.right() - look.track_to).max(bar_left + 10.0);
         painter.text(egui::pos2(row.left() + look.name_at, mid), egui::Align2::LEFT_CENTER, text(bar.text), font.clone(), ink);
         let track_rect = egui::Rect::from_min_max(egui::pos2(bar_left, mid - look.bar / 2.0), egui::pos2(bar_right, mid + look.bar / 2.0));
-        painter.rect_filled(track_rect, look.bar / 2.0, track);
         let now = now.filter(|now| now.function == bar.function && !bar.stopped);
         let share = now.map_or(bar.done as f32 / total, |now| now.share).clamp(0.0, 1.0);
-        if share > 0.0 {
-            let filled = egui::Rect::from_min_max(track_rect.min, egui::pos2(track_rect.left() + track_rect.width() * share, track_rect.bottom()));
-            painter.rect_filled(filled, look.bar / 2.0, if bar.stopped { muted } else { done_fill });
-        }
+        qnc_ui_kit::paint_progress(&painter, track_rect, share, bar.stopped);
         let count = if bar.stopped {
             fill("card_ingest.stopped", &[("done", &bar.done.to_string()), ("clips", &progress.clips.to_string())])
         } else {

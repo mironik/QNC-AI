@@ -168,13 +168,13 @@ pub struct TimelineMetrics {
 impl Default for TimelineMetrics {
     fn default() -> Self {
         Self {
-            label_width: 28.0,
-            audio_height: 18.0, // the 3 px gaps went to the lanes: the stack keeps its v4 height
-            audio_expanded_height: 52.0,
-            video_height: 64.0,
+            label_width: qnc_style::size("timeline.label_width"),
+            audio_height: qnc_style::size("timeline.audio_height"), // the 3 px gaps went to the lanes: the stack keeps its v4 height
+            audio_expanded_height: qnc_style::size("timeline.audio_tall"),
+            video_height: qnc_style::size("timeline.video_height"),
             // The lanes sit against each other, without lines between them (user 2026-10-14).
             row_gap: 0.0,
-            border_width: 1.0,
+            border_width: qnc_style::size("line.thin"),
         }
     }
 }
@@ -1009,6 +1009,21 @@ fn paint_trim_playheads(ui: &mut egui::Ui, outer: Rect, input: &TimelineInput<'_
     }
 }
 
+/// The corner of every control, a button of a lane too.
+fn corner() -> f32 {
+    qnc_style::size("corner.control")
+}
+
+/// How strong the colour of a cover, a slot or a segment is, by what it is.
+fn strength(what: &str) -> f32 {
+    qnc_style::size(&format!("timeline.fill_{what}"))
+}
+
+/// The rim of a slot or a segment, thicker when it is the chosen one.
+fn rim(chosen: bool) -> f32 {
+    qnc_style::size(if chosen { "timeline.chosen_line" } else { "line.thin" })
+}
+
 fn next_row(next_top: &mut f32, left: f32, right: f32, height: f32, gap: f32) -> Rect {
     let row = Rect::from_min_max(
         egui::pos2(left, *next_top),
@@ -1070,7 +1085,7 @@ fn paint_audio_row(
     // QNC-AI: the order is the picture, a line, the lane (user 2026-11-15: "da se ne stapaju u jednu
     // nepravilnu površinu"; "ide filmstrip, linija, A1 ton; ton se crta iznad linije"): the line
     // stands at the lane's edge to the picture and the wave beside it, never under it.
-    let line = if input.theme.lane_divider.a() > 0 { 3.0 } else { 0.0 };
+    let line = if input.theme.lane_divider.a() > 0 { qnc_style::size("timeline.lane_line") } else { 0.0 };
     let wave_rect = if lane == AudioLane::A1 {
         Rect::from_min_max(track_rect.min, egui::pos2(track_rect.right(), track_rect.bottom() - line))
     } else {
@@ -1140,12 +1155,12 @@ pub fn paint_lane_button_of(ui: &mut egui::Ui, label_rect: Rect, label: &str, ch
     if label.is_empty() {
         return;
     }
-    let button = label_rect.shrink2(Vec2::new(3.0, 1.5));
+    let button = label_rect.shrink2(Vec2::new(qnc_style::size("timeline.button_pad_x"), qnc_style::size("timeline.button_pad_y")));
     let silent = choice.is_some_and(|choice| choice.silent());
-    ui.painter().rect_filled(button, 3.0, if silent { look.silent } else { look.label_background });
+    ui.painter().rect_filled(button, corner(), if silent { look.silent } else { look.label_background });
     let open = choice.is_some_and(|choice| choice.open);
     let rim = if open { Stroke::new(qnc_style::size("line.strong"), look.taken) } else { Stroke::new(qnc_style::size("line.thin"), look.quiet) };
-    ui.painter().rect_stroke(button, 3.0, rim, StrokeKind::Inside);
+    ui.painter().rect_stroke(button, corner(), rim, StrokeKind::Inside);
     ui.painter().text(button.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.note")), if open { look.text } else { look.quiet });
 }
 
@@ -1159,7 +1174,7 @@ pub fn paint_lane_heard(ui: &mut egui::Ui, track: Rect, choice: Option<ChannelCh
     let galley = ui.painter().layout_no_wrap(text, font, look.text);
     let at = egui::pos2(track.left() + 4.0, track.center().y - galley.size().y / 2.0);
     let back = Rect::from_min_size(at, galley.size()).expand2(Vec2::new(3.0, 1.0));
-    ui.painter().rect_filled(back, 2.0, look.label_background);
+    ui.painter().rect_filled(back, corner(), look.label_background);
     ui.painter().galley(at, galley, look.text);
 }
 
@@ -1517,12 +1532,12 @@ fn paint_zoom_strips(ui: &mut egui::Ui, track: Rect, input: &TimelineInput<'_>) 
         let x1 = x_for_frame(track, range_start, duration, cover.end_frame);
         let rect = Rect::from_min_max(egui::pos2(x0, top), egui::pos2(x1.max(x0 + 3.0), bottom));
         let fill = cover.fill.unwrap_or(input.theme.shot_range);
-        ui.painter().rect_filled(rect, 1.0, fill.linear_multiply(if cover.selected { 0.9 } else { 0.55 }));
+        ui.painter().rect_filled(rect, 1.0, fill.linear_multiply(strength(if cover.selected { "chosen" } else { "plain" })));
         if cover.selected {
             ui.painter().rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.strong"), input.theme.marker_hover), StrokeKind::Inside);
         }
         if let Some(label) = cover.label.filter(|_| rect.width() >= 34.0) {
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.mini")), Color32::BLACK);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.mini")), input.theme.background);
         }
     }
 }
@@ -1721,7 +1736,7 @@ fn paint_video_layers(ui: &mut egui::Ui, track: Rect, input: &TimelineInput<'_>)
                 ui.painter().rect_filled(
                     Rect::from_min_max(track.min + Vec2::new(0.0, top), track.max - Vec2::new(0.0, bottom)),
                     1.0,
-                    input.theme.wave_a1.linear_multiply(0.20),
+                    input.theme.wave_a1.linear_multiply(strength("quiet")),
                 );
             }
         } else if input.layers.virtual_spans {
@@ -1733,7 +1748,7 @@ fn paint_video_layers(ui: &mut egui::Ui, track: Rect, input: &TimelineInput<'_>)
             ui.painter().rect_filled(
                 Rect::from_min_max(track.min + Vec2::new(0.0, top), track.max - Vec2::new(0.0, bottom)),
                 1.0,
-                input.theme.wave_a1.linear_multiply(0.20),
+                input.theme.wave_a1.linear_multiply(strength("quiet")),
             );
         } else {
             paint_virtual_spans(ui, track, range_start, duration, input.virtual_spans, input);
@@ -1814,9 +1829,9 @@ fn paint_playhead(
         input.theme.playhead
     };
     let width = if input.focus == TimelineFocusPaint::Playhead {
-        2.5
+        qnc_style::size("timeline.playhead_taken")
     } else {
-        1.5
+        qnc_style::size("timeline.playhead")
     };
     ui.painter().line_segment(
         [egui::pos2(x, track.top()), egui::pos2(x, track.bottom())],
@@ -1899,12 +1914,12 @@ fn paint_virtual_spans(
             input.theme.wave_a2
         };
         ui.painter()
-            .rect_filled(rect, 1.0, base.linear_multiply(0.24));
+            .rect_filled(rect, 1.0, base.linear_multiply(strength("segment")));
         ui.painter().rect_stroke(
             rect,
             1.0,
             Stroke::new(
-                if span.selected { 1.8 } else { 1.0 },
+                rim(span.selected),
                 if span.selected {
                     input.theme.focus
                 } else {
@@ -1978,7 +1993,7 @@ fn paint_pictures(ui: &mut egui::Ui, track: Rect, range_start: u64, duration: u6
         let x1 = x_for_frame(track, range_start, duration, span.end_frame);
         let rect = Rect::from_min_max(egui::pos2(x0, top), egui::pos2(x1.max(x0 + 3.0), bottom));
         let color = if span.selected { input.theme.focus } else { input.theme.border };
-        ui.painter().rect_stroke(rect, 1.0, Stroke::new(if span.selected { 1.8 } else { 1.0 }, color), StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 1.0, Stroke::new(rim(span.selected), color), StrokeKind::Inside);
     }
 }
 
@@ -2010,9 +2025,9 @@ fn paint_covers(
             (false, None) => input.theme.shot_range,
         };
         let fill = if cover.selected {
-            base.linear_multiply(0.85)
+            base.linear_multiply(strength("chosen"))
         } else {
-            base.linear_multiply(0.55)
+            base.linear_multiply(strength("plain"))
         };
         ui.painter().rect_filled(rect, 1.0, fill);
         if cover.pending {
@@ -2022,7 +2037,7 @@ fn paint_covers(
         if cover.a1_off && rect.width() >= 24.0 {
             let tag = Rect::from_min_size(rect.min, Vec2::new(24.0, rect.height()));
             ui.painter().rect_filled(tag, 1.0, input.theme.lane_silent);
-            ui.painter().text(tag.center(), Align2::CENTER_CENTER, "A1", FontId::proportional(qnc_style::size("text.mini")), Color32::WHITE);
+            ui.painter().text(tag.center(), Align2::CENTER_CENTER, "A1", FontId::proportional(qnc_style::size("text.mini")), input.theme.text);
         }
         if let Some(label) = cover.label.filter(|_| rect.width() >= 34.0) {
             ui.painter().text(
@@ -2030,7 +2045,7 @@ fn paint_covers(
                 Align2::CENTER_CENTER,
                 label,
                 FontId::proportional(qnc_style::size("text.mini")),
-                Color32::BLACK,
+                input.theme.background,
             );
         }
         if cover.pending && cover.label.is_none() && rect.width() >= 56.0 {
@@ -2063,8 +2078,8 @@ fn paint_empty_slots(ui: &mut egui::Ui, track: Rect, range_start: u64, duration:
             continue;
         }
         let colour = slot.fill.unwrap_or(input.theme.shot_range);
-        ui.painter().rect_filled(rect, 1.0, colour.linear_multiply(if slot.selected { 0.35 } else { 0.12 }));
-        ui.painter().rect_stroke(rect, 1.0, Stroke::new(if slot.selected { 2.0 } else { 1.0 }, colour), StrokeKind::Inside);
+        ui.painter().rect_filled(rect, 1.0, colour.linear_multiply(strength(if slot.selected { "empty_chosen" } else { "empty" })));
+        ui.painter().rect_stroke(rect, 1.0, Stroke::new(rim(slot.selected), colour), StrokeKind::Inside);
         if let Some(label) = slot.label.filter(|_| rect.width() >= 34.0) {
             ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(qnc_style::size("text.mini")), input.theme.text);
         }
@@ -2132,13 +2147,13 @@ fn paint_marker_slots(
             ui.painter().rect_filled(
                 fill,
                 1.0,
-                base.linear_multiply(if selected_only { 0.28 } else { 0.18 }),
+                base.linear_multiply(strength(if selected_only { "slot" } else { "quiet" })),
             );
         }
         ui.painter().rect_stroke(
             rect,
             1.0,
-            Stroke::new(if slot.selected { 1.8 } else { 1.0 }, base),
+            Stroke::new(rim(slot.selected), base),
             StrokeKind::Inside,
         );
     }
@@ -2169,7 +2184,7 @@ fn paint_markers(
             continue;
         }
         let x = x_for_frame(track, range_start, duration, marker.frame);
-        let (width, color) = if hovered == Some(marker.id) { (2.0, input.theme.marker_hover) } else { (1.0, input.theme.focus) };
+        let (width, color) = if hovered == Some(marker.id) { (qnc_style::size("line.strong"), input.theme.marker_hover) } else { (qnc_style::size("line.thin"), input.theme.focus) };
         // With audio bands a marker belongs to the covers: its line runs over the video and
         // A2, never over A1, and it has no "M" over A1's wave (user 2026-10-15).
         let top = track.top() + slot_top(input);
@@ -2196,7 +2211,7 @@ fn paint_markers(
         let split_a1 = marker.split(0);
         let bottom = if split { track.bottom() - video_middle_insets(input).1 } else { track.bottom() };
         // A split cut is red in both parts (user 2026-10-22); a whole one keeps its colour.
-        let (width, color) = if split || split_a1 { (2.0, input.theme.marker_hover) } else { (width, color) };
+        let (width, color) = if split || split_a1 { (qnc_style::size("line.strong"), input.theme.marker_hover) } else { (width, color) };
         ui.painter().line_segment([egui::pos2(x, top), egui::pos2(x, bottom)], Stroke::new(width, color));
         if split {
             paint_sound_sides(ui, track, range_start, duration, marker, &[], input);
@@ -2258,7 +2273,7 @@ fn paint_lane_sides(ui: &mut egui::Ui, track: Rect, range_start: u64, duration: 
     let (mut left, mut right) = (picture, picture);
     for side in marker.sides(lane) {
         let at = x(side);
-        let width = if moving.contains(&side) { 3.0 } else { 2.0 };
+        let width = if moving.contains(&side) { qnc_style::size("line.heavy") } else { qnc_style::size("line.strong") };
         ui.painter().line_segment([egui::pos2(at, top), egui::pos2(at, bottom)], Stroke::new(width, input.theme.marker_hover));
         (left, right) = (left.min(at), right.max(at));
     }
@@ -2319,7 +2334,7 @@ fn paint_range_outline(
         egui::pos2(x1.max(x0 + 3.0), track.bottom() - 1.0),
     );
     ui.painter()
-        .rect_stroke(rect, 1.0, Stroke::new(1.2, color), StrokeKind::Inside);
+        .rect_stroke(rect, 1.0, Stroke::new(qnc_style::size("line.thin"), color), StrokeKind::Inside);
 }
 
 fn paint_in_out_dim(

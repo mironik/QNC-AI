@@ -8,3 +8,4 @@ description = "QNC public passive UI component: the panels of a form float insid
 eframe = { workspace = true }
 qnc-board = { workspace = true }
 qnc-style = { workspace = true }
+qnc-ui-kit = { workspace = true }

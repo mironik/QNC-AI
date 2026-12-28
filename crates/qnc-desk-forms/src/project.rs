@@ -38,6 +38,7 @@ impl Projects {
 
     /// Ingest on the newest base with no story (made the one Ingest works in), or on its own.
     fn new_project(&self) -> Result<(), String> {
+        qnc_guest::may_write()?;
         match qnc_ingest_base::newest_without_story(&self.root)? {
             Some(base) => {
                 qnc_ingest_base::open(&self.root, &base.id)?;
@@ -58,10 +59,14 @@ impl Projects {
 impl ShellDesktopApp for Projects {
     fn show_desktop(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         if let Some(error) = &self.error {
-            ui.label(egui::RichText::new(error).color(qnc_desktop_theme::danger()));
+            ui.label(qnc_ui_kit::words(error, qnc_desktop_theme::danger()));
         }
         inside(&mut self.app, ctx, ui);
         let done = if self.app.take_new_asked() {
+            // The sign-in the desktop asks for is the answer, not an error.
+            if qnc_guest::may_change("new project").is_err() && qnc_user_settings::browsing() {
+                return;
+            }
             self.new_project()
         } else if let Some(story) = self.app.take_opened() {
             self.open(&story)

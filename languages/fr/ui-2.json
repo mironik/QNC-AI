@@ -167,7 +167,7 @@
     "transcript.empty": "Ce clip n’est pas encore transcrit : cochez des clips dans le pool (ou posez l’IN/OUT de ce clip, sans eux le clip entier) et appuyez sur Transcrire.",
     "transcript.no_clip": "Choisissez un clip dans le media pool.",
     "ma.transcribe": "Transcrire",
-    "ma.transcribe_repass": "Refaire (HR)",
+    "ma.transcribe_repass": "Refaire",
     "ma_script.media": "Media pool et lecteur",
     "ma_script.media_title": "Media pool, lecteur et timeline source",
     "writer.untitled": "Sujet sans titre de travail",

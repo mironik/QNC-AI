@@ -41,14 +41,14 @@ pub fn show<'a>(
         ui.allocate_rect(rect, Sense::hover());
         let inner = egui::UiBuilder::new().max_rect(rect.shrink(pad)).layout(egui::Layout::right_to_left(egui::Align::Center));
         ui.scope_builder(inner, |ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.spacing_mut().item_spacing.x = qnc_ui_kit::style_standard_action_button_gap();
             ui.spacing_mut().interact_size = Vec2::new(style_button_width(), theme.chrome_control_height);
             for (index, action) in actions.iter().enumerate() {
                 let on = enabled(action.action_id);
                 let response = if index == 0 {
-                    qnc_ui_kit::strong_button(ui, action.label, on, theme.accent, theme.chrome_control_height)
+                    qnc_ui_kit::main_button(ui, action.label, on)
                 } else {
-                    qnc_ui_kit::chrome_button(ui, action.label, on, false, qnc_theme_styles::button(theme))
+                    qnc_ui_kit::button(ui, action.label, on, false)
                 };
                 if response.clicked() {
                     clicked = Some(action.action_id.to_string());

@@ -6,7 +6,7 @@
 pub const MODULE_ID: &str = "qnc.module.ai-engines";
 
 /// The engines a feature may name: the jobs of the AI catalog of this host.
-pub const KEYS: [&str; 7] = ["transcribe.fast", "transcribe.best", "letters", "shot_content", "shot_caption", "translate", "smooth"];
+pub const KEYS: [&str; 6] = ["transcribe", "letters", "shot_content", "shot_caption", "translate", "smooth"];
 
 /// Where an engine runs: on this computer or on the AI server of this computer (`qnc-ai-place`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,22 +20,24 @@ pub enum Runs {
 /// Where the engine of `key` runs: on this computer (its program and model), on the AI server of
 /// this computer, or why it is not installed.
 pub fn state(key: &str) -> Result<Runs, String> {
-    use qnc_ai_catalog::Quality;
-    let (program, model) = match key {
-        "transcribe.fast" => qnc_ai_catalog::installed_transcriber_for(Quality::Fast).map(|engine| (engine.program, engine.model))?,
-        "transcribe.best" => qnc_ai_catalog::installed_transcriber_for(Quality::Best).map(|engine| (engine.program, engine.model))?,
-        "letters" => qnc_ai_catalog::installed_letter_aligner().map(|engine| (engine.program, engine.model))?,
-        "shot_content" => qnc_ai_catalog::installed_shot_content().map(|engine| (engine.program, engine.model))?,
-        "shot_caption" => qnc_ai_catalog::installed_shot_captioner().map(|engine| (engine.program, engine.model))?,
-        "translate" => qnc_ai_catalog::installed_translator().map(|engine| (engine.program, engine.model))?,
-        "smooth" => qnc_ai_catalog::installed_frame_interpolator().map(|engine| (engine.program, engine.model))?,
+    let mut engines: Vec<(String, std::path::PathBuf)> = match key {
+        // Every engine the computer transcribes with: one per language and the one for the rest.
+        "transcribe" => qnc_ai_catalog::installed_transcribers_used()?.into_iter().map(|(_, engine)| (engine.program, engine.model)).collect(),
+        "letters" => qnc_ai_catalog::installed_letter_aligner().map(|engine| vec![(engine.program, engine.model)])?,
+        "shot_content" => qnc_ai_catalog::installed_shot_content().map(|engine| vec![(engine.program, engine.model)])?,
+        "shot_caption" => qnc_ai_catalog::installed_shot_captioner().map(|engine| vec![(engine.program, engine.model)])?,
+        "translate" => qnc_ai_catalog::installed_translator().map(|engine| vec![(engine.program, engine.model)])?,
+        "smooth" => qnc_ai_catalog::installed_frame_interpolator().map(|engine| vec![(engine.program, engine.model)])?,
         other => return Err(format!("no AI engine '{other}'")),
     };
-    let engine = format!("{program}, {}", qnc_ai_catalog::model_name(&model));
+    engines.dedup();
+    let engine = engines.iter().map(|(program, model)| format!("{program}, {}", qnc_ai_catalog::model_name(model))).collect::<Vec<_>>().join("; ");
     if let Some(server) = qnc_ai_place::server()? {
         return Ok(Runs::Server { address: server.address, engine });
     }
-    qnc_plugin_process::beside_application(&program)?;
+    for (program, _) in &engines {
+        qnc_plugin_process::beside_application(program)?;
+    }
     Ok(Runs::Here(engine))
 }
 

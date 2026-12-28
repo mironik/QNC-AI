@@ -13,4 +13,5 @@ qnc-dev-diagnostics = { workspace = true }
 qnc-ingest-layout = { workspace = true }
 qnc-story-header = { workspace = true }
 qnc-story-header-view = { workspace = true }
+qnc-ui-kit = { workspace = true }
 qnc-work-settings = { workspace = true }

@@ -296,9 +296,9 @@ struct Job {
     /// 2026-11-18: the graphics card and the processor together).
     #[serde(default)]
     fast_with: Vec<String>,
-    /// The engine that alone hears a language (its code, as the project's speech language) right:
-    /// every transcript of a project in that language is its, the first time and at once, and
-    /// nothing corrects it (user 2026-11-30: "neka bude jedini prijepis za hrvatske projekte").
+    /// The engine that hears a language (its code, as the project's speech language): every
+    /// transcript of a project in that language is its, in one pass (user 2026-12-27); a language
+    /// without one is heard by the fast engine. The user chooses them in Settings.
     #[serde(default)]
     alone: std::collections::BTreeMap<String, String>,
     /// The engine that hears a clip while it plays, a little ahead of the playhead (user
@@ -433,16 +433,44 @@ pub fn language_transcriber(path: &Path, language: &str) -> Result<Option<Transc
     file.transcribe.alone.get(language).map(|id| engine_in(&file, folder, id)).transpose()
 }
 
-/// The engines that hear `language` at `quality` on this host: the one that hears the language
-/// alone when the catalog names it, else those of the quality (every fast one for `Fast`).
-pub fn installed_transcribers_in(language: &str, quality: Quality) -> Result<Vec<Transcriber>, String> {
-    if let Some(alone) = installed_language_transcriber(language)? {
-        return Ok(vec![alone]);
+/// The engines that hear `language` on this host (user 2026-12-27: one pass, one engine for the
+/// language): the one the catalog names for it, else those for every other language. No language is
+/// a case of its own in the code; nothing falls back when a named engine is not here.
+pub fn installed_transcribers_in(language: &str) -> Result<Vec<Transcriber>, String> {
+    transcribers_in(&installed_path()?, language)
+}
+
+/// The engines of the catalog at `path` that hear `language`.
+pub fn transcribers_in(path: &Path, language: &str) -> Result<Vec<Transcriber>, String> {
+    match language_transcriber(path, language)? {
+        Some(engine) => Ok(vec![engine]),
+        None => fast_transcribers(path),
     }
-    match quality {
-        Quality::Fast => installed_fast_transcribers(),
-        Quality::Best | Quality::Live => Ok(vec![installed_transcriber_for(quality)?]),
+}
+
+/// Every engine this host transcribes with: the engine of each language the catalog names (its
+/// code), then those for every other language (no code). Each must be here.
+pub fn installed_transcribers_used() -> Result<Vec<(Option<String>, Transcriber)>, String> {
+    transcribers_used(&installed_path()?)
+}
+
+/// Every engine the catalog at `path` transcribes with.
+pub fn transcribers_used(path: &Path) -> Result<Vec<(Option<String>, Transcriber)>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file: File = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let folder = path.parent().ok_or("the AI catalog has no folder")?;
+    let mut used = Vec::new();
+    for (language, id) in &file.transcribe.alone {
+        used.push((Some(language.clone()), engine_in(&file, folder, id)?));
     }
+    used.extend(fast_transcribers(path)?.into_iter().map(|engine| (None, engine)));
+    Ok(used)
+}
+
+/// How many clips the engines of `language` hear at the same time on this host (one when they are
+/// not here: the hearing itself says why).
+pub fn installed_places_in(language: &str) -> usize {
+    installed_transcribers_in(language).map_or(1, |engines| engines.iter().map(|engine| engine.parallel.max(1) as usize).sum::<usize>()).max(1)
 }
 
 /// The transcription engine `id` of this host's catalog, whatever is selected (plug-in contracts

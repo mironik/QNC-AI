@@ -10,6 +10,8 @@ qnc-desk-place = { workspace = true }
 qnc-edit-step = { workspace = true }
 qnc-settings-block = { workspace = true }
 qnc-ui-text = { workspace = true }
+qnc-user-gate = { workspace = true }
+qnc-users = { workspace = true }
 qnc-user-settings = { workspace = true }
 qnc-voice-record = { workspace = true }
 qnc-wizard-text = { workspace = true }

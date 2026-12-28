@@ -41,6 +41,9 @@ impl IngestApplication {
     }
 
     pub(crate) fn confirm_source_selection(&mut self, uri: String) -> IngestDispatchResult {
+        if let Err(refused) = qnc_guest::may_change("select") {
+            return IngestDispatchResult::rejected(refused);
+        }
         if self.playback_guard_active() {
             return self.playback_guard_rejected();
         }

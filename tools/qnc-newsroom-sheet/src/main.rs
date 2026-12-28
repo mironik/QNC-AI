@@ -107,7 +107,7 @@ impl eframe::App for App {
             if self.tab == Tab::Profile {
                 let project = self.project.as_ref().map(|project| project.profile.clone().unwrap_or_else(|| "—".into()));
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    asked = qnc_script_profile_editor::show(ui, &mut self.profiles, &self.theme, project.as_deref());
+                    asked = qnc_script_profile_editor::show(ui, &mut self.profiles, project.as_deref());
                 });
             }
         });

@@ -1,0 +1,18 @@
+{
+  "module_id": "qnc.module.guest",
+  "module_name": "guest",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["guest.ask"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.probe.full", "source.scan", "player.command", "project.workflow"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner"],
+  "state_policy": "session_local",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-guest",
+  "reader_policy": "Whether the guest sits at this program, and the refusal every block that writes gives them; what the user does themselves while nobody is signed in asks the desktop for the sign-in. Nothing of the guest is kept in a file or a database."
+}

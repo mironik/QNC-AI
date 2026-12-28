@@ -11,7 +11,7 @@
 //! kind is open is a view choice of this process (egui memory); the panel holds no other state,
 //! reads nothing and gives catalog actions.
 
-use eframe::egui::{self, Align, Id, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2};
+use eframe::egui::{self, Align, Id, Layout, Rect, Sense, Ui, UiBuilder, Vec2};
 use qnc_action_event::ActionEvent;
 use qnc_script::{seconds_label, KindSpec, Role, ScriptView, ADD_CLIP, CLEAR_EDITOR, DRAFT, EDITOR_NOTE, EDITOR_TEXT, EXPORT, OPEN_EXPORT, PANEL, SAVE_TEXT, SEND_STORY};
 use qnc_text_source_editor::{Answer, Editor, EditorButton};
@@ -73,11 +73,10 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     // form does not appear and go around its overlay.
     if view.header.alone {
         if view.header.saving {
-            ui.centered_and_justified(|ui| ui.label(RichText::new(qnc_ui_text::text("header.title")).color(theme.text_muted).size(theme.font_ui + 2.0)));
+            ui.centered_and_justified(|ui| ui.label(qnc_ui_kit::muted(qnc_ui_text::text("header.title")).size(theme.font_ui + 2.0)));
         }
         return None;
     }
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let mut asked = None;
     // A block taken into the frame by a click opens the editor of its kind.
     let editing = view.editing.and_then(|id| view.kind_of(id)).map(|kind| kind.id.clone());
@@ -92,7 +91,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     ui.painter().rect_filled(bar, 0.0, theme.surface);
     ui.painter().line_segment([bar.left_bottom(), bar.right_bottom()], line);
     let mut top = ui.new_child(UiBuilder::new().max_rect(bar.shrink2(Vec2::new(14.0, 6.0))).layout(Layout::top_down(Align::Min)));
-    if let Some(event) = paint_header(&mut top, view, theme, style) {
+    if let Some(event) = paint_header(&mut top, view, theme) {
         asked = Some(event);
     }
 
@@ -110,22 +109,22 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     buttons.spacing_mut().item_spacing.x = style_story_gap();
     // The commands: what works on the whole story (user 2026-11-11: B-roll suggested by a button).
     // The skeleton: every statement that waits goes into the story in one command.
-    if qnc_ui_kit::chrome_button(&mut buttons, qnc_ui_text::text("writer.skeleton"), !view.waiting.is_empty(), false, style).on_hover_text(qnc_ui_text::text("writer.skeleton_hint")).clicked() {
+    if qnc_ui_kit::button(&mut buttons, qnc_ui_text::text("writer.skeleton"), !view.waiting.is_empty(), false).on_hover_text(qnc_ui_text::text("writer.skeleton_hint")).clicked() {
         asked = Some(ActionEvent::key(qnc_script::SKELETON).at(qnc_script::PANEL));
     }
-    if let Some(event) = qnc_script_panel::broll_buttons(&mut buttons, view, style) {
+    if let Some(event) = qnc_script_panel::broll_buttons(&mut buttons, view) {
         asked = Some(event);
     }
     buttons.with_layout(Layout::right_to_left(Align::Center), |buttons| {
         buttons.spacing_mut().item_spacing.x = style_story_gap();
-        buttons.spacing_mut().interact_size = Vec2::new(style_story_button(), theme.chrome_control_height);
         let kinds: Vec<&KindSpec> = view.profile.iter().flat_map(|profile| &profile.kinds).collect();
         for kind in kinds.iter().rev() {
             // A kind of the anchor (NAJAVA, ODJAVA) goes in once; its button greys once it is there.
             let used = kind.role == Role::Anchor && view.blocks.iter().any(|row| row.block.kind == kind.id);
             let on = open.as_deref() == Some(kind.id.as_str());
             let cell = Vec2::new(style_story_button(), theme.chrome_control_height);
-            let pressed = buttons.allocate_ui_with_layout(cell, Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| qnc_ui_kit::chrome_button(ui, &kind.short, !used, on, style).on_hover_text(&kind.label).clicked()).inner;
+            let (place, _) = buttons.allocate_exact_size(cell, Sense::hover());
+            let pressed = qnc_ui_kit::button_in(buttons, place, &kind.short, !used, on).on_hover_text(&kind.label).clicked();
             if pressed {
                 if kind.role == Role::Clip {
                     qnc_media_overlay::set_open(ui.ctx(), true);
@@ -154,7 +153,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
                 qnc_text_source_editor::focus(ui.ctx(), EDITOR_ID);
             }
             ui.ctx().data_mut(|data| data.insert_temp(last, shown));
-            let answer = if kind.role == Role::Clip { clip_row(&mut panel, kind, view, theme, style) } else { editor(&mut panel, kind, view, theme) };
+            let answer = if kind.role == Role::Clip { clip_row(&mut panel, kind, view, theme) } else { editor(&mut panel, kind, view, theme) };
             if let Some((event, close)) = answer {
                 if close {
                     set_open_kind(ui, None);
@@ -165,7 +164,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         None => {
             ui.ctx().data_mut(|data| data.remove::<(String, Option<i64>)>(Id::new("qnc_script_writer_editor_for")));
             panel.add_space(area.height() / 2.0 - theme.font_ui);
-            panel.vertical_centered(|ui| ui.label(RichText::new(qnc_ui_text::text("writer.frame_hint")).color(theme.text_muted).size(theme.font_ui + 1.0)));
+            panel.vertical_centered(|ui| ui.label(qnc_ui_kit::muted(qnc_ui_text::text("writer.frame_hint")).size(theme.font_ui + 1.0)));
         }
     }
 
@@ -191,7 +190,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
     let mut shot_from = 0;
     for row in leads {
         lead.add_space(qnc_style::size("space.tight"));
-        let event = qnc_script_panel::table::line(&mut lead, "script", row, view, theme, style, shot_from);
+        let event = qnc_script_panel::table::line(&mut lead, "script", row, view, theme, shot_from);
         shot_from += qnc_script_panel::block_shots(row, view);
         answer(event, ui);
     }
@@ -208,10 +207,10 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         list.spacing_mut().item_spacing.y = 2.0;
         if view.blocks.is_empty() && view.waiting.is_empty() {
             list.add_space(qnc_style::size("space.normal"));
-            list.label(RichText::new(qnc_ui_text::text("writer.story_empty")).color(theme.text_muted).size(theme.font_ui));
+            list.label(qnc_ui_kit::muted(qnc_ui_text::text("writer.story_empty")));
         }
         for row in story {
-            let event = qnc_script_panel::table::line(list, "script", row, view, theme, style, shot_from);
+            let event = qnc_script_panel::table::line(list, "script", row, view, theme, shot_from);
             shot_from += qnc_script_panel::block_shots(row, view);
             answer(event, ui);
         }
@@ -222,7 +221,7 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
         let mut cards = ui.new_child(UiBuilder::new().max_rect(column.shrink(10.0)).layout(Layout::top_down(Align::Min)));
         cards.set_clip_rect(column.intersect(ui.clip_rect()));
         egui::ScrollArea::vertical().id_salt("qnc_script_writer_waiting").auto_shrink([false, false]).show(&mut cards, |cards| {
-            let event = qnc_script_panel::table::waiting_cards(cards, &view.waiting, theme, style);
+            let event = qnc_script_panel::table::waiting_cards(cards, &view.waiting, theme);
             answer(event, ui);
         });
     }
@@ -233,9 +232,9 @@ pub fn show(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) ->
 /// One row: the title and the lengths on the left (approved, written so far, and what is left or
 /// how much it is over), the documents that leave the script on the right; under it what the
 /// script says, or the link to the document written.
-fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
+fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let mut asked = None;
-    let muted = |text: &str| RichText::new(text).color(theme.text_muted).size(theme.font_ui);
+    let muted = |text: &str| qnc_ui_kit::muted(text);
     let out = !view.blocks.is_empty() && !view.exporting;
     let total = view.total_seconds();
     let target = view.target_seconds;
@@ -255,25 +254,25 @@ fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // The documents: what leaves the script (user 2026-11-01). No recording here (user
             // 2026-11-29): the OFF is read and recorded in MA Audio.
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.send_story"), out, false, style).on_hover_text(qnc_ui_text::text("script.send_story_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.send_story"), out, false).on_hover_text(qnc_ui_text::text("script.send_story_hint")).clicked() {
                 asked = Some(ActionEvent::key(SEND_STORY).at(PANEL));
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.draft"), out, false, style).on_hover_text(qnc_ui_text::text("script.draft_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.draft"), out, false).on_hover_text(qnc_ui_text::text("script.draft_hint")).clicked() {
                 asked = Some(ActionEvent::key(DRAFT).at(PANEL));
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.copy"), !view.blocks.is_empty(), false, style).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.copy"), !view.blocks.is_empty(), false).clicked() {
                 ui.ctx().copy_text(view.text());
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("writer.review"), out, false, style).on_hover_text(qnc_ui_text::text("script.export_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("writer.review"), out, false).on_hover_text(qnc_ui_text::text("script.export_hint")).clicked() {
                 asked = Some(ActionEvent::key(EXPORT).at(PANEL));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 // The header of the story is filled in its own form and is not shown here (user
                 // 2026-11-30): only the working title.
-                ui.label(RichText::new(title).color(theme.text).strong().size(theme.font_ui + 4.0));
+                ui.label(qnc_ui_kit::title(title));
                 for (text, colour) in &lengths {
                     ui.add_space(qnc_style::size("space.loose"));
-                    ui.label(RichText::new(text).color(*colour).size(theme.font_ui + 2.0));
+                    ui.label(qnc_ui_kit::words(text, *colour).size(theme.font_ui + 2.0));
                 }
             });
         });
@@ -283,10 +282,10 @@ fn paint_header(ui: &mut Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme
             ui.label(muted(&qnc_ui_text::fill("writer.anchor", &[("anchor", &seconds_label(view.anchor_seconds))])));
         }
         if !view.message.is_empty() {
-            ui.label(RichText::new(&view.message).color(if qnc_script::is_plain(&view.message) { theme.text_muted } else { theme.danger }).size(theme.font_ui));
+            ui.label(qnc_ui_kit::words(&view.message, if qnc_script::is_plain(&view.message) { theme.text_muted } else { theme.danger }));
         } else if let Some(file) = view.exported.as_deref() {
             let name = std::path::Path::new(file).file_name().map_or_else(|| file.to_string(), |name| name.to_string_lossy().into_owned());
-            let link = egui::Label::new(RichText::new(qnc_ui_text::fill("script.exported", &[("file", &name)])).color(theme.focus).underline().size(theme.font_ui)).sense(Sense::click());
+            let link = egui::Label::new(qnc_ui_kit::words(qnc_ui_text::fill("script.exported", &[("file", &name)]), theme.focus).underline().size(theme.font_ui)).sense(Sense::click());
             if ui.add(link).on_hover_text(file).clicked() {
                 asked = Some(ActionEvent::key(OPEN_EXPORT).at(PANEL));
             }
@@ -329,21 +328,21 @@ fn editor(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_t
 
 /// The row of a clip kind: what goes in (the IN-OUT of the clip on the source timeline), the
 /// media window to open again, Add and Cancel.
-fn clip_row(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<(ActionEvent, bool)> {
+fn clip_row(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<(ActionEvent, bool)> {
     let mut asked = None;
     let say = if view.marks { qnc_ui_text::fill("writer.clip_title", &[("kind", &next_mark(kind, view))]) } else { qnc_ui_text::text("writer.clip_no_marks").to_string() };
-    ui.label(RichText::new(say).color(if view.marks { theme.text } else { theme.text_muted }).size(theme.font_ui + 1.0));
+    ui.label(qnc_ui_kit::words(say, if view.marks { theme.text } else { theme.text_muted }).size(theme.font_ui + 1.0));
     ui.add_space(qnc_style::size("space.small"));
     ui.horizontal(|ui| {
-        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("ma_script.media"), true, false, style).clicked() {
+        if qnc_ui_kit::button(ui, qnc_ui_text::text("ma_script.media"), true, false).clicked() {
             qnc_media_overlay::set_open(ui.ctx(), true);
         }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("common.cancel"), true, false, style).clicked() {
-                asked = Some((ActionEvent::key(CLEAR_EDITOR).at(PANEL), true));
-            }
-            if qnc_ui_kit::strong_button(ui, qnc_ui_text::text("writer.clip_add"), view.marks, theme.accent, theme.chrome_control_height).clicked() {
+        qnc_ui_kit::answer_row(ui, |ui| {
+            if qnc_ui_kit::main_button(ui, qnc_ui_text::text("writer.clip_add"), view.marks).clicked() {
                 asked = Some((ActionEvent::key(ADD_CLIP).with_target(kind.id.clone()).at(PANEL), true));
+            }
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("common.cancel"), true, false).clicked() {
+                asked = Some((ActionEvent::key(CLEAR_EDITOR).at(PANEL), true));
             }
         });
     });
@@ -356,7 +355,6 @@ fn clip_row(ui: &mut Ui, kind: &KindSpec, view: &ScriptView, theme: &qnc_desktop
 pub fn show_clip_bar(ui: &mut Ui, view: &ScriptView, search: &qnc_transcript_panel::SearchView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let rect = ui.available_rect_before_wrap();
     ui.painter().rect_filled(rect, 0.0, theme.surface);
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let open = open_kind(ui);
     let mut asked = None;
     let mut bar = ui.new_child(UiBuilder::new().max_rect(rect.shrink2(Vec2::new(12.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
@@ -369,9 +367,9 @@ pub fn show_clip_bar(ui: &mut Ui, view: &ScriptView, search: &qnc_transcript_pan
             let label = format!("+ {}", next_mark(kind, view));
             let enabled = view.marks && view.recording.is_none();
             let pressed = if open.as_deref() == Some(kind.id.as_str()) {
-                qnc_ui_kit::strong_button(ui, &label, enabled, theme.accent, theme.chrome_control_height).clicked()
+                qnc_ui_kit::main_button(ui, &label, enabled).clicked()
             } else {
-                qnc_ui_kit::chrome_button(ui, &label, enabled, false, style).on_hover_text(&kind.label).clicked()
+                qnc_ui_kit::button(ui, &label, enabled, false).on_hover_text(&kind.label).clicked()
             };
             if pressed {
                 asked = Some(ActionEvent::key(ADD_CLIP).with_target(kind.id.clone()).at(PANEL));

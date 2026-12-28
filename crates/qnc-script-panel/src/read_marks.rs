@@ -70,11 +70,11 @@ pub(crate) fn show(ui: &mut egui::Ui, text: &str, shown: &Shown<'_>, theme: &qnc
     };
     let clicked = response.on_hover_text(hint).clicked();
     if let Some(extra) = shown.check.filter(|check| !check.extra.is_empty()).map(|check| check.extra.join(" ")) {
-        ui.label(egui::RichText::new(qnc_ui_text::fill("script.read_extra", &[("words", &extra)])).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(qnc_ui_text::fill("script.read_extra", &[("words", &extra)])));
     }
     if !shown.lengths.is_empty() {
         let lengths = shown.lengths.iter().map(|seconds| format!("{seconds:.1} s")).collect::<Vec<_>>().join(" · ");
-        ui.label(egui::RichText::new(qnc_ui_text::fill("script.mark_lengths", &[("lengths", &lengths)])).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(qnc_ui_text::fill("script.mark_lengths", &[("lengths", &lengths)])));
     }
     (clicked, right)
 }

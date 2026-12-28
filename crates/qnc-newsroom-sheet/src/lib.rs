@@ -8,7 +8,7 @@
 
 
 
-use eframe::egui::{self, Align2, RichText, Stroke, Vec2};
+use eframe::egui::{self, Align2, Stroke, Vec2};
 use qnc_desktop_theme::Theme;
 use qnc_settings_form::{FieldKind, GridStyle};
 
@@ -112,7 +112,7 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
                     ui.spacing_mut().item_spacing.y = 4.0;
                     egui::ScrollArea::vertical().max_height(body_height).auto_shrink([false, true]).show(ui, |ui| {
                         if editing {
-                            editor(ui, overlay, theme);
+                            editor(ui, overlay);
                         } else {
                             let at = match &place {
                                 Place::Row(at, arrived) => Some((*at, *arrived)),
@@ -129,7 +129,7 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
                 });
                 egui::Frame::NONE.inner_margin(style_margin()).show(ui, |ui| {
                     answer = if editing {
-                        editor_buttons(ui, overlay, theme)
+                        editor_buttons(ui, overlay)
                     } else {
                         // The arrows between Cancel and Create, Enter presses the one the keyboard
                         // is on (not the Enter that brought it there).
@@ -146,7 +146,7 @@ pub fn show(ctx: &egui::Context, overlay: &mut SheetOverlay, theme: &Theme, cata
                             Place::Buttons(row, _) => row.chosen(),
                             Place::Row(..) => None,
                         };
-                        let clicked = fill_buttons(ui, overlay, theme, chosen);
+                        let clicked = fill_buttons(ui, overlay, chosen);
                         pressed.or(clicked)
                     };
                 });
@@ -217,11 +217,6 @@ fn title_bar(ui: &mut egui::Ui, theme: &Theme, title: &str, width: f32, height: 
     );
 }
 
-/// Buttons on the right of their row, the proposed one rightmost.
-fn right_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
-}
-
 fn style(theme: &Theme) -> GridStyle {
     GridStyle {
         label_color: theme.text_muted,
@@ -235,18 +230,18 @@ fn style(theme: &Theme) -> GridStyle {
 
 /// A text box as tall as a row, its text in the middle.
 pub fn row_box(text: &mut String, width: f32) -> egui::TextEdit<'_> {
-    qnc_ui_kit::row_field(text, width, style_row_height())
+    qnc_ui_kit::row_field(text, width)
 }
 
 /// A row's label on the left, as wide as the labels of the fields and as tall as the row.
-pub fn label(ui: &mut egui::Ui, theme: &Theme, text: &str) {
-    let text = RichText::new(text).size(theme.font_ui).color(theme.text_muted);
+pub fn label(ui: &mut egui::Ui, text: &str) {
+    let text = qnc_ui_kit::muted(text);
     ui.add_sized(Vec2::new(style_label_width(), style_row_height()), egui::Label::new(text));
     ui.add_space(style_row_gap());
 }
 
-pub fn button(ui: &mut egui::Ui, label: &str, enabled: bool, theme: &Theme) -> bool {
-    qnc_ui_kit::chrome_button(ui, label, enabled, false, qnc_theme_styles::button(theme)).clicked()
+pub fn button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
+    qnc_ui_kit::button(ui, label, enabled, false).clicked()
 }
 
 /// The sheet filled: its choice, the project name, its fields. `at` is the row the keyboard is
@@ -266,18 +261,13 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
         }
     }
     ui.horizontal(|ui| {
-        label(ui, theme, qnc_ui_text::text("sheet.sheet"));
+        label(ui, qnc_ui_text::text("sheet.sheet"));
         let shown = overlay.sheets.current().map_or("—".to_string(), |sheet| sheet.name.clone());
-        let combo = egui::ComboBox::from_id_salt("qnc_story_sheet_choice").selected_text(shown).width(field_w * 0.6).show_ui(ui, |ui| {
-            for (index, (sheet, _)) in overlay.sheets.list.iter().enumerate() {
-                if ui.selectable_label(index == overlay.sheets.chosen, &sheet.name).clicked() {
-                    chosen = Some(index);
-                }
-            }
-        });
+        let (combo, picked) = qnc_ui_kit::menu(ui, "qnc_story_sheet_choice", field_w * 0.6, shown, overlay.sheets.list.iter().enumerate().map(|(index, (sheet, _))| (index == overlay.sheets.chosen, sheet.name.clone())));
+        chosen = picked.or(chosen);
         // Its choice is framed while the keyboard is on the row, not its label.
-        qnc_ui_kit::paint_focus(ui, combo.response.rect.expand(2.0), at.is_some_and(|(row, _)| row == 0), theme.focus);
-        if button(ui, qnc_ui_text::text("sheet.edit"), overlay.sheets.current().is_some(), theme) {
+        qnc_ui_kit::paint_focus(ui, combo.rect.expand(2.0), at.is_some_and(|(row, _)| row == 0), theme.focus);
+        if button(ui, qnc_ui_text::text("sheet.edit"), overlay.sheets.current().is_some()) {
             overlay.editing = overlay.sheets.current().cloned();
         }
     });
@@ -290,8 +280,8 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
     // Row 1, the project name.
     let name_id = egui::Id::new(NAME_ID);
     ui.horizontal(|ui| {
-        label(ui, theme, qnc_ui_text::text("project.project_name"));
-        let edit = qnc_ui_kit::row_field(&mut overlay.name, field_w, style_row_height()).id(name_id);
+        label(ui, qnc_ui_text::text("project.project_name"));
+        let edit = qnc_ui_kit::row_field(&mut overlay.name, field_w).id(name_id);
         let name = ui.add_enabled(overlay.name_editable, edit.hint_text(qnc_ui_text::text("project.name_new_project")));
         // The one focus frame of the row the keyboard is on: around its box, not its label.
         qnc_ui_kit::paint_focus(ui, name.rect.expand(2.0), at.is_some_and(|(row, _)| row == 1), theme.focus);
@@ -324,37 +314,30 @@ fn fill(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme, at: Option
         }
         ui.add_space(style_row_gap() / 2.0);
         ui.horizontal(|ui| {
-            label(ui, theme, qnc_ui_text::text("sheet.template"));
+            label(ui, qnc_ui_text::text("sheet.template"));
             let shown = overlay.templates.get(overlay.template).map_or("—".to_string(), |(_, name)| name.clone());
-            let mut picked = None;
-            let combo = egui::ComboBox::from_id_salt("qnc_story_sheet_template").selected_text(shown).width(field_w * 0.6).show_ui(ui, |ui| {
-                for (index, (_, name)) in overlay.templates.iter().enumerate() {
-                    if ui.selectable_label(index == overlay.template, name).clicked() {
-                        picked = Some(index);
-                    }
-                }
-            });
-            qnc_ui_kit::paint_focus(ui, combo.response.rect.expand(2.0), here, theme.focus);
+            let (combo, picked) = qnc_ui_kit::menu(ui, "qnc_story_sheet_template", field_w * 0.6, shown, overlay.templates.iter().enumerate().map(|(index, (_, name))| (index == overlay.template, name.clone())));
+            qnc_ui_kit::paint_focus(ui, combo.rect.expand(2.0), here, theme.focus);
             if let Some(index) = picked {
                 overlay.template = index;
             }
         });
     }
     if !overlay.message.is_empty() {
-        ui.label(RichText::new(&overlay.message).color(theme.danger));
+        ui.label(qnc_ui_kit::error(&overlay.message));
     }
     typed
 }
 
 /// Confirm (rightmost) and Cancel of the filled sheet. The one the keyboard is on is the strong
 /// (green) button, the other a plain one (user 2026-11-08: green only while it has the focus).
-fn fill_buttons(ui: &mut egui::Ui, overlay: &SheetOverlay, theme: &Theme, on_button: Option<&str>) -> Option<Answer> {
+fn fill_buttons(ui: &mut egui::Ui, overlay: &SheetOverlay, on_button: Option<&str>) -> Option<Answer> {
     let mut answer = None;
-    right_row(ui, |ui| {
-        if sheet_button(ui, theme, &overlay.confirm_label, ready(overlay), on_button == Some(CONFIRM)) {
+    qnc_ui_kit::answer_row(ui, |ui| {
+        if sheet_button(ui, &overlay.confirm_label, ready(overlay), on_button == Some(CONFIRM)) {
             answer = Some(Answer::Confirm);
         }
-        if sheet_button(ui, theme, qnc_ui_text::text("common.cancel"), true, on_button == Some(CANCEL)) {
+        if sheet_button(ui, qnc_ui_text::text("common.cancel"), true, on_button == Some(CANCEL)) {
             answer = Some(Answer::Cancel);
         }
     });
@@ -362,10 +345,10 @@ fn fill_buttons(ui: &mut egui::Ui, overlay: &SheetOverlay, theme: &Theme, on_but
 }
 
 /// A button of the sheet: green while the keyboard is on it, plain otherwise.
-fn sheet_button(ui: &mut egui::Ui, theme: &Theme, label: &str, enabled: bool, focused: bool) -> bool {
+fn sheet_button(ui: &mut egui::Ui, label: &str, enabled: bool, focused: bool) -> bool {
     match focused {
-        true => qnc_ui_kit::strong_button(ui, label, enabled, theme.accent, theme.chrome_control_height).clicked(),
-        false => qnc_ui_kit::chrome_button(ui, label, enabled, false, qnc_theme_styles::button(theme)).clicked(),
+        true => qnc_ui_kit::main_button(ui, label, enabled).clicked(),
+        false => qnc_ui_kit::button(ui, label, enabled, false).clicked(),
     }
 }
 
@@ -381,20 +364,20 @@ const KINDS: [(FieldKind, &str); 7] = [
 
 /// The editor of the sheet: its name, the lock, each field (name, kind, choices, order,
 /// removal) and a new field; Save sheet keeps it on this computer, Back leaves it as it was.
-fn editor(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme) {
+fn editor(ui: &mut egui::Ui, overlay: &mut SheetOverlay) {
     let width = ui.available_width();
     ui.spacing_mut().interact_size.y = style_row_height();
     ui.spacing_mut().item_spacing.y = style_row_gap() / 2.0;
     let Some(sheet) = overlay.editing.as_mut() else { return };
     ui.horizontal(|ui| {
-        label(ui, theme, qnc_ui_text::text("sheet.name"));
+        label(ui, qnc_ui_text::text("sheet.name"));
         ui.add_enabled(!sheet.locked, row_box(&mut sheet.name, width - style_label_width() - style_row_gap()));
     });
     qnc_ui_kit::check_box(ui, &mut sheet.locked, qnc_ui_text::text("sheet.locked"), true);
     ui.add_space(style_row_gap());
-    fields_editor(ui, "qnc_story_sheet", &mut sheet.fields, &mut sheet.options, &mut overlay.new_label, sheet.locked, theme);
+    fields_editor(ui, "qnc_story_sheet", &mut sheet.fields, &mut sheet.options, &mut overlay.new_label, sheet.locked);
     if !overlay.message.is_empty() {
-        ui.label(RichText::new(&overlay.message).color(theme.danger));
+        ui.label(qnc_ui_kit::error(&overlay.message));
     }
 }
 
@@ -408,7 +391,6 @@ pub fn fields_editor(
     options: &mut qnc_settings_form::OptionSets,
     new_label: &mut String,
     locked: bool,
-    theme: &Theme,
 ) {
     let width = ui.available_width();
     let field_label_w = width * 0.4;
@@ -419,14 +401,12 @@ pub fn fields_editor(
             ui.horizontal(|ui| {
                 ui.add(row_box(&mut field.label, field_label_w));
                 let kind = KINDS.iter().find(|(kind, _)| *kind == field.kind).map_or("", |(_, code)| qnc_ui_text::text(code));
-                egui::ComboBox::from_id_salt((salt, "kind", index)).selected_text(kind).width(110.0).show_ui(ui, |ui| {
-                    for (kind, code) in KINDS {
-                        ui.selectable_value(&mut field.kind, kind, qnc_ui_text::text(code));
-                    }
-                });
-                up = up.or((button(ui, "▲", index > 0, theme)).then_some(index));
-                down = down.or((button(ui, "▼", index + 1 < count, theme)).then_some(index));
-                gone = gone.or((button(ui, qnc_ui_text::text("sheet.remove"), true, theme)).then_some(index));
+                if let (_, Some(picked)) = qnc_ui_kit::menu(ui, (salt, "kind", index), 110.0, kind, KINDS.iter().map(|(kind, code)| (*kind == field.kind, qnc_ui_text::text(code)))) {
+                    field.kind = KINDS[picked].0;
+                }
+                up = up.or((button(ui, "▲", index > 0)).then_some(index));
+                down = down.or((button(ui, "▼", index + 1 < count)).then_some(index));
+                gone = gone.or((button(ui, qnc_ui_text::text("sheet.remove"), true)).then_some(index));
             });
             if field.kind == FieldKind::Choice {
                 choices_row(ui, field, options, width);
@@ -445,7 +425,7 @@ pub fn fields_editor(
     ui.add_enabled_ui(!locked, |ui| {
         ui.horizontal(|ui| {
             ui.add(row_box(new_label, field_label_w).hint_text(qnc_ui_text::text("sheet.new_field_hint")));
-            if button(ui, qnc_ui_text::text("sheet.add_field"), !new_label.trim().is_empty(), theme) {
+            if button(ui, qnc_ui_text::text("sheet.add_field"), !new_label.trim().is_empty()) {
                 let field = new_field_in(fields, new_label);
                 fields.push(field);
                 new_label.clear();
@@ -455,11 +435,11 @@ pub fn fields_editor(
 }
 
 /// Save sheet (rightmost) and Back of the editor; the overlay stays open either way.
-fn editor_buttons(ui: &mut egui::Ui, overlay: &mut SheetOverlay, theme: &Theme) -> Option<Answer> {
+fn editor_buttons(ui: &mut egui::Ui, overlay: &mut SheetOverlay) -> Option<Answer> {
     let (mut keep, mut back) = (false, false);
-    right_row(ui, |ui| {
-        keep = qnc_ui_kit::strong_button(ui, qnc_ui_text::text("sheet.save"), true, theme.accent, theme.chrome_control_height).clicked();
-        back = button(ui, qnc_ui_text::text("sheet.back"), true, theme);
+    qnc_ui_kit::answer_row(ui, |ui| {
+        keep = qnc_ui_kit::main_button(ui, qnc_ui_text::text("sheet.save"), true).clicked();
+        back = button(ui, qnc_ui_text::text("sheet.back"), true);
     });
     if keep {
         if let Some(Err(error)) = overlay.editing.take().map(|sheet| overlay.sheets.keep(sheet)) {

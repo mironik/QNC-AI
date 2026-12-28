@@ -1,0 +1,18 @@
+{
+  "module_id": "qnc.module.user-gate",
+  "module_name": "user-gate",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["user_gate.read", "user_gate.write"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.probe.full", "source.scan", "player.command", "project.workflow"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-user-gate",
+  "reader_policy": "Asks over the forms of the desktop when something is to be written and nobody is signed in: the user and the password, with no users the registration. Keeps nothing itself: users are kept by qnc-users."
+}

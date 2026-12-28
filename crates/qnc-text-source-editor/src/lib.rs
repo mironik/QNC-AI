@@ -6,7 +6,7 @@
 //! changed it, or the action of a pressed button. It holds no text, reads nothing and knows no
 //! form: the caller keeps the text and gives it again at the next paint.
 
-use eframe::egui::{self, RichText};
+use eframe::egui::{self};
 
 pub const MODULE_ID: &str = "qnc.module.text-source-editor";
 
@@ -91,18 +91,17 @@ pub enum Answer {
 /// leave).
 pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::Theme) -> Option<Answer> {
     let mut answer = None;
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(editor.title).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(editor.title));
         if !editor.info.is_empty() {
             ui.add_space(style_group_gap());
-            ui.label(RichText::new(editor.info).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(editor.info));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if let Some(second) = &editor.second {
                 // Hidden with something written, the button says so.
                 let label = if second.open || second.text.trim().is_empty() { second.button.to_string() } else { format!("{} •", second.button) };
-                if qnc_ui_kit::chrome_button(ui, &label, true, second.open, style).clicked() {
+                if qnc_ui_kit::button(ui, &label, true, second.open).clicked() {
                     answer = Some(Answer::SecondOpen(!second.open));
                 }
                 ui.add_space(style_group_gap());
@@ -113,7 +112,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
                     ui.add_space(style_group_gap());
                 }
                 group = Some(button.group);
-                if qnc_ui_kit::chrome_button(ui, button.label, button.enabled, false, style).clicked() {
+                if qnc_ui_kit::button(ui, button.label, button.enabled, false).clicked() {
                     answer = Some(Answer::Button(button.action_id.to_string(), (!button.target.is_empty()).then(|| button.target.to_string())));
                 }
             }
@@ -146,7 +145,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor<'_>, theme: &qnc_desktop_theme::T
         });
         let Some(second) = open else { return };
         ui.allocate_ui_with_layout(egui::vec2(second_width, height), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.label(RichText::new(second.label).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(second.label));
             let mut text = second.text.to_string();
             let edit = qnc_ui_kit::text_area(&mut text)
                 .id_salt((editor.id, "second"))

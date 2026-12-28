@@ -229,24 +229,6 @@ fn a_word_cut_into_a_range_ends_at_its_edges() {
 }
 
 #[test]
-fn the_fine_pass_hears_what_only_the_rough_one_heard() {
-    let span = |clip: &str, from: u64, to: u64, engine: &str| Span { clip_id: clip.into(), from_frame: from, to_frame: to, engine: engine.into() };
-    let spans = [
-        span("a", 0, 1000, "parakeet m"),
-        span("a", 200, 300, "wav2vec2 parlaspeech"),
-        span("a", 290, 600, "wav2vec2 parlaspeech"),
-        span("b", 0, 500, "wav2vec2 parlaspeech"),
-        span("c", 0, 30, "parakeet m"),
-    ];
-    assert_eq!(crate::not_heard_by(&spans, "parlaspeech", 25), vec![("a".into(), 0, 200), ("a".into(), 600, 1000), ("c".into(), 0, 30)]);
-    // What it has heard whole is not asked of it again; a part it heard only some of is.
-    assert!(crate::heard_by(&spans, "a", "parlaspeech", 250, 600), "two of its transcripts say it together");
-    assert!(!crate::heard_by(&spans, "a", "parlaspeech", 250, 601));
-    assert!(!crate::heard_by(&spans, "a", "parlaspeech", 100, 300));
-    assert!(!crate::heard_by(&spans, "c", "parlaspeech", 0, 30));
-}
-
-#[test]
 fn a_fast_transcript_made_later_never_says_over_a_fine_one() {
     let (_dir, target) = project();
     // Heard while the clip played, by the fine engine: frames 100..200.
@@ -266,58 +248,12 @@ fn a_fast_transcript_made_later_never_says_over_a_fine_one() {
 }
 
 #[test]
-fn the_fine_words_correct_the_rough_ones_and_keep_their_sentences() {
-    let w = |text: &str, from: u64, to: u64| Word { from, to, text: text.into() };
-    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "), words };
-    // Parakeet: sentences, capitals, punctuation; one wrong word and one missed.
-    let rough = [line(vec![w("Kad", 0, 10), w("je", 10, 20), w("jedna,", 20, 40)]), line(vec![w("Zagreb", 50, 70), w("promocija.", 80, 100)])];
-    // The Croatian model: lower case, no punctuation, the right words, the missed "bila".
-    let fine = [line(vec![w("kad", 0, 10), w("je", 10, 20), w("1969.", 21, 39), w("zagreb", 50, 70), w("bila", 71, 79), w("promocija", 80, 100)])];
-    let lines = corrected(&rough, &fine, 50);
-    let said: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
-    assert_eq!(said, ["Kad je 1969.,", "Zagreb bila promocija."]);
-}
-
-#[test]
-fn a_fine_word_a_little_off_its_rough_one_overwrites_it_and_is_not_there_twice() {
-    let w = |text: &str, from: u64, to: u64| Word { from, to, text: text.into() };
-    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" "), words };
-    // Parakeet heard "A bit će teško." the fine engine "a bit će teško" each word a little
-    // earlier, its "bit" inside Parakeet's "A"; and "tih 120" glued.
-    let rough = [line(vec![w("A", 0, 10), w("Bit", 10, 20), w("će", 20, 30), w("teško.", 30, 50)]), line(vec![w("Kroz", 60, 70), w("tih", 70, 80), w("sto,", 80, 100)])];
-    let fine = [line(vec![w("A", 0, 4), w("bit", 5, 9), w("će", 15, 25), w("tesko", 26, 46)]), line(vec![w("Kroz", 60, 70), w("tih120", 70, 100)])];
-    let lines = corrected(&rough, &fine, 50);
-    let said: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
-    assert_eq!(said, ["A Bit će tesko.", "Kroz tih 120,"]);
-}
-
-#[test]
 fn a_word_heard_twice_at_the_same_time_is_read_once_a_word_said_again_stays() {
     let word = |from: u64, to: u64, text: &str| Word { from, to, text: text.into() };
     let words = vec![word(3649, 3657, "ne"), word(3654, 3658, "ne"), word(3657, 3677, "ne"), word(3841, 3865, "igrača,"), word(3841, 3860, "igrača")];
     let line = Line { from: 3649, to: 3865, text: String::new(), words };
     let read = without_echoes(&[line]);
     assert_eq!(read[0].text, "ne ne igrača,", "the echo goes, the 'ne' said again after it stays");
-}
-
-#[test]
-fn a_number_spelled_in_several_words_two_words_run_together_and_a_word_inside_another_stay_right() {
-    // User 2026-11-30, a statement read "za sada primio sedam tisuća 7440 četrdeset doza ... o
-    // isporukuplaniramo ... dvije 2027.": the frames are the clip's.
-    let w = |text: &str, from: u64, to: u64| Word { from, to, text: text.into() };
-    let line = |words: Vec<Word>| Line { from: words[0].from, to: words.last().unwrap().to, text: String::new(), words };
-    let rough = [
-        line(vec![w("je", 2128, 2143), w("zasada", 2143, 2171), w("primio", 2171, 2191), w("sedam", 2200, 2216), w("tisuća", 2216, 2239), w("četiristo", 2243, 2267), w("četrdeset", 2267, 2295), w("doza", 2295, 2320), w("isporuku", 2635, 2675), w("o", 2675, 2691)]),
-        line(vec![w("planiramo", 2729, 2765), w("negdje", 2765, 2785), w("početkom", 2853, 2893), w("dvije", 2893, 2909), w("tisuće", 2909, 2925)]),
-    ];
-    let fine = [line(vec![w("je", 2128, 2143), w("za", 2149, 2150), w("sada", 2149, 2153), w("primio", 2171, 2191), w("7440", 2243, 2267), w("doza", 2295, 2320), w("isporukuplaniramo", 2700, 2765), w("negdje", 2765, 2785), w("početkom", 2853, 2893), w("2027.", 2909, 2925)])];
-    let lines = corrected(&rough, &fine, 50);
-    let said: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
-    assert_eq!(said, ["je za sada primio sedam tisuća četiristo četrdeset doza isporuku o", "planiramo negdje početkom dvije tisuće"]);
-    let times: Vec<(u64, u64)> = lines[0].words[1..3].iter().map(|word| (word.from, word.to)).collect();
-    // The fine engine times "za" after the start of "sada": its order of words is kept, and the two
-    // share the time of "zasada" by their letters.
-    assert_eq!(times, [(2143, 2152), (2152, 2171)], "'za' before 'sada', neither inside the other");
 }
 
 /// Audit R-11: the copy that carries Parakeet's writing stays even when the fine copy comes first,

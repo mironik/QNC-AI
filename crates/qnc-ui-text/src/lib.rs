@@ -8,9 +8,11 @@
 //! (`ui-language.json`, `{"language": "en"}`, else the computer's; `qnc-user-settings`). A code English
 //! lacks is an error, never a made-up text. It reads no project database and knows no application.
 
+mod system;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 use serde_json::Value;
 
@@ -85,19 +87,20 @@ impl Texts {
     /// The language the user chose (`ui-language.json` in the user's settings, else the computer's),
     /// else the base one; the English text stands for one it lacks.
     pub fn for_host(root: Option<&Path>) -> Result<Self, String> {
-        let base = Self::of(root, BASE_LANGUAGE)?;
         let language = root.map_or_else(|| BASE_LANGUAGE.to_string(), chosen_language);
+        Self::in_language(root, &language).or_else(|error| {
+            log(&error);
+            Self::of(root, BASE_LANGUAGE)
+        })
+    }
+
+    /// `language`, the English text standing for one it lacks.
+    fn in_language(root: Option<&Path>, language: &str) -> Result<Self, String> {
+        let mut chosen = Self::of(root, language)?;
         if language == BASE_LANGUAGE {
-            return Ok(base);
+            return Ok(chosen);
         }
-        let mut chosen = match Self::of(root, &language) {
-            Ok(chosen) => chosen,
-            Err(error) => {
-                log(&error);
-                return Ok(base);
-            }
-        };
-        let lacks: Vec<_> = base.texts.into_iter().filter(|(code, _)| !chosen.texts.contains_key(code)).collect();
+        let lacks: Vec<_> = Self::of(root, BASE_LANGUAGE)?.texts.into_iter().filter(|(code, _)| !chosen.texts.contains_key(code)).collect();
         if let Some((code, _)) = lacks.first() {
             log(&format!("'{language}' nema {} tekstova (prvi '{code}'), na engleskom su", lacks.len()));
         }
@@ -131,16 +134,32 @@ impl Texts {
     }
 }
 
-/// The texts of this computer's language, read once per process (the QNC root of this
-/// process); a missing setting is the base language.
+static HOST: RwLock<Option<Result<&'static Texts, String>>> = RwLock::new(None);
+
+/// The texts of this process, read when the first is asked for (the QNC root of this process); a
+/// missing setting is the base language.
 pub fn host() -> Result<&'static Texts, String> {
-    static HOST: OnceLock<Result<Texts, String>> = OnceLock::new();
+    if let Some(host) = HOST.read().unwrap_or_else(|poisoned| poisoned.into_inner()).as_ref() {
+        return host.clone();
+    }
     // A test binary speaks the base language whatever this computer chose (2026-11-01: tests
     // that look for an English message failed once the computer chose Croatian).
-    let root = || (!qnc_dev_diagnostics::unit_test()).then(qnc_dev_diagnostics::locate_qnc_root).flatten();
-    HOST.get_or_init(|| Texts::for_host(root().as_deref()))
-        .as_ref()
-        .map_err(Clone::clone)
+    let root = (!qnc_dev_diagnostics::unit_test()).then(qnc_dev_diagnostics::locate_qnc_root).flatten();
+    let read = Texts::for_host(root.as_deref());
+    HOST.write().unwrap_or_else(|poisoned| poisoned.into_inner()).get_or_insert_with(|| read.map(kept)).clone()
+}
+
+/// A text once given stays as long as the program runs, also when another language is spoken.
+fn kept(texts: Texts) -> &'static Texts {
+    Box::leak(Box::new(texts))
+}
+
+/// This process speaks `language` from now on. What already took its words keeps them, so it is for the
+/// beginning of a program, before its forms are made.
+pub fn speak(root: &Path, language: &str) -> Result<(), String> {
+    let texts = Texts::in_language(Some(root), language)?;
+    *HOST.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Ok(kept(texts)));
+    Ok(())
 }
 
 /// The text of a code in this computer's language, for words the code of a block shows.
@@ -216,12 +235,19 @@ fn languages_of(root: &Path) -> Vec<(String, String)> {
 pub const SETTING_FILE: &str = "ui-language.json";
 
 /// The interface language the user signed in chose, else the one the computer chose, else
-/// the base one. The texts shown change only when QNC starts again.
+/// the one the system speaks (user 2026-12-27: "jezik se cita iz sustava"), else the base one.
+/// The texts shown change only when QNC starts again.
 pub fn chosen_language(root: &Path) -> String {
     qnc_user_settings::read_from(root, SETTING_FILE)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str::<Setting>(&text).ok())
-        .map_or_else(|| BASE_LANGUAGE.to_string(), |setting| setting.language)
+        .map_or_else(|| system_language(root), |setting| setting.language)
+}
+
+/// The first language of the system QNC has a dictionary for.
+fn system_language(root: &Path) -> String {
+    let known = languages(root);
+    system::languages().into_iter().find(|code| known.iter().any(|(has, _)| has == code)).unwrap_or_else(|| BASE_LANGUAGE.to_string())
 }
 
 /// Keeps `language` as the interface language of the user signed in (a setting of the user,

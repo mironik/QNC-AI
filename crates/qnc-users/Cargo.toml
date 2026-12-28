@@ -1,0 +1,12 @@
+[package]
+name = "qnc-users"
+version.workspace = true
+edition.workspace = true
+description = "The users of QNC on this computer: registered with a name, a role and a password, and who of them is signed in"
+
+[dependencies]
+qnc-project-store = { workspace = true }
+qnc-user-settings = { workspace = true }
+ring = "0.17"
+serde = { workspace = true }
+serde_json = { workspace = true }

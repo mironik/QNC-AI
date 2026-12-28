@@ -11,6 +11,9 @@ use qnc_story_start::Next;
 impl IngestApplication {
     /// Uvezi asked.
     pub(crate) fn import_asked(&mut self) -> IngestDispatchResult {
+        if let Err(refused) = qnc_guest::may_change("import") {
+            return IngestDispatchResult::rejected(refused);
+        }
         let Some(root) = self.root.clone().filter(|root| qnc_ingest_base::active_is_base(root)) else { return self.start_import() };
         let clips: Vec<String> = self.view.clips.iter().filter(|clip| clip.selected).map(|clip| clip.clip_id.clone()).collect();
         if clips.is_empty() {

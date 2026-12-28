@@ -54,6 +54,10 @@ impl PrerenderWaker {
 }
 
 fn start(target: &ContentTarget) -> Result<(), String> {
+    // The guest only reads: no prerender is made for them.
+    if qnc_guest::here() {
+        return Ok(());
+    }
     if qnc_playback_activity::is_fresh(target, LEASE, qnc_playback_activity::WORKER_FRESH_SECONDS) {
         return Ok(());
     }

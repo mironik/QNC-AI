@@ -5,6 +5,8 @@ edition = "2021"
 description = "QNC public module: the one serial intermediary of a project database (v5 ProjectDbBroker); it knows no domain: table modules own their tables and requests"
 
 [dependencies]
+qnc-guest = { workspace = true }
+qnc-user-settings = { workspace = true }
 qnc-ui-text = { workspace = true }
 qnc-write-lease = { workspace = true }
 qnc-contracts = { workspace = true }

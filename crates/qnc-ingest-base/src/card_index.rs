@@ -40,6 +40,7 @@ pub fn write_card_index(root: &Path, base_id: &str) -> Result<usize, String> {
 
 /// [`write_card_index`] of the base in `folder` (its database `project.db` there).
 pub fn write_card_index_in(folder: &Path) -> Result<usize, String> {
+    qnc_guest::may_write()?;
     let kept = read_kept(&folder.join("project.db"))?;
     let mut clips = Vec::new();
     let mut hashes = Vec::new();

@@ -167,7 +167,10 @@ impl ProjectHistory {
             rows: self.moments.iter().map(row).chain([qnc_ui_text::text("history.start").to_string()]).collect(),
             lit: self.lit,
             owner: match &self.owner {
-                Some(owner) => qnc_ui_text::fill("history.owner", &[("user", owner)]),
+                Some(owner) => {
+                    let name = qnc_dev_diagnostics::locate_qnc_root().map_or_else(|| owner.clone(), |root| qnc_users::name_of(&root, owner));
+                    qnc_ui_text::fill("history.owner", &[("user", &name)])
+                }
                 None => qnc_ui_text::text("history.no_owner").to_string(),
             },
             may: self.may(),

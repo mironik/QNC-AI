@@ -26,6 +26,10 @@ pub fn wake(root: &Path, target: &ContentTarget) -> Result<(), String> {
 /// će se rezultati njihova rada snimati određuju Orkestratori"); `None` leaves it the project
 /// its database names. A worker that knows no `--project` passes it by.
 pub fn wake_for(root: &Path, target: &ContentTarget, project_id: Option<&str>) -> Result<(), String> {
+    // The guest only reads: a worker that runs goes on, none is started for them.
+    if qnc_guest::here() {
+        return Ok(());
+    }
     if qnc_playback_activity::is_fresh(target, qnc_playback_activity::WORKER, qnc_playback_activity::WORKER_FRESH_SECONDS) {
         return Ok(());
     }

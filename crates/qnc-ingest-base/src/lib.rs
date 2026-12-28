@@ -14,6 +14,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use qnc_application_catalog::{SelectedApplication, SelectionSnapshot};
 use qnc_project_store::ProjectStore;
 
+mod older;
+pub use older::{held, hold, older, Held, OlderDay};
 mod card_index;
 pub use card_index::{card_of, write_card_index, write_card_index_in};
 
@@ -45,6 +47,12 @@ pub struct IngestBase {
     pub operator: String,
 }
 
+/// The database `file` open to be written: never for the guest.
+fn writable(file: &Path) -> Result<rusqlite::Connection, String> {
+    qnc_guest::may_write()?;
+    rusqlite::Connection::open(file).map_err(|error| error.to_string())
+}
+
 /// Whether `row` is the Ingest base this process works in: the one the process was given (the
 /// ingest of one card in its own base, user 2026-11-14), else the active one.
 fn working(row: &qnc_project_store::ProjectRow) -> bool {
@@ -70,12 +78,22 @@ pub fn mark_closing(root: &Path, id: &str) -> Result<(), String> {
     // partial import marked the story the header made and closed it).
     require_base(&store, id)?;
     let (file, _) = store.project_db_binding(id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(CLOSING_TABLE).map_err(|error| error.to_string())?;
     conn.execute("INSERT OR REPLACE INTO ingest_base_closing (one, asked_at_utc) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))", [])
         .map_err(|error| error.to_string())?;
     Ok(())
+}
+
+/// Takes back [`mark_closing`]: the base could not be deleted and stays.
+pub fn clear_closing(root: &Path, id: &str) -> Result<(), String> {
+    let store = ProjectStore::open(root)?;
+    require_base(&store, id)?;
+    let (file, _) = store.project_db_binding(id)?;
+    let conn = writable(&file)?;
+    conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
+    conn.execute_batch("DROP TABLE IF EXISTS ingest_base_closing").map_err(|error| error.to_string())
 }
 
 /// Whether the base `id` is being deleted, or is gone: its processes end. A base that cannot be
@@ -164,7 +182,7 @@ fn info_writer(root: &Path, id: &str) -> Result<rusqlite::Connection, String> {
 /// As `info_writer`, with the store already open.
 fn info_writer_in(store: &ProjectStore, id: &str) -> Result<rusqlite::Connection, String> {
     let (file, _) = store.project_db_binding(id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(INFO_TABLE).map_err(|error| error.to_string())?;
     for column in ADDED_COLUMNS {
@@ -298,8 +316,8 @@ pub fn active_is_base(root: &Path) -> bool {
     let file = root.join("data").join("qnc-projects.db");
     let Ok(conn) = rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY) else { return false };
     conn.query_row(
-        "SELECT name FROM public_projects WHERE project_id = (SELECT value FROM public_app_settings WHERE key = 'active_project_id')",
-        [],
+        "SELECT name FROM public_projects WHERE project_id = coalesce(?1, (SELECT value FROM public_app_settings WHERE key = 'active_project_id'))",
+        [qnc_work_settings::guest_project()],
         |row| row.get::<_, String>(0),
     )
     .is_ok_and(|name| name.starts_with(NAME_PREFIX))
@@ -310,8 +328,8 @@ pub fn active_is_story(root: &Path) -> bool {
     let file = root.join("data").join("qnc-projects.db");
     let Ok(conn) = rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY) else { return false };
     conn.query_row(
-        "SELECT name FROM public_projects WHERE project_id = (SELECT value FROM public_app_settings WHERE key = 'active_project_id')",
-        [],
+        "SELECT name FROM public_projects WHERE project_id = coalesce(?1, (SELECT value FROM public_app_settings WHERE key = 'active_project_id'))",
+        [qnc_work_settings::guest_project()],
         |row| row.get::<_, String>(0),
     )
     .is_ok_and(|name| !name.starts_with(NAME_PREFIX))
@@ -477,7 +495,7 @@ fn copy_missing(from: &Path, into: &Path) -> Result<usize, String> {
 /// Every text value of the tables `tables` of the database `file` that holds the address `from`
 /// told `to` in its place, in one transaction. Gives how many values changed.
 fn readdress(file: &Path, tables: &[&str], from: &str, to: &str) -> Result<usize, String> {
-    let mut conn = rusqlite::Connection::open(file).map_err(|error| error.to_string())?;
+    let mut conn = writable(file)?;
     conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(|error| error.to_string())?;
     // As the copy does: a database in WAL stays in WAL, a rollback journal is kept.
     let mode: String = conn.query_row("PRAGMA main.journal_mode", [], |row| row.get(0)).map_err(|error| error.to_string())?;
@@ -545,7 +563,7 @@ pub fn copy_base_records(base_file: &Path, story_file: &Path) -> Result<usize, S
 /// `into` lacks is made as `from` makes it (with its indexes), the rows go by the columns both have,
 /// a row with a key `into` has already is left as it is.
 fn copy_tables(from: &Path, into: &Path, tables: &[&str]) -> Result<usize, String> {
-    let mut conn = rusqlite::Connection::open(into).map_err(|error| error.to_string())?;
+    let mut conn = writable(into)?;
     conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(|error| error.to_string())?;
     conn.execute("ATTACH DATABASE ?1 AS base", [&read_only_uri(from)]).map_err(|error| error.to_string())?;
     // A project's folder may not delete a journal (its protection): a rollback journal is kept, as the
@@ -624,7 +642,7 @@ fn read_only_uri(file: &Path) -> String {
 pub fn take_clips(root: &Path, story_id: &str, base_id: &str, clips: &[String]) -> Result<(), String> {
     let store = ProjectStore::open(root)?;
     let (file, _) = store.project_db_binding(story_id)?;
-    let mut conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let mut conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     let tx = conn.transaction().map_err(|error| error.to_string())?;
     tx.execute_batch(
@@ -680,7 +698,7 @@ fn write_story_base(store: &ProjectStore, story_id: &str, base: &qnc_project_sto
 /// for it), in `story_ingest_bases` of its own database.
 fn write_one_story_base(store: &ProjectStore, story_id: &str, base: &qnc_project_store::ProjectRow) -> Result<(), String> {
     let (file, _) = store.project_db_binding(story_id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS story_ingest_bases (
@@ -883,7 +901,7 @@ pub fn add_source(root: &Path, label: &str) -> Result<(), String> {
     let store = ProjectStore::open(root)?;
     let active = store.list_projects()?.into_iter().find(|row| working(row)).ok_or("no active Ingest base")?;
     let (file, _) = store.project_db_binding(&active.project_id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(SOURCES_TABLE).map_err(|error| error.to_string())?;
     conn.execute(
@@ -942,11 +960,16 @@ pub fn known_card_elsewhere(root: &Path, source_uri: &str, card: &[String]) -> R
 
 fn known_among(root: &Path, source_uri: &str, card: &[String], but_active: bool) -> Result<Option<KnownCard>, String> {
     let store = ProjectStore::open(root)?;
-    for base in all(root)?.into_iter().filter(|base| !(but_active && base.active)) {
+    // The base worked in now is the one this process was given, else the active one (a card going on in its
+    // own base was taken for one an earlier base has, and never read again: found 2026-12-27).
+    let own = store.list_projects()?.into_iter().find(working).map(|row| row.project_id);
+    for base in all(root)?.into_iter().filter(|base| !(but_active && own.as_deref() == Some(base.id.as_str()))) {
         let Ok((file, _)) = store.project_db_binding(&base.id) else { continue };
         let clips: Vec<_> = qnc_content_read::clip_originals_of_file(&file)?.into_iter().filter(|clip| clip.source_uri == source_uri).collect();
         let had: std::collections::BTreeSet<&str> = clips.iter().map(|clip| clip.original_uri.as_str()).collect();
-        let imported: std::collections::BTreeSet<&str> = clips.iter().filter(|clip| clip.imported).map(|clip| clip.original_uri.as_str()).collect();
+        // What a base it links to has imported is not unfinished here.
+        let elsewhere = had_elsewhere(&store, &base.id)?;
+        let imported: std::collections::BTreeSet<&str> = clips.iter().filter(|clip| clip.imported || elsewhere.contains(&clip.clip_id)).map(|clip| clip.original_uri.as_str()).collect();
         let common = card.iter().filter(|original| had.contains(original.as_str())).count();
         if common == 0 {
             continue;
@@ -974,7 +997,7 @@ pub fn link_active_to(root: &Path, to: &str) -> Result<(), String> {
         return Ok(());
     }
     let (file, _) = store.project_db_binding(&active.project_id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(LINKS_TABLE).map_err(|error| error.to_string())?;
     conn.execute(
@@ -1020,7 +1043,7 @@ pub fn new_with_only_new(root: &Path, from: &IngestBase, what: &str) -> Result<I
     keep_apart(&mut store, root)?;
     let made = make(&mut store, &bases, what)?;
     let (file, _) = store.project_db_binding(&made.id)?;
-    let conn = rusqlite::Connection::open(&file).map_err(|error| error.to_string())?;
+    let conn = writable(&file)?;
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|error| error.to_string())?;
     conn.execute_batch(ONLY_NEW_TABLE).map_err(|error| error.to_string())?;
     conn.execute(
@@ -1032,7 +1055,8 @@ pub fn new_with_only_new(root: &Path, from: &IngestBase, what: &str) -> Result<I
 }
 
 /// The clips of the active base that are not taken (not imported): those whose original another
-/// base already has, when the active base was made to take only the new ones. Empty otherwise.
+/// base already has imported, when the active base was made to take only the new ones, and those of
+/// an older day left out (`older`).
 pub fn not_taken(root: &Path) -> Result<std::collections::BTreeSet<String>, String> {
     let store = ProjectStore::open(root)?;
     let Some(active) = store.list_projects()?.into_iter().find(|row| working(row)) else {
@@ -1047,6 +1071,14 @@ pub fn not_taken_of(root: &Path, id: &str) -> Result<std::collections::BTreeSet<
 }
 
 fn not_taken_in(store: &ProjectStore, id: &str) -> Result<std::collections::BTreeSet<String>, String> {
+    let mut left = had_elsewhere(store, id)?;
+    left.extend(older::held_in(store, id)?.clips);
+    Ok(left)
+}
+
+/// The clips of the base `id` another base has imported: the one it came from or one it links to. A clip
+/// that base only read (an older day the user left out) is not had.
+fn had_elsewhere(store: &ProjectStore, id: &str) -> Result<std::collections::BTreeSet<String>, String> {
     let (file, _) = store.project_db_binding(id)?;
     let conn = rusqlite::Connection::open_with_flags(&file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| error.to_string())?;
     let from: Option<String> = match conn.query_row("SELECT from_base FROM ingest_base_only_new WHERE one = 1", [], |row| row.get(0)) {
@@ -1060,7 +1092,7 @@ fn not_taken_in(store: &ProjectStore, id: &str) -> Result<std::collections::BTre
     let mut had = std::collections::BTreeSet::new();
     for base in from.into_iter().chain(links_in(store, id)?) {
         let Ok((other, _)) = store.project_db_binding(&base) else { continue };
-        had.extend(qnc_content_read::clip_originals_of_file(&other)?.into_iter().map(|clip| clip.original_uri));
+        had.extend(qnc_content_read::clip_originals_of_file(&other)?.into_iter().filter(|clip| clip.imported).map(|clip| clip.original_uri));
     }
     if had.is_empty() {
         return Ok(Default::default());
@@ -1238,6 +1270,10 @@ mod tests {
         set_analysis(&root, &base.id, "U kadrovima: Luka").unwrap();
         let described = all(&root).unwrap().remove(0);
         assert_eq!((described.analysis.as_str(), described.title.as_str()), ("U kadrovima: Luka", "Konavle"), "the analysis beside, the user's text kept");
+        mark_closing(&root, &base.id).unwrap();
+        assert!(closing(&root, &base.id));
+        clear_closing(&root, &base.id).unwrap();
+        assert!(!closing(&root, &base.id), "a base that could not be deleted is worked in again");
         assert_eq!(named.shown(), format!("Konavle · {}", named.label()));
         assert!(open(&root, &base.id).unwrap().active);
         let (templates, chosen) = templates(&root).unwrap();
@@ -1364,7 +1400,14 @@ mod tests {
         assert_eq!(only_new.label().split(' ').take(2).collect::<Vec<_>>(), ["Sony", "ILME-FX3A"], "named by its camera");
         assert!(only_new.active && only_new.id != first.id);
         clips(&only_new.id, &[("a2", &file("A.MXF")), ("b2", &file("B.MXF")), ("c2", &file("C.MXF"))]);
-        assert_eq!(not_taken(&root).unwrap().into_iter().collect::<Vec<_>>(), vec!["a2".to_string(), "b2".to_string()], "what the first base has is not imported again");
+        assert_eq!(not_taken(&root).unwrap().into_iter().collect::<Vec<_>>(), vec!["a2".to_string()], "what the first base has imported is not imported again; what it only read is not had");
+        let again = known_card(&root, card, &on_card).unwrap().unwrap();
+        assert_eq!((again.base.id.as_str(), again.unfinished), (only_new.id.as_str(), 0), "what the first base imported is not unfinished in the new one");
+        // An older day left out: not taken, asked about or not, until it is let in.
+        hold(&root, &["c2".to_string()], true).unwrap();
+        assert!(not_taken(&root).unwrap().contains("c2") && held(&root, &only_new.id).unwrap().asking);
+        hold(&root, &[], false).unwrap();
+        assert!(!not_taken(&root).unwrap().contains("c2") && !held(&root, &only_new.id).unwrap().asking);
         let store = ProjectStore::open(&root).unwrap();
         for row in store.list_projects().unwrap() {
             store.delete_project(&row.project_id).unwrap();
@@ -1482,7 +1525,7 @@ pub fn my_stories(root: &Path) -> Result<std::collections::BTreeSet<String>, Str
     let rows = ProjectStore::open(root)?.list_projects()?;
     let mut mine = std::collections::BTreeSet::new();
     for row in rows.into_iter().filter(|row| !row.name.starts_with(NAME_PREFIX)) {
-        if owner(root, &row.project_id)?.is_some_and(|owner| is_mine(&owner)) {
+        if owner(root, &row.project_id)?.is_some_and(|owner| qnc_guest::here() || is_mine(&owner)) {
             mine.insert(row.project_id);
         }
     }
@@ -1499,7 +1542,7 @@ pub fn my_story_of_base(root: &Path, base_id: &str) -> Result<Option<(String, St
     let mut found: Option<(String, String, String)> = None;
     for row in store.list_projects()?.into_iter().filter(|row| !row.name.starts_with(NAME_PREFIX)) {
         let Some(at) = story_bases(&store, &row.project_id).unwrap_or_default().into_iter().find(|(base, _)| base == base_id).map(|(_, at)| at) else { continue };
-        if !owner(root, &row.project_id)?.is_some_and(|owner| is_mine(&owner)) || closing(root, &row.project_id) {
+        if !owner(root, &row.project_id)?.is_some_and(|owner| qnc_guest::here() || is_mine(&owner)) || closing(root, &row.project_id) {
             continue;
         }
         if found.as_ref().is_none_or(|(known, _, _)| *known < at) {

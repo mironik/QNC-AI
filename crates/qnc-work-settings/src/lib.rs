@@ -30,9 +30,25 @@ pub struct ReaderConfig {
 /// Without it the process works on the project the database marks active. Local registries only.
 pub const PINNED_PROJECT_ENV: &str = "QNC_WORK_PROJECT";
 
-/// The project this process was given to work on, when it was.
+/// The project this process was given to work on, when it was, else the one the guest opened in it.
 pub fn pinned_project() -> Option<String> {
+    given_project().or_else(guest_project)
+}
+
+fn given_project() -> Option<String> {
     std::env::var(PINNED_PROJECT_ENV).ok().map(|id| id.trim().to_string()).filter(|id| !id.is_empty())
+}
+
+static GUEST_PROJECT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// The project the guest opened (user 2026-12-26: the guest only reads): open in this program alone,
+/// the active project of the computer stays.
+pub fn guest_opens(project_id: &str) {
+    *GUEST_PROJECT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(project_id.to_string());
+}
+
+pub fn guest_project() -> Option<String> {
+    GUEST_PROJECT.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
 }
 
 #[derive(Clone)]
@@ -128,7 +144,7 @@ impl SettingsReader {
                 endpoint: None,
                 token_env: None,
             },
-            pinned: pinned_project(),
+            pinned: given_project(),
         }
     }
 
@@ -148,7 +164,7 @@ impl SettingsReader {
         } else if config.registry_file.is_some() || config.endpoint.is_none() {
             return Err(config_error());
         }
-        Ok(Self { config, pinned: pinned_project() })
+        Ok(Self { config, pinned: given_project() })
     }
 
     pub fn from_root(root: &Path) -> Result<Self, ReadError> {
@@ -172,6 +188,8 @@ impl SettingsReader {
     pub fn read(&self) -> Result<WorkSettings, ReadError> {
         let parsed =
             qnc_contracts::parse_qnc_uri(&self.config.registry_uri).map_err(|_| config_error())?;
+        // What the guest opened is asked for at every read: the readers live longer than it.
+        let pinned = self.pinned.clone().or_else(guest_project);
         if parsed.environment == "local" {
             return local::read(
                 self.config
@@ -179,12 +197,12 @@ impl SettingsReader {
                     .as_deref()
                     .ok_or_else(config_error)?,
                 &self.config.registry_uri,
-                self.pinned.as_deref(),
+                pinned.as_deref(),
             );
         }
         // A project given to the process is read only from a local registry; over the network
         // it would silently be another project.
-        if self.pinned.is_some() {
+        if pinned.is_some() {
             return Err(ReadError::new("transport_config", "A project given to a process is read only from a local registry."));
         }
         let base = self.config.endpoint.as_deref().ok_or_else(config_error)?;

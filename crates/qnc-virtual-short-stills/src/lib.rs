@@ -153,6 +153,7 @@ impl VirtualShortStillCache {
         let Some(output) = &self.out_still else {
             return Err(qnc_ui_text::text("stills.out_picture_available").into());
         };
+        qnc_guest::may_write()?;
         let dir = stills_dir.join(shot_id);
         fs::create_dir_all(&dir).map_err(|error| format!("virtual short directory: {error}"))?;
         write_still(input, &dir.join("in.jpg"))?;
@@ -184,6 +185,7 @@ impl VirtualShortStillCache {
         if shot_id.is_empty() || shot_id.contains(['/', '\\']) {
             return Err(qnc_ui_text::text("stills.invalid_subclip_identity").into());
         }
+        qnc_guest::may_write()?;
         let dir = stills_dir.join(shot_id);
         fs::create_dir_all(&dir).map_err(|error| format!("B-roll poster directory: {error}"))?;
         write_still(input, &dir.join("in.jpg"))?;

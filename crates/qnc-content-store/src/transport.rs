@@ -293,6 +293,9 @@ impl ContentClient {
         self.execute(Operation::FinishImport { clip_id, media_uri, thumbnail_uri, copy_of, optimized, checksum, error }).map(|_| ())
     }
     fn execute(&mut self, operation: Operation) -> Result<Data> {
+        if operation.is_write() {
+            qnc_guest::may_write()?;
+        }
         if operation.is_write() && self.access == Access::ReadOnly {
             return Err(qnc_ui_text::text("db.access_read_only").into());
         }

@@ -1,0 +1,8 @@
+{
+  "buttons": [
+    { "sign": "search", "code": "archive_search_open", "hint": "title.search", "when": "signed" },
+    { "sign": "settings", "code": "settings_open", "hint": "title.settings", "when": "desktop" },
+    { "sign": "minimize", "code": "window_minimize", "hint": "title.minimize" },
+    { "sign": "close", "code": "window_close", "hint": "title.close" }
+  ]
+}

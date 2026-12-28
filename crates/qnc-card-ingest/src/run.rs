@@ -82,15 +82,19 @@ pub fn run(root: &Path, base: &str, ask: &RunAsk, cancelled: &dyn Fn() -> bool, 
                 return Ok(());
             }
         } else {
-            out.imported(progress.clips, progress.imported, progress.failed);
-            let copied = progress.clips > 0 && progress.imported > 0 && progress.imported + progress.failed >= progress.clips;
+            // The older clips on the card are asked about: it stays in and the run goes on until the answer.
+            let older = ingest.older_waits();
+            if !older {
+                out.imported(progress.clips, progress.imported, progress.failed);
+            }
+            let copied = !older && progress.clips > 0 && progress.imported > 0 && progress.imported + progress.failed >= progress.clips;
             if copied && progress.heard() && matches!(status.phase, Phase::Making | Phase::Done) && (out.settled() || progress.failed > 0) {
                 // Breaking news on this computer (the tray's setting): its form opens on the
                 // card's base, which becomes the active project; its header shows the work left.
                 let breaking = qnc_tray_mode::read(root).ok().flatten().filter(|mode| matches!(mode, qnc_tray_mode::Mode::Local { work: qnc_tray_mode::Work::BreakingNews }));
-                if let Some((form, args)) = breaking.filter(|_| is_base(root, base)).and_then(qnc_tray_mode::Mode::opens) {
-                    match qnc_ingest_base::open(root, base).and_then(|_| qnc_wizard_open::open(root, form, args)) {
-                        Ok(opened) => crate::log(format!("card-ingest-run breaking news: {form} {opened:?}")),
+                if let Some((form, _)) = breaking.filter(|_| is_base(root, base)).and_then(qnc_tray_mode::Mode::opens) {
+                    match qnc_ingest_base::open(root, base).and_then(|_| qnc_ai_open::open(root, form)) {
+                        Ok(_) => crate::log(format!("card-ingest-run breaking news: {form}")),
                         Err(error) => crate::log(format!("card-ingest-run breaking news: {form} not opened: {error}")),
                     }
                 }

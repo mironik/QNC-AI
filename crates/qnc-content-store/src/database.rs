@@ -23,6 +23,8 @@ pub struct ContentStore {
 impl ContentStore {
     /// Bind the owned Ingest schema, including inside an existing project DB.
     pub fn open_owner_binding(file: &Path, uri: &str, access: Access) -> Result<Self> {
+        // Whatever the guest's program asks for, the catalog is open for reading.
+        let access = if qnc_guest::here() { Access::ReadOnly } else { access };
         let id = project_id(uri)?;
         if file.exists() {
             let check =
@@ -179,6 +181,9 @@ impl ContentStore {
     pub fn execute(&mut self, request: &Request) -> Result<Data> {
         if request.version != VERSION || request.db_uri != self.uri {
             return Err("Invalid database contract.".into());
+        }
+        if request.operation.is_write() {
+            qnc_guest::may_write()?;
         }
         if request.operation.is_write() && self.access == Access::ReadOnly {
             return Err(qnc_ui_text::text("db.access_read_only").into());

@@ -364,11 +364,7 @@ impl DiagnosticsApp {
                     });
                     log_cell(ui, check.title, false);
                     log_cell(ui, check.description, false);
-                    if ui
-                        .add_enabled(
-                            !running,
-                            qnc_ui_kit::sized_button("Pokreni", Vec2::new(86.0, 26.0)),
-                        )
+                    if qnc_ui_kit::button(ui, "Pokreni", !running, false)
                         .clicked()
                     {
                         run_single = Some(check.id);
@@ -379,20 +375,12 @@ impl DiagnosticsApp {
 
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui
-                .add_enabled(
-                    !running,
-                    qnc_ui_kit::sized_button("Run the selected", Vec2::new(142.0, 28.0)),
-                )
+            if qnc_ui_kit::button(ui, "Run the selected", !running, false)
                 .clicked()
             {
                 self.start_tests(self.selected_test_ids());
             }
-            if ui
-                .add_enabled(
-                    !running,
-                    qnc_ui_kit::sized_button("Pokreni sve", Vec2::new(110.0, 28.0)),
-                )
+            if qnc_ui_kit::button(ui, "Pokreni sve", !running, false)
                 .clicked()
             {
                 self.start_tests(
@@ -402,11 +390,7 @@ impl DiagnosticsApp {
                         .collect(),
                 );
             }
-            if ui
-                .add_enabled(
-                    self.test_result.is_some() && !running,
-                    qnc_ui_kit::sized_button("Ocisti rezultat", Vec2::new(126.0, 28.0)),
-                )
+            if qnc_ui_kit::button(ui, "Ocisti rezultat", self.test_result.is_some() && !running, false)
                 .clicked()
             {
                 self.test_result = None;
@@ -564,17 +548,12 @@ impl eframe::App for DiagnosticsApp {
 
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui
-                    .add(qnc_ui_kit::sized_button("Ucitaj", Vec2::new(96.0, 28.0)))
+                if qnc_ui_kit::button(ui, "Ucitaj", true, false)
                     .clicked()
                 {
                     self.refresh();
                 }
-                if ui
-                    .add_enabled(
-                        active_stream.is_some(),
-                        qnc_ui_kit::sized_button("Ocisti log", Vec2::new(120.0, 28.0)),
-                    )
+                if qnc_ui_kit::button(ui, "Ocisti log", active_stream.is_some(), false)
                     .clicked()
                     && active_stream.is_some()
                 {

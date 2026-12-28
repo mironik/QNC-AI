@@ -66,6 +66,10 @@ fn run(args: &[String]) -> Outcome {
     let root = qnc_dev_diagnostics::resolve_qnc_root().ok_or("QNC root missing (QNC_ROOT or beside the application)")?;
     let mut command = qnc_plugin_process::background_command(&executable);
     command.arg("--root").arg(root).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // The guest may export (user 2026-12-26); the project they opened is open only here, so it is given.
+    if let Some(project) = qnc_work_settings::pinned_project() {
+        command.env(qnc_work_settings::PINNED_PROJECT_ENV, project);
+    }
     let output = command.output().map_err(|e| e.to_string())?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let last = stdout.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or_default().trim().to_string();

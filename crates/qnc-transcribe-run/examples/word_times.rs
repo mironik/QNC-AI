@@ -14,7 +14,7 @@ fn main() -> Result<(), String> {
     let data = bytes.windows(4).position(|w| w == b"data").ok_or("no data chunk")? + 8;
     let samples: Vec<f32> = bytes[data..].chunks_exact(2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0).collect();
     let cancel = std::sync::atomic::AtomicBool::new(false);
-    let heard = qnc_transcribe_run::hear_samples_with(qnc_transcribe_run::Quality::Fast, &samples, language, &cancel)?;
+    let heard = qnc_transcribe_run::hear_samples(&samples, language, &cancel)?;
     let words: Vec<_> = heard.segments.iter().flat_map(|segment| &segment.words).filter(|word| word.start >= from && word.end <= to).cloned().collect();
     if words.is_empty() {
         return Err("no words in the range".into());

@@ -7,7 +7,7 @@
 
 #![windows_subsystem = "windows"]
 
-use eframe::egui::{self, RichText};
+use eframe::egui::{self};
 
 struct Ask {
     title: String,
@@ -31,7 +31,7 @@ impl Ask {
 
 impl eframe::App for Ask {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let (bg, text, font) = self.theme.as_ref().map_or((egui::Color32::from_gray(24), egui::Color32::from_gray(230), 14.0), |theme| (theme.bg, theme.text, theme.font_ui));
+        let bg = self.theme.as_ref().map_or(egui::Color32::from_gray(24), |theme| theme.bg);
         let keys = ctx.input(|input| (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape)));
         if keys.0 {
             let enter = self.enter.clone();
@@ -42,14 +42,14 @@ impl eframe::App for Ask {
             return self.answer(ctx, &last);
         }
         let mut chosen = None;
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg).inner_margin(20.0)).show(ctx, |ui| {
-            ui.label(RichText::new(&self.title).size(font + 4.0).color(text).strong());
-            ui.add_space(qnc_style::size("space.wide"));
-            ui.label(RichText::new(&self.text).size(font).color(text));
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(bg).inner_margin(qnc_style::size("dialog.margin"))).show(ctx, |ui| {
+            qnc_ui_kit::dialog_title(ui, &self.title);
+            ui.label(qnc_ui_kit::plain(&self.text));
             ui.add_space(qnc_style::size("space.group"));
-            ui.horizontal(|ui| {
+            qnc_ui_kit::answer_row(ui, |ui| {
                 for (answer, label) in &self.buttons {
-                    if ui.add(qnc_ui_kit::sized_button(RichText::new(label).size(font), egui::vec2(110.0, 32.0))).clicked() {
+                    let pressed = if *answer == self.enter { qnc_ui_kit::main_button(ui, label, true) } else { qnc_ui_kit::button(ui, label, true, false) };
+                    if pressed.clicked() {
                         chosen = Some(answer.clone());
                     }
                 }

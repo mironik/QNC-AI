@@ -168,7 +168,7 @@
     "transcript.empty": "Ancora nessuna trascrizione di questa clip: spuntare le clip nel media pool (o impostare IN/OUT di questa clip, senza marcature la clip intera) e premere Trascrivi.",
     "transcript.no_clip": "Scegliere una clip nel media pool.",
     "ma.transcribe": "Trascrivi",
-    "ma.transcribe_repass": "Di nuovo (HR)",
+    "ma.transcribe_repass": "Di nuovo",
     "ma_script.media": "Media pool e player",
     "ma_script.media_title": "Media pool, player e timeline sorgente",
     "writer.untitled": "Servizio senza titolo di lavoro",

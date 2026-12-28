@@ -77,16 +77,6 @@ pub fn row(theme: &Theme, tab_gap: f32) -> qnc_media_pool_head::RowStyle {
     }
 }
 
-/// A chrome button.
-pub fn button(theme: &Theme) -> qnc_ui_kit::ChromeButtonStyle {
-    qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height }
-}
-
-/// A bar of confirm and cancel buttons.
-pub fn action_bar(theme: &Theme) -> qnc_ui_kit::FormActionBarStyle {
-    qnc_ui_kit::FormActionBarStyle::new(theme.text, theme.accent, theme.border, theme.font_ui, theme.chrome_control_height)
-}
-
 /// The preview monitor.
 pub fn monitor(theme: &Theme) -> qnc_monitor::MonitorChrome {
     qnc_monitor::MonitorChrome { fill: theme.black, border: theme.border, muted: theme.text_muted, font_size: theme.font_ui }

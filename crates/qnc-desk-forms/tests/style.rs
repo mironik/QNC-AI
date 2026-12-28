@@ -23,7 +23,7 @@ impl Desk {
     fn frame(&mut self, events: Vec<egui::Event>) {
         let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1700.0, 1000.0))), events, ..Default::default() };
         let output = self.ctx.clone().run(input, |ctx| {
-            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| self.forms.draw(ui));
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| self.forms.draw(ui, true));
         });
         self.said.clear();
         output.shapes.iter().for_each(|shape| words(&shape.shape, &mut self.said));

@@ -97,7 +97,7 @@ impl BaseInfo {
         label(ui, "card_ingest.base_name");
         let name = ui.add(qnc_ui_kit::text_field(&mut self.title).desired_width(f32::INFINITY).hint_text(text("card_ingest.base_name_hint")));
         if self.needed && self.title.trim().is_empty() {
-            ui.label(RichText::new(text("card_ingest.base_name_needed")).color(theme.danger));
+            ui.label(qnc_ui_kit::error(text("card_ingest.base_name_needed")));
         }
         look.space(ui, "field_gap");
         label(ui, "card_ingest.base_location");
@@ -110,10 +110,10 @@ impl BaseInfo {
 }
 
 /// A card of the window: a slightly raised surface with a fine frame and round corners, its title
-/// in small capitals, its contents on the same left edge. `button` (its text and size) stands at the
+/// in small capitals, its contents on the same left edge. `button` (its text) stands at the
 /// right end of the title's line (user 2026-11-17: Cancel on the line of "Ingest baza"); gives
 /// whether it was pressed.
-fn card(ui: &mut egui::Ui, theme: &qnc_ingest_layout::theme::Theme, look: &qnc_form_look::FormLook, title: &str, button: Option<(String, egui::Vec2)>, contents: impl FnOnce(&mut egui::Ui)) -> bool {
+fn card(ui: &mut egui::Ui, theme: &qnc_ingest_layout::theme::Theme, look: &qnc_form_look::FormLook, title: &str, button: Option<String>, contents: impl FnOnce(&mut egui::Ui)) -> bool {
     let padding = look.get("card_padding");
     let mut pressed = false;
     let shown = egui::Frame::new()
@@ -131,9 +131,9 @@ fn card(ui: &mut egui::Ui, theme: &qnc_ingest_layout::theme::Theme, look: &qnc_f
             let title = ui
                 .horizontal(|ui| {
                     let title = ui.label(RichText::new(title.to_uppercase()).size(theme.font_ui + look.get("card_title_size")).color(theme.text_muted).strong());
-                    if let Some((label, size)) = button {
+                    if let Some(label) = button {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            pressed = ui.add(qnc_ui_kit::sized_button(label, size)).clicked();
+                            pressed = qnc_ui_kit::button(ui, &label, true, false).clicked();
                         });
                     }
                     title
@@ -158,7 +158,7 @@ const LOOK_KEYS: &[&str] = &[
     "window_width", "window_height", "browser_width", "browser_height", "margin_left", "margin_right", "margin_top", "margin_bottom", "browser_margin",
     "title_size", "subtitle_size", "header_gap", "card_gap", "card_padding", "card_corner", "card_frame", "card_title_size",
     "card_title_gap", "line_gap", "bars_gap", "after_bars_gap", "bar_row", "bar_name_at", "bar_track_from", "bar_track_to", "bar_count_at", "bar_time_at", "bar_x_at", "bar_x",
-    "bar_thickness", "field_label_size", "field_gap", "cancel_width",
+    "bar_thickness", "field_label_size", "field_gap",
 ];
 
 /// m:ss, or h:mm:ss past an hour.
@@ -328,7 +328,6 @@ impl eframe::App for Window {
             // prekinut"): right of the base's name (user 2026-11-17); without a base on a row of its
             // own under the scrolling body.
             let show_cancel = status.phase != Phase::Done && !self.cancelled;
-            let cancel_size = egui::vec2(look.get("cancel_width"), theme.chrome_control_height);
             let in_base = !self.base.is_empty();
             let reserve = if show_cancel && !in_base { theme.chrome_control_height + look.get("card_gap") + ui.spacing().item_spacing.y } else { 0.0 };
             egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - reserve).max(0.0)).show(ui, |ui| {
@@ -363,14 +362,14 @@ impl eframe::App for Window {
                         (Some(base), 0) => fill("card_ingest.already_imported", &[("camera", &card.camera), ("base", base)]),
                         (Some(base), new) => fill("card_ingest.already_imported_new", &[("camera", &card.camera), ("base", base), ("new", &new.to_string())]),
                     };
-                    look.line(ui, RichText::new(line).color(theme.text).strong());
+                    look.line(ui, qnc_ui_kit::heading(line));
                 }
-                look.line(ui, RichText::new(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])).color(theme.text_muted));
+                look.line(ui, qnc_ui_kit::muted(fill("card_ingest.clips", &[("clips", &progress.clips.to_string())])));
                 if status.phase == Phase::Selecting {
                     ui.add_space(qnc_style::size("space.small"));
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(RichText::new(text("card_ingest.selecting")).color(theme.text));
+                        ui.label(qnc_ui_kit::plain(text("card_ingest.selecting")));
                     });
                 }
                 // One bar per function the project's settings have on (user 2026-11-12); the X
@@ -388,18 +387,22 @@ impl eframe::App for Window {
                 }
                 if progress.statements > 0 {
                     look.space(ui, "after_bars_gap");
-                    look.line(ui, RichText::new(fill("card_ingest.statements", &[("statements", &progress.statements.to_string())])).color(theme.text_muted));
+                    look.line(ui, qnc_ui_kit::muted(fill("card_ingest.statements", &[("statements", &progress.statements.to_string())])));
+                }
+                if progress.older > 0 {
+                    look.space(ui, "after_bars_gap");
+                    look.line(ui, qnc_ui_kit::heading(fill("card_ingest.older_waits", &[("count", &progress.older.to_string())])));
                 }
                 if progress.failed > 0 {
                     look.space(ui, "after_bars_gap");
-                    look.line(ui, RichText::new(fill("card_ingest.failed", &[("failed", &progress.failed.to_string())])).color(theme.danger));
+                    look.line(ui, qnc_ui_kit::error(fill("card_ingest.failed", &[("failed", &progress.failed.to_string())])));
                 }
             });
             // The base's name, place and description (user 2026-11-16).
             if !self.base.is_empty() {
                 look.space(ui, "card_gap");
                 let mut left = false;
-                let cancel = card(ui, &theme, look, &text("admin.base"), show_cancel.then(|| (text("card_ingest.cancel"), cancel_size)), |ui| left = self.info.show(ui, &theme, look));
+                let cancel = card(ui, &theme, look, &text("admin.base"), show_cancel.then(|| text("card_ingest.cancel")), |ui| left = self.info.show(ui, &theme, look));
                 if left {
                     self.info.keep(&self.root, &self.base);
                 }
@@ -412,17 +415,16 @@ impl eframe::App for Window {
             });
             if show_cancel && !in_base {
                 look.space(ui, "card_gap");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(qnc_ui_kit::sized_button(text("card_ingest.cancel"), cancel_size)).clicked() {
+                qnc_ui_kit::answer_row(ui, |ui| {
+                    if qnc_ui_kit::button(ui, &text("card_ingest.cancel"), true, false).clicked() {
                         self.cancel_asked = true;
                     }
                 });
             }
         });
         if self.cancel_asked {
-            let style = qnc_confirm_dialog::DialogStyle { surface: theme.surface, border: theme.border, text: theme.text, muted: theme.text_muted, accent: theme.accent, font_size: theme.font_ui, button_height: theme.chrome_control_height };
             let (title, subject, no, yes) = (text("card_ingest.cancel_title"), text("card_ingest.cancel_subject"), text("card_ingest.cancel_no"), text("card_ingest.cancel_yes"));
-            match qnc_confirm_dialog::show(ctx, &style, qnc_confirm_dialog::Question { id: "card_ingest_cancel", title: &title, subject: &subject, no: &no, yes: &yes }) {
+            match qnc_confirm_dialog::show(ctx, qnc_confirm_dialog::Question { id: "card_ingest_cancel", title: &title, subject: &subject, no: &no, yes: &yes }) {
                 Some(true) => {
                     // Every function that still runs stops; what is made stays, the window closes.
                     let running: Vec<&'static str> = status.progress.bars().iter().filter(|bar| !bar.stopped && bar.done < status.progress.clips).map(|bar| bar.function).collect();
@@ -445,9 +447,8 @@ impl eframe::App for Window {
                 None => {}
             }
         } else if self.delete_asked {
-            let style = qnc_confirm_dialog::DialogStyle { surface: theme.surface, border: theme.border, text: theme.text, muted: theme.text_muted, accent: theme.accent, font_size: theme.font_ui, button_height: theme.chrome_control_height };
             let (title, subject, no, yes) = (text("card_ingest.partial_title"), text("card_ingest.partial_subject"), text("card_ingest.partial_keep"), text("card_ingest.partial_delete"));
-            match qnc_confirm_dialog::show(ctx, &style, qnc_confirm_dialog::Question { id: "card_ingest_partial", title: &title, subject: &subject, no: &no, yes: &yes }) {
+            match qnc_confirm_dialog::show(ctx, qnc_confirm_dialog::Question { id: "card_ingest_partial", title: &title, subject: &subject, no: &no, yes: &yes }) {
                 Some(true) => {
                     self.delete_asked = false;
                     // The delete runs in a program of its own (this one again, without a window):

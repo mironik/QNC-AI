@@ -7,10 +7,10 @@
 //! A table module of the project database intermediary (`qnc-db-broker`): it owns only its
 //! table, is written only through that intermediary and knows no form, worker or application.
 
-mod correct;
+mod echoes;
 mod store;
 
-pub use correct::{corrected, without_echoes};
+pub use echoes::without_echoes;
 
 use std::sync::Arc;
 
@@ -102,7 +102,7 @@ pub struct ClipTranscript {
     /// The engine and model that heard it.
     pub engine: String,
     pub lines: Vec<Line>,
-    /// Heard by the fine engine of the language (wav2vec2 for Croatian, while the clip plays or
+    /// Heard again on the user's word (transcripts before 2026-12-27: by the fine engine, while the clip plays or
     /// asked again; user 2026-11-18): a later transcript of the fast engine never says over it,
     /// it only fills what the fine one lacks.
     #[serde(default)]
@@ -200,7 +200,7 @@ pub enum Operation {
     /// The clips whose kept transcript has words (user 2026-11-13: a clip without speech is
     /// transcribed, but has no place in the Transcript tab).
     ReadSpoken,
-    /// The range and the engine of every kept transcript (the fine pass finds what it did not hear).
+    /// The range and the engine of every kept transcript.
     ReadSpans,
     /// Everything transcribed of a clip goes, and its entry of the queue (user 2026-11-09: the X
     /// on its card); the statements chosen from it stay. Refused while the clip is transcribed.
@@ -398,57 +398,3 @@ pub fn read_spans(target: &ProjectDbTarget) -> Result<Vec<Span>> {
     }
 }
 
-/// Whether transcripts made by an engine whose name has `fine` in it say all of `[from, to)` of
-/// `clip`: the fine pass has heard it and it is not asked again (user 2026-11-30: the correction
-/// is made before the user needs it; a second fine pass over the same words corrects nothing).
-pub fn heard_by(spans: &[Span], clip: &str, fine: &str, from: u64, to: u64) -> bool {
-    let mut ranges: Vec<(u64, u64)> = spans.iter().filter(|span| span.clip_id == clip && span.engine.contains(fine)).map(|span| (span.from_frame, span.to_frame)).collect();
-    ranges.sort_unstable();
-    let mut at = from;
-    for (heard_from, heard_to) in ranges {
-        if heard_from > at {
-            break;
-        }
-        at = at.max(heard_to);
-    }
-    to > from && at >= to
-}
-
-/// What the fine pass has still to hear (user 2026-11-16: after the rough transcript of
-/// Parakeet the Croatian model goes over everything in the background): of each clip, the frames
-/// a kept transcript says that no transcript made by an engine whose name has `fine` in it says,
-/// as ranges of `least` frames or more, in clip and frame order.
-pub fn not_heard_by(spans: &[Span], fine: &str, least: u64) -> Vec<(String, u64, u64)> {
-    let mut clips: Vec<&str> = spans.iter().map(|span| span.clip_id.as_str()).collect();
-    clips.sort_unstable();
-    clips.dedup();
-    let mut left = Vec::new();
-    for clip in clips {
-        let union = |keep: &dyn Fn(&Span) -> bool| {
-            let mut ranges: Vec<(u64, u64)> = spans.iter().filter(|span| span.clip_id == clip && keep(span)).map(|span| (span.from_frame, span.to_frame)).collect();
-            ranges.sort_unstable();
-            let mut merged: Vec<(u64, u64)> = Vec::new();
-            for (from, to) in ranges {
-                match merged.last_mut() {
-                    Some(last) if from <= last.1 => last.1 = last.1.max(to),
-                    _ => merged.push((from, to)),
-                }
-            }
-            merged
-        };
-        let heard = union(&|span: &Span| span.engine.contains(fine));
-        for (from, to) in union(&|_: &Span| true) {
-            let mut at = from;
-            for &(heard_from, heard_to) in heard.iter().filter(|(a, b)| *b > from && *a < to) {
-                if heard_from > at && heard_from - at >= least {
-                    left.push((clip.to_string(), at, heard_from));
-                }
-                at = at.max(heard_to);
-            }
-            if to > at && to - at >= least {
-                left.push((clip.to_string(), at, to));
-            }
-        }
-    }
-    left
-}

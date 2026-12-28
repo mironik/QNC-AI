@@ -143,8 +143,6 @@ pub struct SourceTimeline {
     assisted: Option<(assist::AssistKey, [Vec<(u64, i16)>; 2])>,
     assist_clip: Option<String>,
     waves: AssistWaves,
-    /// The IN/OUT a pair of words of the transcript marked, until taken.
-    marked_by_text: Option<(u64, u64)>,
     /// The OUT words of the transcript marked, moved on to the end of the voice once it is read.
     voice_end: voice_end::VoiceEnd,
     /// The zoom of the source timeline: its taken IN or OUT enlarged (user 2026-11-25).
@@ -405,7 +403,6 @@ impl SourceTimeline {
         // The one meaning of two words (`qnc-edit-words`, AGENTS 0.12).
         *timeline = match self.first_word.give((), qnc_edit_words::Word::new(from, to)) {
             qnc_edit_words::Paired::Range(range) => {
-                self.marked_by_text = Some((range.from, range.to));
                 self.voice_end.ask(self.clip.as_deref(), range.to);
                 timeline.clone().with_second_cut(range.from, range.to)
             }
@@ -422,7 +419,6 @@ impl SourceTimeline {
         qnc_source_mark_focus::release(timeline);
         self.first_cut = None;
         self.first_word = qnc_edit_words::WordPair::default();
-        self.marked_by_text = Some((first.0, last.1));
         self.voice_end.ask(self.clip.as_deref(), last.1);
         *timeline = timeline.clone().with_second_cut(first.0, last.1);
         true
@@ -433,12 +429,6 @@ impl SourceTimeline {
     pub fn settle_voice_end(&mut self, preview: &SourcePreview, timeline: &mut TimelineProjection) {
         let channel = self.kept_lanes()[0].channel;
         self.voice_end.settle(self.clip.as_deref(), channel, preview, timeline);
-    }
-
-    /// The IN/OUT the last pair of words of the transcript marked, once (user 2026-11-08: the
-    /// text chosen is heard again with the Croatian model at once).
-    pub fn take_marked_by_text(&mut self) -> Option<(u64, u64)> {
-        self.marked_by_text.take()
     }
 
     /// A word said over clip frames `[from, to)` with IN or OUT taken: the mark goes to it (IN

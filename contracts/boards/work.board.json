@@ -1,0 +1,9 @@
+{
+  "board": "background-work",
+  "window": { "title": "work.title", "stands": "under_bar", "width": "work_info.width", "shuts": { "icon": "minimize", "code": "minimize" } },
+  "rows": [
+    { "is": "words", "value": "clips", "tone": "muted" },
+    { "is": "works", "entries": "works", "code": "stop", "hint": "card_ingest.stop_hint" },
+    { "if": "failed", "is": "words", "value": "failed", "tone": "error" }
+  ]
+}

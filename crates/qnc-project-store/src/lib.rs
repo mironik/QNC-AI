@@ -18,7 +18,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 mod project_origin;
+mod users;
 use project_origin::ProjectOrigin;
+pub use users::UserRow;
 
 const PROJECT_REGISTRY_DB_CONTRACT: &str =
     include_str!("../../../contracts/databases/project-registry.database.json");
@@ -202,6 +204,7 @@ impl ProjectStore {
     }
 
     pub fn set_projects_root(&mut self, path: impl AsRef<Path>) -> Result<(), String> {
+        qnc_guest::may_write()?;
         let path = path.as_ref();
         if path.as_os_str().is_empty() {
             return Err(qnc_ui_text::text("project.store.root_empty").to_string());
@@ -219,7 +222,10 @@ impl ProjectStore {
     pub fn list_projects(&self) -> Result<Vec<ProjectRow>, String> {
         let conn = self.open_registry()?;
         init_registry_schema(&conn)?;
-        let active_project_id = get_setting(&conn, "active_project_id", "")?;
+        let active_project_id = match qnc_work_settings::guest_project() {
+            Some(opened) => opened,
+            None => get_setting(&conn, "active_project_id", "")?,
+        };
         let mut statement = conn
             .prepare(
                 "SELECT p.project_id, p.name, p.project_uri,
@@ -288,12 +294,14 @@ impl ProjectStore {
 
     /// Forgets the template choice of the user signed in: the computer's choice holds for them.
     pub fn forget_template_choice(&self) -> Result<(), String> {
+        qnc_guest::may_write()?;
         let conn = self.open_registry()?;
         init_registry_schema(&conn)?;
         conn.execute("DELETE FROM local_runtime_settings WHERE key = ?1", params![selected_key()]).map(|_| ()).map_err(|error| error.to_string())
     }
 
     pub fn set_selected_template(&self, template_id: &str) -> Result<(), String> {
+        qnc_guest::may_change("set_selected_template")?;
         let template_id = template_id.trim();
         if template_id.is_empty() {
             return Err(qnc_ui_text::text("project.store.template_id_empty").to_string());
@@ -330,6 +338,7 @@ impl ProjectStore {
         settings: Option<&Value>,
         selection: &SelectionSnapshot,
     ) -> Result<ProjectTemplateRow, String> {
+        qnc_guest::may_change("create_user_template")?;
         let name = name.trim();
         if name.is_empty() {
             return Err(qnc_ui_text::text("project.store.template_name_empty").to_string());
@@ -381,6 +390,7 @@ impl ProjectStore {
     }
 
     pub fn delete_user_template(&self, template_id: &str) -> Result<(), String> {
+        qnc_guest::may_change("delete_user_template")?;
         let template_id = template_id.trim();
         if template_id.is_empty() {
             return Err(qnc_ui_text::text("project.store.template_id_empty").to_string());
@@ -457,6 +467,7 @@ impl ProjectStore {
         selection: &SelectionSnapshot,
         ingest_base: bool,
     ) -> Result<ProjectRow, String> {
+        qnc_guest::may_change("new project")?;
         let name = name.trim();
         if name.is_empty() {
             return Err(qnc_ui_text::text("project.store.project_name_empty").to_string());
@@ -509,6 +520,7 @@ impl ProjectStore {
                 })?;
             }
             self.ensure_workspace_db(&project_id, &project_dir, Some(&template), &origin, ingest_base)?;
+            users::join_project(&conn, &users::workspace(&self.project_workspace_db_path(&project_id, &project_dir)?)?, &project_id, name)?;
             lock_project_dir(&project_dir)?;
             lock_projects_root_dir(&projects_root)?;
 
@@ -638,23 +650,26 @@ impl ProjectStore {
         }
         let conn = self.open_registry()?;
         init_registry_schema(&conn)?;
-        let exists: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM projects WHERE project_id = ?1",
-                params![project_id],
-                |row| row.get(0),
-            )
+        let name: Option<String> = conn
+            .query_row("SELECT name FROM projects WHERE project_id = ?1", params![project_id], |row| row.get(0))
+            .optional()
             .map_err(|error| error.to_string())?;
-        if exists == 0 {
+        let Some(name) = name else {
             return Err(qnc_ui_text::fill("project.store.project_missing", &[("id", project_id)]));
-        }
+        };
         self.navigation_sequence(project_id)?;
+        if qnc_guest::here() {
+            // Open for the guest alone: neither the registry nor the project hears of it.
+            qnc_work_settings::guest_opens(project_id);
+            return Ok(());
+        }
         let project_dir = project_dir_from_conn(&conn, &self.projects_root, project_id)?;
         let workspace_db = self.project_workspace_db_path(project_id, &project_dir)?;
         if !workspace_db.is_file() {
             return Err(qnc_ui_text::fill("project.store.folder_invalid", &[("v0", &(project_dir.display()).to_string())]));
         }
         complete_saved_project_settings(&workspace_db, project_id)?;
+        users::join_project(&conn, &users::workspace(&workspace_db)?, project_id, &name)?;
         let now = now_str();
         conn.execute(
             "UPDATE projects
@@ -669,6 +684,7 @@ impl ProjectStore {
 
     /// Keeps `text` (the values of the project's story sheet) as what the project list searches.
     pub fn set_project_search(&self, project_id: &str, text: &str) -> Result<(), String> {
+        qnc_guest::may_write()?;
         let conn = self.open_registry()?;
         init_registry_schema(&conn)?;
         conn.execute(
@@ -704,6 +720,7 @@ impl ProjectStore {
     /// databases deleted by hand, the project off the list, its media kept). The active project,
     /// when it was this one, becomes the first other. Gives the folder the project was in.
     pub fn forget_project(&self, project_id: &str) -> Result<PathBuf, String> {
+        qnc_guest::may_write()?;
         let project_id = project_id.trim();
         if project_id.is_empty() {
             return Err(qnc_ui_text::text("project.store.project_id_empty").to_string());
@@ -741,6 +758,7 @@ impl ProjectStore {
     }
 
     pub fn delete_project(&self, project_id: &str) -> Result<ProjectRow, String> {
+        qnc_guest::may_change("delete_project")?;
         let project_id = project_id.trim();
         if project_id.is_empty() {
             return Err(qnc_ui_text::text("project.store.project_id_empty").to_string());
@@ -1606,7 +1624,8 @@ fn init_registry_schema(conn: &Connection) -> Result<(), String> {
             SELECT module_id, enabled, updated_at FROM module_state;
         ",
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    users::init_schema(conn)
 }
 
 fn init_workspace_schema(conn: &Connection) -> Result<(), String> {
@@ -2513,6 +2532,22 @@ mod tests {
         for folder in ["exports", "audio", "incoming", "products/prerender", "products/voice", "products/virtual_segments", "products/b_roll_virtual_clips"] {
             assert!(!dir.join(folder).exists(), "{folder} is a project's");
         }
+        cleanup_temp_root(&root);
+    }
+
+    #[test]
+    fn who_makes_and_opens_a_project_is_its_member() {
+        let root = temp_root("project_members");
+        let store = ProjectStore::open(&root).unwrap();
+        let me = UserRow { user_id: qnc_user_settings::system_user_name().unwrap(), name: "Ana".into(), role: "journalist".into() };
+        store.add_user(&me, "{}").unwrap();
+        assert_eq!(store.users().unwrap(), [me.clone()]);
+        let settings = store.selected_template_settings().unwrap().settings;
+        let made = store.create_project("Prilog", "", Some(&settings), &test_selection(&["ingest"])).unwrap();
+        store.open_project(&made.project_id).unwrap();
+        let (file, _) = store.project_db_binding(&made.project_id).unwrap();
+        let members: Vec<(String, String)> = Connection::open(file).unwrap().prepare("SELECT user_id, role FROM public_project_members").unwrap().query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(members, [(me.user_id, me.role)]);
         cleanup_temp_root(&root);
     }
 

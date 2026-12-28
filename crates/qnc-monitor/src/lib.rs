@@ -85,7 +85,7 @@ pub fn paint_monitor(ui: &mut Ui, rect: Rect, surface: MonitorSurface<'_>) -> Mo
             message.to_string(),
             FontId::proportional(surface.chrome.font_size),
             surface.chrome.muted,
-            (rect.width() - 24.0).max(1.0),
+            (rect.width() - 2.0 * qnc_style::size("monitor.text_pad")).max(1.0),
         );
         ui.painter().galley(
             rect.center() - galley.size() * 0.5,
@@ -165,15 +165,15 @@ fn paint_caption(ui: &mut Ui, rect: Rect, chrome: MonitorChrome, message: &str) 
         message.to_string(),
         FontId::proportional(chrome.font_size),
         chrome.muted,
-        (rect.width() - 24.0).max(1.0),
+        (rect.width() - 2.0 * qnc_style::size("monitor.text_pad")).max(1.0),
     );
     let band = Rect::from_min_max(
-        egui::pos2(rect.left() + 1.0, rect.bottom() - galley.size().y - 13.0),
+        egui::pos2(rect.left() + 1.0, rect.bottom() - galley.size().y - 2.0 * qnc_style::size("monitor.caption_pad") - 1.0),
         egui::pos2(rect.right() - 1.0, rect.bottom() - 1.0),
     );
-    ui.painter().rect_filled(band, 0.0, chrome.fill.gamma_multiply(0.75));
+    ui.painter().rect_filled(band, 0.0, chrome.fill.gamma_multiply(qnc_style::size("monitor.caption_strength")));
     ui.painter().galley(
-        egui::pos2(rect.center().x - galley.size().x * 0.5, band.top() + 6.0),
+        egui::pos2(rect.center().x - galley.size().x * 0.5, band.top() + qnc_style::size("monitor.caption_pad")),
         galley,
         chrome.muted,
     );

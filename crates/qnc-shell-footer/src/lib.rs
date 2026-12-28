@@ -118,13 +118,7 @@ pub fn show(
             cols[2].with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.set_min_height(h);
                 if input.project_open {
-                    let close_button = qnc_ui_kit::sized_button(
-                        RichText::new(qnc_ui_text::text("shell.close_project"))
-                            .size(style.font_ui)
-                            .color(palette.text),
-                        Vec2::new(118.0, 24.0),
-                    );
-                    if ui.add(close_button).on_hover_text(qnc_ui_text::text("shell.close_active_project")).clicked() {
+                    if qnc_ui_kit::button(ui, qnc_ui_text::text("shell.close_project"), true, false).on_hover_text(qnc_ui_text::text("shell.close_active_project")).clicked() {
                         intent = Some(FooterIntent::CloseProject);
                     }
                 }

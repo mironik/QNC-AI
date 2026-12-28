@@ -260,7 +260,7 @@
     "key.transcribe_fast": "Transcribir rápido (procesador)",
     "key.transcribe_mark": "Marcar un clip para transcribir",
     "key.transcribe_marks": "Transcribir IN–OUT (sin marcas, el clip entero)",
-    "key.transcribe_repass": "Transcribir IN–OUT de nuevo con el modelo croata (wav2vec2)",
+    "key.transcribe_repass": "Transcribir IN–OUT de nuevo con el motor del idioma del proyecto",
     "key.transcript_add_quote": "Añadir el texto IN–OUT a los totales",
     "key.transcript_cue_word": "Cabezal a una palabra de la transcripción",
     "key.transcript_cut_word": "Corte en palabras de la transcripción (doble clic: IN al principio, OUT al final)",

@@ -1,5 +1,5 @@
-//! Forgets the transcript of one clip of the active project and makes it anew, whole: first with
-//! the fast engine, then corrected by the fine one, through the project's transcription queue
+//! Forgets the transcript of one clip of the active project and makes it anew, whole, with the
+//! engine of the project's language, through its transcription queue
 //! (the same runner the background worker uses). It WRITES the project: only on the user's word.
 //! Usage: redo QNC_ROOT CLIP_ID FRAMES
 
@@ -24,7 +24,7 @@ fn main() -> Result<(), String> {
     let target = qnc_content_store::ContentTarget::for_project(&reader, &settings).map_err(|e| e.to_string());
     let clips = Arc::new(qnc_player_clip_content::PlayerClipContent { target });
     let locator = qnc_still_locator::StillLocator::new(reader, settings, sources, clips);
-    for quality in [QueueQuality::Fast, QueueQuality::Best] {
+    for quality in [QueueQuality::Fast] {
         qnc_transcript_db::enqueue(&db, vec![Queued { clip_id: clip.clone(), from_frame: 0, to_frame: frames, quality, state: QueueState::Waiting, error: String::new(), took_ms: 0 }])?;
         let mut runner = qnc_transcribe_queue::QueueRunner::new();
         let started = std::time::Instant::now();

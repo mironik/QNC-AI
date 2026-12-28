@@ -13,7 +13,7 @@
 //! over the edge. The line between two panels is theirs both: dragged, one grows as the other gives
 //! way. What is drawn in a panel is the form's.
 
-use eframe::egui::{self, pos2, vec2, Color32, Id, LayerId, Order, Rect, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{self, pos2, vec2, Color32, Id, LayerId, Order, Rect, Sense, Ui, Vec2};
 use qnc_board::{BoardSizes, Layout};
 
 mod border;
@@ -40,18 +40,13 @@ fn size(name: &str) -> f32 {
     qnc_style::size(&format!("float.{name}"))
 }
 
-fn colour(name: &str) -> Color32 {
-    let [r, g, b] = qnc_style::colour(name);
-    Color32::from_rgb(r, g, b)
-}
-
 /// The line around a form of its own; a panel of a form has none.
 fn rim(form: bool) -> f32 {
-    if form { qnc_style::size("line.thin") } else { 0.0 }
+    if form { qnc_ui_kit::window_rim() } else { 0.0 }
 }
 
 fn above(form: bool) -> f32 {
-    if form { size("title_height") } else { 0.0 }
+    if form { rim(form) + qnc_ui_kit::window_head_height() } else { 0.0 }
 }
 
 /// What the frame of a form (`form`) or of a panel of a form takes around its content.
@@ -141,11 +136,11 @@ pub fn show<R>(ctx: &egui::Context, room: Rect, panel: &Panel<'_>, others: &[(&s
     let shown = egui::Area::new(layer.id).order(layer.order).fixed_pos(rect.min).default_size(rect.size()).constrain(false).fade_in(false).show(ctx, |ui| {
         ui.set_clip_rect(rect);
         ui.allocate_rect(rect, Sense::hover());
-        ui.painter().rect_filled(rect, 0.0, colour("colors.window.title_bar"));
-        let title = Rect::from_min_size(rect.min, vec2(rect.width(), size("title_height")));
-        let closed = form && head(ui, title, panel, room, others);
+        let closed = form && head(ui, rect, panel, room, others);
+        if !form {
+            qnc_ui_kit::part_ground(ui, rect);
+        }
         let body = body(rect, form);
-        ui.painter().rect_filled(body, 0.0, ui.visuals().panel_fill);
         let mut inside = ui.new_child(egui::UiBuilder::new().id_salt("body").max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
         inside.set_clip_rect(body);
         let answer = draw(&mut inside, body);
@@ -154,29 +149,21 @@ pub fn show<R>(ctx: &egui::Context, room: Rect, panel: &Panel<'_>, others: &[(&s
             square(ui, panel, rect, room, others);
         }
         // Only what lies over something else needs a line of its own.
-        if form || others.iter().any(|(_, other)| other.shrink(1.0).intersects(rect.shrink(1.0))) {
-            ui.painter().rect_stroke(rect, 0.0, Stroke::new(qnc_style::size("line.thin"), colour("colors.window.border")), egui::StrokeKind::Inside);
+        if form {
+            qnc_ui_kit::window_frame(ui, rect);
+        } else if others.iter().any(|(_, other)| other.shrink(1.0).intersects(rect.shrink(1.0))) {
+            qnc_ui_kit::part_line(ui, rect);
         }
         (answer, closed)
     });
     shown.inner
 }
 
-fn head(ui: &mut Ui, title: Rect, panel: &Panel<'_>, room: Rect, others: &[(&str, Rect)]) -> bool {
-    let held = ui.interact(title, Id::new((panel.key, "title")), Sense::drag());
+fn head(ui: &mut Ui, rect: Rect, panel: &Panel<'_>, room: Rect, others: &[(&str, Rect)]) -> bool {
+    qnc_ui_kit::window_ground(ui, rect);
+    let (held, closed) = qnc_ui_kit::window_head(ui, rect, panel.key, panel.title);
     carry(ui, &held, panel, room, others);
-    let font = egui::FontId::proportional(size("title_font"));
-    ui.painter().text(title.left_center() + vec2(qnc_style::size("space.normal"), 0.0), egui::Align2::LEFT_CENTER, panel.title, font, colour("colors.text"));
-    let cross = Rect::from_min_max(pos2(title.max.x - title.height() * 1.4, title.min.y), title.max);
-    let press = ui.interact(cross, Id::new((panel.key, "close")), Sense::click());
-    if press.hovered() {
-        ui.painter().rect_filled(cross, 0.0, colour("colors.window.close_hover"));
-    }
-    let (at, arm) = (cross.center(), title.height() * 0.17);
-    let line = Stroke::new(qnc_style::size("line.thin"), colour("colors.window.close_mark"));
-    ui.painter().line_segment([at - Vec2::splat(arm), at + Vec2::splat(arm)], line);
-    ui.painter().line_segment([at + vec2(-arm, arm), at + vec2(arm, -arm)], line);
-    press.clicked()
+    closed
 }
 
 /// The small square in the upper left corner of a panel of a form.
@@ -185,7 +172,7 @@ fn square(ui: &mut Ui, panel: &Panel<'_>, rect: Rect, room: Rect, others: &[(&st
     let held = ui.interact(square, Id::new((panel.key, "square")), Sense::drag());
     let on = held.hovered() || held.dragged();
     if on || ui.rect_contains_pointer(rect) {
-        ui.painter().rect_filled(square, 0.0, colour(if on { "colors.focus" } else { "colors.window.border" }));
+        qnc_ui_kit::grip_square(ui, square, on);
     }
     carry(ui, &held, panel, room, others);
     held.on_hover_text(panel.title);
@@ -223,7 +210,7 @@ fn edges(ui: &mut Ui, panel: &Panel<'_>, rect: Rect, room: Rect, others: &[(&str
             if held.hovered() || held.dragged() {
                 ui.ctx().set_cursor_icon(cursor);
                 let line = Rect::from_x_y_ranges(edge_line(x, grip.x_range(), rect.x_range()), edge_line(y, grip.y_range(), rect.y_range()));
-                ui.painter().rect_filled(line, 0.0, colour("colors.focus"));
+                qnc_ui_kit::grip_edge(ui, line);
             }
             pull(ui, &held, panel, Hold::Side(x, y), room, others);
         }
@@ -296,7 +283,7 @@ pub fn show_form<R>(ui: &mut Ui, room: Rect, panels: &[FormPanel], face: impl Fn
         }
     }
     // The dark line between the panels is the desktop under them.
-    ui.painter().rect_filled(room, 0.0, colour("float.split"));
+    qnc_ui_kit::split_ground(ui, room);
     let mut answer = None;
     for nth in order {
         let panel = &panels[nth];

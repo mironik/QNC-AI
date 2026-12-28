@@ -10,6 +10,8 @@ qnc-base-admin-view = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
 qnc-project-desktop = { workspace = true }
 qnc-title-bar = { workspace = true }
+qnc-ui-kit = { workspace = true }
+qnc-style = { workspace = true }
 qnc-tray = { workspace = true }
 qnc-wizard-text = { workspace = true }
 qnc-form-look = { workspace = true }

@@ -55,8 +55,7 @@ pub fn picker(ui: &mut egui::Ui, pen: &Pen, theme: &Theme, texts: &ProjectTexts,
                     ui.label(RichText::new(qnc_ui_text::text("project.own_template")).size(qnc_style::size("text.small")).color(theme.text_muted));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let delete = qnc_ui_kit::framed_button(RichText::new("X").size(font).color(theme.text_muted), egui::vec2(32.0, 24.0), egui::Color32::TRANSPARENT, None, false);
-                    if !template.system && ui.add(delete).on_hover_text(&texts.delete_template_hint).clicked() {
+                    if !template.system && qnc_ui_kit::small_button(ui, "×", true, false).on_hover_text(&texts.delete_template_hint).clicked() {
                         delete_requested = true;
                     }
                 });

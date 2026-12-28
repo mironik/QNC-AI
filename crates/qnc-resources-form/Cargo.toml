@@ -1,0 +1,12 @@
+[package]
+name = "qnc-resources-form"
+version = "0.1.0"
+edition = "2021"
+description = "The test form of the desktop: every resource of the interface on one board"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-shell-desktop-api = { workspace = true }
+qnc-style = { workspace = true }
+qnc-ui-board = { workspace = true }
+qnc-wizard-text = { workspace = true }

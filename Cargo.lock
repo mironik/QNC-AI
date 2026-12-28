@@ -3709,8 +3709,10 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-form-look",
  "qnc-project-desktop",
+ "qnc-style",
  "qnc-title-bar",
  "qnc-tray",
+ "qnc-ui-kit",
  "qnc-wizard-text",
 ]
 
@@ -3867,6 +3869,7 @@ name = "qnc-ai-open"
 version = "0.1.0"
 dependencies = [
  "qnc-dev-diagnostics",
+ "qnc-guest",
  "qnc-ingest-base",
  "qnc-tray",
  "qnc-work-settings",
@@ -3996,8 +3999,11 @@ dependencies = [
  "qnc-autoplay-guard",
  "qnc-base-admin",
  "qnc-camera-profiles",
+ "qnc-card-eject",
+ "qnc-card-readers",
  "qnc-card-watch",
  "qnc-dev-diagnostics",
+ "qnc-disk-events",
  "qnc-incoming-watch",
  "qnc-ingest-base",
  "qnc-ingest-orchestrator",
@@ -4006,7 +4012,7 @@ dependencies = [
  "qnc-tray",
  "qnc-tray-menu",
  "qnc-tray-mode",
- "qnc-wizard-open",
+ "qnc-ui-text",
  "qnc-wizard-text",
  "qnc-work-progress",
  "qnc-work-settings",
@@ -4164,6 +4170,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-autostart"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "qnc-background-jobs"
 version = "0.1.0"
 
@@ -4184,7 +4197,7 @@ dependencies = [
  "eframe",
  "qnc-ai-open",
  "qnc-base-admin",
- "qnc-form-look",
+ "qnc-confirm-dialog",
  "qnc-ui-kit",
  "qnc-wizard-text",
 ]
@@ -4227,8 +4240,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-base-search",
- "qnc-style",
- "qnc-ui-kit",
+ "qnc-ui-board",
  "qnc-wizard-text",
 ]
 
@@ -4249,6 +4261,20 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-panel-map",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-board-form"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-board",
+ "qnc-float-panels",
+ "qnc-style",
+ "qnc-ui-board",
+ "qnc-wizard-text",
  "serde",
  "serde_json",
 ]
@@ -4401,6 +4427,7 @@ dependencies = [
 name = "qnc-camera-profiles"
 version = "0.1.0"
 dependencies = [
+ "qnc-guest",
  "rusqlite",
  "serde",
  "serde_json",
@@ -4445,6 +4472,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-active-project-read",
  "qnc-ai-catalog",
+ "qnc-ai-open",
  "qnc-artifact-db",
  "qnc-attached-cards",
  "qnc-card-autoselect",
@@ -4463,8 +4491,9 @@ dependencies = [
  "qnc-source-volumes",
  "qnc-stopped-work",
  "qnc-transcript-db",
+ "qnc-tray",
  "qnc-tray-mode",
- "qnc-wizard-open",
+ "qnc-wizard-text",
  "qnc-work-progress",
  "qnc-work-settings",
 ]
@@ -4697,6 +4726,7 @@ name = "qnc-content-store"
 version = "0.1.0"
 dependencies = [
  "qnc-contracts",
+ "qnc-guest",
  "qnc-import-fit",
  "qnc-json-transport",
  "qnc-media-metadata",
@@ -4741,11 +4771,13 @@ dependencies = [
  "qnc-change-capture",
  "qnc-contracts",
  "qnc-dev-diagnostics",
+ "qnc-guest",
  "qnc-journal-revert",
  "qnc-json-transport",
  "qnc-project-journal",
  "qnc-transport-resolver",
  "qnc-ui-text",
+ "qnc-user-settings",
  "qnc-work-settings",
  "qnc-workstation-identity",
  "qnc-write-lease",
@@ -4827,12 +4859,18 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-form-look",
  "qnc-form-window",
+ "qnc-guest",
+ "qnc-ingest-base",
  "qnc-key-intents",
  "qnc-keyboard-shortcut",
  "qnc-style",
  "qnc-title-bar",
  "qnc-tray",
+ "qnc-ui-kit",
+ "qnc-user-gate",
+ "qnc-user-settings",
  "qnc-window-front",
+ "qnc-work-settings",
  "serde_json",
 ]
 
@@ -4847,6 +4885,7 @@ dependencies = [
  "qnc-dev-diagnostics",
  "qnc-float-panels",
  "qnc-form-look",
+ "qnc-guest",
  "qnc-ingest-base",
  "qnc-ingest-desktop-adapter",
  "qnc-ma-script-desktop-adapter",
@@ -4854,10 +4893,14 @@ dependencies = [
  "qnc-media-assist-audio-desktop-adapter",
  "qnc-media-assist-video-desktop-adapter",
  "qnc-project-desktop",
+ "qnc-resources-form",
  "qnc-s-story-desktop-adapter",
  "qnc-shell-desktop-api",
+ "qnc-statements-form",
  "qnc-story-desktop-adapter",
  "qnc-style",
+ "qnc-ui-kit",
+ "qnc-user-settings",
  "qnc-wizard-text",
 ]
 
@@ -4869,6 +4912,7 @@ dependencies = [
  "qnc-action-event",
  "qnc-desk-place",
  "qnc-style",
+ "qnc-ui-kit",
  "qnc-ui-text",
  "serde",
  "serde_json",
@@ -4985,6 +5029,13 @@ dependencies = [
  "qnc-media-pool-head",
  "qnc-style",
  "qnc-ui-kit",
+]
+
+[[package]]
+name = "qnc-disk-events"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5200,6 +5251,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-dev-diagnostics",
  "qnc-plugin-process",
+ "qnc-work-settings",
 ]
 
 [[package]]
@@ -5322,6 +5374,7 @@ dependencies = [
  "eframe",
  "qnc-board",
  "qnc-style",
+ "qnc-ui-kit",
 ]
 
 [[package]]
@@ -5369,6 +5422,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-dev-diagnostics",
  "qnc-style",
+ "qnc-ui-kit",
  "qnc-wizard-text",
  "serde_json",
 ]
@@ -5438,6 +5492,15 @@ dependencies = [
  "qnc-media-metadata",
  "qnc-pixel-convert",
  "wgpu",
+]
+
+[[package]]
+name = "qnc-guest"
+version = "0.1.0"
+dependencies = [
+ "qnc-dev-diagnostics",
+ "qnc-ui-text",
+ "qnc-user-settings",
 ]
 
 [[package]]
@@ -5512,6 +5575,7 @@ dependencies = [
  "qnc-dir-browser",
  "qnc-focus-walk",
  "qnc-form-pieces",
+ "qnc-guest",
  "qnc-ingest-base",
  "qnc-ingest-cameras",
  "qnc-ingest-catalog",
@@ -5557,6 +5621,7 @@ dependencies = [
  "qnc-content-read",
  "qnc-content-store",
  "qnc-db-broker",
+ "qnc-guest",
  "qnc-media-checksum",
  "qnc-media-record-db",
  "qnc-project-store",
@@ -5565,6 +5630,8 @@ dependencies = [
  "qnc-source-contract",
  "qnc-source-index-db",
  "qnc-transcript-db",
+ "qnc-ui-text",
+ "qnc-user-settings",
  "qnc-virtual-shots",
  "qnc-work-settings",
  "qnc-workstation-identity",
@@ -5895,6 +5962,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-contracts",
  "qnc-db-contract",
+ "qnc-guest",
  "qnc-transport-resolver",
  "rusqlite",
  "tempfile",
@@ -6453,6 +6521,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-db-broker",
  "qnc-db-contract",
+ "qnc-guest",
  "qnc-json-transport",
  "qnc-media-metadata",
  "qnc-media-records",
@@ -6998,6 +7067,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-content-store",
  "qnc-dev-diagnostics",
+ "qnc-guest",
  "qnc-playback-activity",
  "qnc-plugin-process",
  "qnc-ui-text",
@@ -7261,6 +7331,7 @@ name = "qnc-project-close"
 version = "0.1.0"
 dependencies = [
  "qnc-contracts",
+ "qnc-guest",
  "qnc-json-transport",
  "qnc-transport-resolver",
  "qnc-ui-text",
@@ -7306,6 +7377,7 @@ dependencies = [
  "qnc-project-restore",
  "qnc-ui-text",
  "qnc-user-settings",
+ "qnc-users",
  "qnc-work-settings",
  "rusqlite",
  "serde",
@@ -7388,10 +7460,12 @@ dependencies = [
  "qnc-application-catalog",
  "qnc-contracts",
  "qnc-db-contract",
+ "qnc-guest",
  "qnc-ingest-plan",
  "qnc-transport-resolver",
  "qnc-ui-text",
  "qnc-user-settings",
+ "qnc-work-settings",
  "qnc-workstation-identity",
  "rusqlite",
  "serde",
@@ -7495,6 +7569,17 @@ dependencies = [
  "qnc-media-metadata",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qnc-resources-form"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-shell-desktop-api",
+ "qnc-style",
+ "qnc-ui-board",
+ "qnc-wizard-text",
 ]
 
 [[package]]
@@ -7650,6 +7735,7 @@ name = "qnc-script-files"
 version = "0.1.0"
 dependencies = [
  "qnc-db-broker",
+ "qnc-guest",
  "qnc-newsroom-sheet-db",
  "qnc-script-export",
  "qnc-still-locator",
@@ -7804,6 +7890,7 @@ dependencies = [
  "qnc-desktop-theme",
  "qnc-edit-habits-view",
  "qnc-export-templates-view",
+ "qnc-guest",
  "qnc-incoming-view",
  "qnc-ingest-orchestrator-view",
  "qnc-keyboard-shortcut",
@@ -7814,6 +7901,7 @@ dependencies = [
  "qnc-project-texts",
  "qnc-settings-block",
  "qnc-settings-rows",
+ "qnc-style",
  "qnc-style-view",
  "qnc-tray-settings-view",
  "qnc-user-settings-view",
@@ -8105,6 +8193,7 @@ dependencies = [
  "qnc-segment-panel",
  "qnc-source-timecode",
  "qnc-style",
+ "qnc-ui-kit",
  "qnc-ui-text",
 ]
 
@@ -8115,6 +8204,7 @@ dependencies = [
  "qnc-db-broker",
  "qnc-decoder-catalog",
  "qnc-dev-diagnostics",
+ "qnc-guest",
  "qnc-image-assets",
  "qnc-source-preview",
  "qnc-still-locator",
@@ -8359,6 +8449,7 @@ dependencies = [
  "qnc-camera-patterns",
  "qnc-db-broker",
  "qnc-db-contract",
+ "qnc-guest",
  "qnc-json-transport",
  "qnc-scanner",
  "qnc-sony-metadata",
@@ -8522,6 +8613,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-statements-form"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-board-form",
+ "qnc-resources-form",
+ "qnc-shell-desktop-api",
+ "qnc-ui-board",
+ "qnc-wizard-text",
+ "serde_json",
+]
+
+[[package]]
 name = "qnc-status-line"
 version = "0.1.0"
 
@@ -8600,6 +8704,7 @@ dependencies = [
  "qnc-ingest-layout",
  "qnc-story-header",
  "qnc-story-header-view",
+ "qnc-ui-kit",
  "qnc-work-settings",
 ]
 
@@ -8855,12 +8960,13 @@ dependencies = [
  "qnc-action-event",
  "qnc-ai-open",
  "qnc-base-search-view",
- "qnc-desktop-theme",
  "qnc-dev-diagnostics",
  "qnc-form-look",
  "qnc-style",
+ "qnc-ui-kit",
  "qnc-wizard-text",
  "qnc-work-info",
+ "serde",
  "serde_json",
 ]
 
@@ -9098,7 +9204,6 @@ dependencies = [
 name = "qnc-tray-menu"
 version = "0.1.0"
 dependencies = [
- "qnc-tray-mode",
  "serde",
  "serde_json",
 ]
@@ -9118,6 +9223,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "qnc-application-catalog",
+ "qnc-autostart",
  "qnc-settings-block",
  "qnc-tray-menu",
  "qnc-tray-mode",
@@ -9140,6 +9246,7 @@ dependencies = [
  "qnc-touchpad",
  "qnc-ui-kit",
  "qnc-ui-text",
+ "qnc-wave-view",
  "qnc-wheel-jog",
 ]
 
@@ -9166,6 +9273,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-ui-board"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-style",
+ "qnc-ui-kit",
+ "qnc-wizard-text",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qnc-ui-kit"
 version = "0.1.0"
 dependencies = [
@@ -9173,6 +9292,8 @@ dependencies = [
  "egui-wgpu",
  "qnc-dev-diagnostics",
  "qnc-style",
+ "qnc-wave-view",
+ "serde_json",
  "wgpu",
 ]
 
@@ -9184,6 +9305,7 @@ dependencies = [
  "qnc-user-settings",
  "serde",
  "serde_json",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9195,10 +9317,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "qnc-user-gate"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "qnc-dev-diagnostics",
+ "qnc-style",
+ "qnc-ui-board",
+ "qnc-ui-text",
+ "qnc-user-settings",
+ "qnc-users",
+ "qnc-wizard-text",
+]
+
+[[package]]
 name = "qnc-user-settings"
 version = "0.1.0"
 dependencies = [
  "qnc-dev-diagnostics",
+ "qnc-workstation-identity",
+ "rusqlite",
 ]
 
 [[package]]
@@ -9210,9 +9348,22 @@ dependencies = [
  "qnc-edit-step",
  "qnc-settings-block",
  "qnc-ui-text",
+ "qnc-user-gate",
  "qnc-user-settings",
+ "qnc-users",
  "qnc-voice-record",
  "qnc-wizard-text",
+ "serde_json",
+]
+
+[[package]]
+name = "qnc-users"
+version = "0.1.0"
+dependencies = [
+ "qnc-project-store",
+ "qnc-user-settings",
+ "ring",
+ "serde",
  "serde_json",
 ]
 
@@ -9250,6 +9401,7 @@ name = "qnc-virtual-short-stills"
 version = "0.1.0"
 dependencies = [
  "image",
+ "qnc-guest",
  "qnc-source-preview",
  "qnc-ui-text",
  "tempfile",
@@ -9308,6 +9460,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "cpal",
+ "qnc-guest",
  "qnc-ui-text",
  "qnc-user-settings",
  "serde_json",
@@ -9461,11 +9614,10 @@ name = "qnc-work-info"
 version = "0.1.0"
 dependencies = [
  "eframe",
- "qnc-style",
+ "qnc-ui-board",
  "qnc-ui-kit",
  "qnc-wizard-text",
  "qnc-work-progress",
- "qnc-work-progress-view",
 ]
 
 [[package]]
@@ -9521,6 +9673,7 @@ version = "0.1.0"
 dependencies = [
  "qnc-active-project-read",
  "qnc-content-store",
+ "qnc-guest",
  "qnc-playback-activity",
  "qnc-plugin-process",
  "qnc-ui-text",

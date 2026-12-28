@@ -40,10 +40,10 @@ impl CardWatch {
         Self::default()
     }
 
-    /// A watch that looks at the cards in the card readers on the network of `root` too (user
-    /// 2026-11-22: a card put in the Jetson's reader is a card as one put in this computer).
-    pub fn with_root(root: &std::path::Path) -> Self {
-        Self { root: Some(root.to_path_buf()), ..Self::default() }
+    /// From now on the cards in the card readers on the network of `root` are looked at too (user
+    /// 2026-11-22: a card put in the Jetson's reader is a card as one put in this computer), or not.
+    pub fn with_readers(&mut self, root: Option<&Path>) {
+        self.root = root.map(Path::to_path_buf);
     }
 
     /// The disks of `attached` that were not there at the last look (all at the first look: a card

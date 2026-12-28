@@ -124,11 +124,14 @@ fn plugins(root: &Path) -> Vec<PluginLine> {
             }
         }
     }
-    // The transcription engine the AI catalog selects (user 2026-10-26), with its model.
-    match qnc_ai_catalog::installed_transcriber() {
-        Ok(engine) => {
-            let role = format!("transcription {} ({}, model {})", engine.id, engine.backend, file_name(&engine.model));
-            lines.push(ask(role, &engine.program, qnc_transcribe_jobs::CONTRACT, qnc_transcribe_jobs::CONTRACT_VERSION, Duration::from_secs(10)));
+    // The transcription engines of the AI catalog (one per language, one for the rest), each with
+    // its model.
+    match qnc_ai_catalog::installed_transcribers_used() {
+        Ok(engines) => {
+            for (language, engine) in engines {
+                let role = format!("transcription {}{} ({}, model {})", language.map(|code| format!("{code} ")).unwrap_or_default(), engine.id, engine.backend, file_name(&engine.model));
+                lines.push(ask(role, &engine.program, qnc_transcribe_jobs::CONTRACT, qnc_transcribe_jobs::CONTRACT_VERSION, Duration::from_secs(10)));
+            }
         }
         Err(error) => lines.push(PluginLine {
             role: "transcription".into(),

@@ -82,6 +82,8 @@ qnc-camera-profiles = { path = "crates/qnc-camera-profiles" }
 qnc-card-autoselect = { path = "crates/qnc-card-autoselect" }
 qnc-card-eject = { path = "crates/qnc-card-eject" }
 qnc-autoplay-guard = { path = "crates/qnc-autoplay-guard" }
+qnc-disk-events = { path = "crates/qnc-disk-events" }
+qnc-autostart = { path = "crates/qnc-autostart" }
 qnc-card-watch = { path = "crates/qnc-card-watch" }
 qnc-channel-picker = { path = "crates/qnc-channel-picker" }
 qnc-choice-box = { path = "crates/qnc-choice-box" }
@@ -111,6 +113,9 @@ qnc-float-panels = { path = "crates/qnc-float-panels" }
 qnc-style = { path = "crates/qnc-style" }
 qnc-style-view = { path = "crates/qnc-style-view" }
 qnc-dev-diagnostics = { path = "crates/qnc-dev-diagnostics" }
+qnc-user-gate = { path = "crates/qnc-user-gate" }
+qnc-users = { path = "crates/qnc-users" }
+qnc-guest = { path = "crates/qnc-guest" }
 qnc-user-settings = { path = "crates/qnc-user-settings" }
 qnc-user-settings-view = { path = "crates/qnc-user-settings-view" }
 qnc-keyboard-view = { path = "crates/qnc-keyboard-view" }
@@ -314,6 +319,10 @@ qnc-export-templates = { path = "crates/qnc-export-templates" }
 qnc-export-templates-view = { path = "crates/qnc-export-templates-view" }
 qnc-wizard-open = { path = "crates/qnc-wizard-open" }
 qnc-trim-overlay = { path = "crates/qnc-trim-overlay" }
+qnc-ui-board = { path = "crates/qnc-ui-board" }
+qnc-resources-form = { path = "crates/qnc-resources-form" }
+qnc-board-form = { path = "crates/qnc-board-form" }
+qnc-statements-form = { path = "crates/qnc-statements-form" }
 qnc-ui-kit = { path = "crates/qnc-ui-kit" }
 qnc-ui-text = { path = "crates/qnc-ui-text" }
 qnc-video-output = { path = "crates/qnc-video-output" }

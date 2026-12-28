@@ -7,7 +7,7 @@
 //! of the profile. It paints the script view and gives catalog actions; it holds no state,
 //! reads nothing and knows no form or profile of its own.
 
-use eframe::egui::{self, RichText, Sense};
+use eframe::egui::{self, Sense};
 use qnc_action_event::ActionEvent;
 use qnc_script::{seconds_label, FieldEdit, DRAFT, EXPORT, SEND_STORY, OPEN_EXPORT, Role, FIELD_COMMIT, FIELD_SET, FIELD_TEXT, ScriptView, ADD_CLIP, ADD_QUOTE, ADD_TEXT, CLEAR_EDITOR, EDITOR_TEXT, MOVE_DOWN, MOVE_UP, OPEN, PANEL, RECORD, REMOVE, REPLACE_TEXT, SELECT, VOICE_TAKE};
 
@@ -68,28 +68,27 @@ pub fn recording_press(ui: &egui::Ui, rect: egui::Rect, view: &ScriptView, asked
 
 fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let mut asked = None;
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
-    let muted = |text: &str| RichText::new(text).color(theme.text_muted).size(theme.font_ui);
+    let muted = |text: &str| qnc_ui_kit::muted(text);
     // Buttons in logical groups (user 2026-11-01): the first row is the script and what goes out
     // of it (copy, export, draft, send to S-Story, in that order), the second what goes into it
     // from the shown clip's IN-OUT.
     let out = !view.blocks.is_empty() && !view.exporting;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(qnc_ui_text::text("script.title")).color(theme.text).strong());
+        ui.label(qnc_ui_kit::heading(qnc_ui_text::text("script.title")));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(event) = broll_buttons(ui, view, style) {
+            if let Some(event) = broll_buttons(ui, view) {
                 asked = Some(event);
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.send_story"), out, false, style).on_hover_text(qnc_ui_text::text("script.send_story_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.send_story"), out, false).on_hover_text(qnc_ui_text::text("script.send_story_hint")).clicked() {
                 asked = Some(ActionEvent::key(SEND_STORY).at(PANEL));
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.draft"), out, false, style).on_hover_text(qnc_ui_text::text("script.draft_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.draft"), out, false).on_hover_text(qnc_ui_text::text("script.draft_hint")).clicked() {
                 asked = Some(ActionEvent::key(DRAFT).at(PANEL));
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.export"), out, false, style).on_hover_text(qnc_ui_text::text("script.export_hint")).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.export"), out, false).on_hover_text(qnc_ui_text::text("script.export_hint")).clicked() {
                 asked = Some(ActionEvent::key(EXPORT).at(PANEL));
             }
-            if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.copy"), !view.blocks.is_empty(), false, style).clicked() {
+            if qnc_ui_kit::button(ui, qnc_ui_text::text("script.copy"), !view.blocks.is_empty(), false).clicked() {
                 ui.ctx().copy_text(view.text());
             }
             // The profile's name takes what is left and never runs under the buttons.
@@ -106,26 +105,25 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
         for kind in view.clip_kinds() {
             let label = qnc_ui_text::fill("script.add_clip", &[("kind", &kind.short)]);
             let hint = qnc_ui_text::fill("script.add_clip_hint", &[("kind", &kind.label)]);
-            if qnc_ui_kit::chrome_button(ui, &label, view.marks, false, style).on_hover_text(hint).clicked() {
+            if qnc_ui_kit::button(ui, &label, view.marks, false).on_hover_text(hint).clicked() {
                 asked = Some(ActionEvent::key(ADD_CLIP).with_target(kind.id.clone()).at(PANEL));
             }
         }
         // The shown clip as a recording of the OFFs made elsewhere (user 2026-11-10).
         let free = view.recording.is_none() && !view.session_busy && view.ai.allows(qnc_script::OFF_RECORDING);
-        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.off_recording"), view.marks && free, false, style).on_hover_text(qnc_ui_text::text("script.off_recording_hint")).clicked() {
+        if qnc_ui_kit::button(ui, qnc_ui_text::text("script.off_recording"), view.marks && free, false).on_hover_text(qnc_ui_text::text("script.off_recording_hint")).clicked() {
             asked = Some(ActionEvent::key(qnc_script::OFF_RECORDING).at(PANEL));
         }
         // The reading of the whole story (user 2026-11-09), here since 2026-11-29: recording is
         // MA Audio's. While it runs the button is Stop, with the time and the readings marked.
         let recording = view.session.is_some();
-        let red = qnc_ui_kit::ChromeButtonStyle { text: theme.danger, border: theme.danger, focus: theme.danger, ..style };
         let label = qnc_ui_text::text(if recording { "script.stop" } else { "script.session" });
-        if qnc_ui_kit::chrome_button(ui, label, !view.session_busy && view.recording.is_none(), recording, red).on_hover_text(qnc_ui_text::text("script.session_hint")).clicked() {
+        if qnc_ui_kit::danger_button(ui, label, !view.session_busy && view.recording.is_none(), recording).on_hover_text(qnc_ui_text::text("script.session_hint")).clicked() {
             asked = Some(ActionEvent::key(qnc_script::SESSION).at(PANEL));
         }
         if let Some((seconds, _, marks)) = view.session {
             let said = qnc_ui_text::fill("script.session_running", &[("time", &seconds_label(seconds)), ("count", &(marks + 1).to_string())]);
-            ui.label(RichText::new(said).color(theme.danger).size(theme.font_ui));
+            ui.label(qnc_ui_kit::error(said));
         }
     });
     // The length of the script against the target of the story sheet (red when over).
@@ -136,7 +134,7 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
         if let Some(target) = view.target_seconds {
             let over = total > target;
             let text = qnc_ui_text::fill("script.target", &[("target", &seconds_label(target))]);
-            ui.label(RichText::new(text).color(if over { theme.danger } else { theme.text_muted }).size(theme.font_ui));
+            ui.label(qnc_ui_kit::words(text, if over { theme.danger } else { theme.text_muted }));
         }
     });
     // The story's in-cue and out-cue (the director's cue that it ends).
@@ -144,11 +142,11 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
         ui.label(muted(&qnc_ui_text::fill("script.story_cues", &[("in", &view.in_cue), ("out", &view.out_cue)])));
     }
     if !view.message.is_empty() {
-        ui.label(RichText::new(&view.message).color(if qnc_script::is_plain(&view.message) { theme.text_muted } else { theme.danger }).size(theme.font_ui));
+        ui.label(qnc_ui_kit::words(&view.message, if qnc_script::is_plain(&view.message) { theme.text_muted } else { theme.danger }));
     }
     if let Some(file) = view.exported.as_deref().filter(|_| view.message.is_empty()) {
         let name = std::path::Path::new(file).file_name().map_or_else(|| file.to_string(), |name| name.to_string_lossy().into_owned());
-        let link = egui::Label::new(RichText::new(qnc_ui_text::fill("script.exported", &[("file", &name)])).color(theme.focus).underline().size(theme.font_ui)).sense(Sense::click());
+        let link = egui::Label::new(qnc_ui_kit::words(qnc_ui_text::fill("script.exported", &[("file", &name)]), theme.focus).underline().size(theme.font_ui)).sense(Sense::click());
         if ui.add(link).on_hover_text(file).clicked() {
             asked = Some(ActionEvent::key(OPEN_EXPORT).at(PANEL));
         }
@@ -161,7 +159,7 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
             ui.label(muted(qnc_ui_text::text("script.empty")));
         }
         for row in &view.blocks {
-            if let Some(event) = paint_block(ui, "script", row, view, theme, style) {
+            if let Some(event) = paint_block(ui, "script", row, view, theme) {
                 asked = Some(event);
             }
             ui.add_space(qnc_style::size("space.thin"));
@@ -173,7 +171,7 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
         egui::ScrollArea::vertical().id_salt("qnc_script_quotes").max_height(quotes_height).auto_shrink([false, true]).show(ui, |ui| {
             for quote in &transcript.quotes {
                 ui.horizontal(|ui| {
-                    if qnc_ui_kit::chrome_button(ui, "+", true, false, style).on_hover_text(qnc_ui_text::text("script.add_quote")).clicked() {
+                    if qnc_ui_kit::button(ui, "+", true, false).on_hover_text(qnc_ui_text::text("script.add_quote")).clicked() {
                         asked = Some(ActionEvent::key(ADD_QUOTE).with_target(quote.id.to_string()).at(PANEL));
                     }
                     ui.add(egui::Label::new(muted(&format!("{} {}  {}", quote.clip_name, quote.start_tc, quote.text))).truncate());
@@ -191,10 +189,9 @@ fn paint_script(ui: &mut egui::Ui, view: &ScriptView, transcript: &TranscriptVie
 pub fn show_open_statement(ui: &mut egui::Ui, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<Option<ActionEvent>> {
     let open = view.subsegment.as_ref()?;
     let row = view.blocks.iter().find(|row| row.block.id == open.block_id)?;
-    let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: theme.chrome_control_height };
     let mut asked = None;
     egui::ScrollArea::vertical().id_salt("qnc_script_open_statement").auto_shrink([false, false]).show(ui, |ui| {
-        asked = paint_block(ui, "open", row, view, theme, style);
+        asked = paint_block(ui, "open", row, view, theme);
     });
     Some(asked)
 }
@@ -202,35 +199,33 @@ pub fn show_open_statement(ui: &mut egui::Ui, view: &ScriptView, theme: &qnc_des
 /// One block: its mark, length and buttons on top, its text below; a click chooses it (a text
 /// block's text goes into the editor), a clip block can open its clip. Public: every panel of
 /// the script draws its blocks with it (MA Audio's and MA Script's).
-pub fn paint_block(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
-    paint_block_in(ui, place, row, view, theme, style, Place::Under)
+pub fn paint_block(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
+    paint_block_in(ui, place, row, view, theme, Place::Under)
 }
 
 /// A block as `paint_block`, its fields at `fields` (under its text, or only the ones its kind
 /// does not place left or right on a form of three columns).
-pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle, fields: Place) -> Option<ActionEvent> {
+pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, fields: Place) -> Option<ActionEvent> {
     let mut asked = None;
     let block = &row.block;
     let id = block.id.to_string();
     let chosen = view.selected == Some(block.id);
     let mut picked = false;
-    let stroke = if chosen { egui::Stroke::new(qnc_style::size("line.medium"), theme.focus) } else { egui::Stroke::new(qnc_style::size("line.thin"), theme.border) };
-    let fill = if row.is_clip() { theme.surface_alt } else { theme.bg };
-    egui::Frame::new().fill(fill).stroke(stroke).inner_margin(egui::Margin::symmetric(6, 4)).show(ui, |ui| {
+    qnc_ui_kit::card_frame(chosen).fill(if row.is_clip() { theme.surface_alt } else { theme.bg }).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            if ui.add(egui::Label::new(RichText::new(&row.mark).color(mark_colour(row, theme)).strong().size(theme.font_ui)).sense(Sense::click())).clicked() {
+            if ui.add(egui::Label::new(qnc_ui_kit::words(&row.mark, mark_colour(row, theme)).strong()).sense(Sense::click())).clicked() {
                 picked = true;
             }
             // A SubSegment of several parts: how many and how long all of them are.
-            ui.label(RichText::new(parts_detail(row)).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(parts_detail(row)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if let Some(event) = block_buttons(ui, row, view, theme, style, false) {
+                if let Some(event) = block_buttons(ui, row, view, false) {
                     asked = Some(event);
                 }
             });
         });
-        if let Some(event) = voice_row(ui, row, view, theme, style) {
+        if let Some(event) = voice_row(ui, row, view, theme) {
             asked = Some(event);
         }
         recording_bar(ui, row, view, theme);
@@ -246,7 +241,7 @@ pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::
                     let middle = (ui.available_width() - style_tc_column() - style_join_column() - 2.0 * ui.spacing().item_spacing.x).max(120.0);
                     ui.allocate_ui(egui::vec2(style_tc_column(), height), |ui| {
                         ui.set_width(style_tc_column());
-                        ui.add(egui::Label::new(RichText::new(detail).color(theme.text_muted).size(theme.font_ui)).extend());
+                        ui.add(egui::Label::new(qnc_ui_kit::muted(detail)).extend());
                     });
                     let text = ui.allocate_ui(egui::vec2(middle, height), |ui| {
                         ui.set_width(middle);
@@ -254,7 +249,7 @@ pub fn paint_block_in(ui: &mut egui::Ui, place: &'static str, row: &qnc_script::
                     });
                     let join = ui.allocate_ui(egui::vec2(style_join_column(), height), |ui| {
                         ui.set_width(style_join_column());
-                        open_part.and_then(|(open, part)| part_controls::join_cell(ui, open, index, part, theme, view.ai.allows(qnc_script::JOIN_SMOOTH)))
+                        open_part.and_then(|(open, part)| part_controls::join_cell(ui, open, index, part, view.ai.allows(qnc_script::JOIN_SMOOTH)))
                     });
                     (join.inner.or(text.inner.0), text.inner.1)
                 })
@@ -296,19 +291,18 @@ pub(crate) fn parts_detail(row: &qnc_script::BlockRow) -> String {
 /// A block's buttons: Rec (a recorded kind; Stop while it records), Open (a clip kind), up,
 /// down and remove. Drawn in the order of the layout they are put in: `left_to_right` gives Rec
 /// first, otherwise remove first (a layout from the right).
-pub(crate) fn block_buttons(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle, left_to_right: bool) -> Option<ActionEvent> {
+pub(crate) fn block_buttons(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView, left_to_right: bool) -> Option<ActionEvent> {
     let block = &row.block;
     let id = block.id.to_string();
-    let red = qnc_ui_kit::ChromeButtonStyle { text: theme.danger, border: theme.danger, focus: theme.danger, ..style };
-    // (label, enabled, on, style, hint, action), from the right.
-    let mut buttons: Vec<(&str, bool, bool, qnc_ui_kit::ChromeButtonStyle, Option<&str>, &str)> = vec![
-        ("X", true, false, style, Some(qnc_ui_text::text("script.remove")), REMOVE),
-        ("v", true, false, style, Some(qnc_ui_text::text("script.move_down")), MOVE_DOWN),
-        ("^", true, false, style, Some(qnc_ui_text::text("script.move_up")), MOVE_UP),
+    // (label, enabled, on, records, hint, action), from the right.
+    let mut buttons: Vec<(&str, bool, bool, bool, Option<&str>, &str)> = vec![
+        ("X", true, false, false, Some(qnc_ui_text::text("script.remove")), REMOVE),
+        ("v", true, false, false, Some(qnc_ui_text::text("script.move_down")), MOVE_DOWN),
+        ("^", true, false, false, Some(qnc_ui_text::text("script.move_up")), MOVE_UP),
     ];
     if row.is_clip() {
         let open = if block.pieces.len() > 1 { "script.open_subsegment" } else { "script.open" };
-        buttons.push((qnc_ui_text::text(open), true, false, style, None, OPEN));
+        buttons.push((qnc_ui_text::text(open), true, false, false, None, OPEN));
     }
     // Rec on a block of a recorded kind; while it records, Stop (user 2026-10-28).
     // Not in a form of the text only (MA Script): recording is MA Audio's.
@@ -316,14 +310,14 @@ pub(crate) fn block_buttons(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view:
         let this = view.recording.is_some_and(|(recording, _, _)| recording == block.id);
         let other = view.recording.is_some() && !this;
         let label = if this { qnc_ui_text::text("script.stop") } else { qnc_ui_text::text("script.record") };
-        buttons.push((label, !other && !view.record_busy, this, red, Some(qnc_ui_text::text("script.record_hint")), RECORD));
+        buttons.push((label, !other && !view.record_busy, this, true, Some(qnc_ui_text::text("script.record_hint")), RECORD));
     }
     if left_to_right {
         buttons.reverse();
     }
     let mut asked = None;
-    for (label, enabled, on, style, hint, action) in buttons {
-        let response = qnc_ui_kit::chrome_button(ui, label, enabled, on, style);
+    for (label, enabled, on, records, hint, action) in buttons {
+        let response = if records { qnc_ui_kit::danger_button(ui, label, enabled, on) } else { qnc_ui_kit::button(ui, label, enabled, on) };
         let response = match hint {
             Some(hint) => response.on_hover_text(hint),
             None => response,
@@ -337,7 +331,7 @@ pub(crate) fn block_buttons(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view:
 
 /// The voice record of a recorded block: its status and its takes, one of them used (user
 /// 2026-10-30: chosen as A1 of a camera clip). Nothing while it records or for another kind.
-pub(crate) fn voice_row(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
+pub(crate) fn voice_row(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme) -> Option<ActionEvent> {
     let block = &row.block;
     if !row.recorded || view.recording.is_some_and(|(recording, _, _)| recording == block.id) {
         return None;
@@ -350,7 +344,7 @@ pub(crate) fn voice_row(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Sc
             Some(qnc_script::VoiceStatus::TextChanged) => (qnc_ui_text::text("script.voice_text_changed"), theme.danger),
             Some(qnc_script::VoiceStatus::Missing) => (qnc_ui_text::text("script.voice_missing"), theme.danger),
         };
-        ui.label(RichText::new(status).color(color).size(theme.font_ui));
+        ui.label(qnc_ui_kit::words(status, color));
         for (chosen, take) in row.voice.iter().flat_map(|voice| voice.takes.iter().map(move |take| (voice.chosen, take))) {
             let hint = qnc_ui_text::fill("script.voice_take_hint", &[("take", &take.take.to_string()), ("length", &seconds_label(take.seconds)), ("tc", &take.tc), ("text", &take.text)]);
             // How much of the text the take read; ".." while it is being heard.
@@ -359,12 +353,12 @@ pub(crate) fn voice_row(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Sc
                 None if view.read_note.is_none() => format!("{}{} ..", row.mark, qnc_script_db::take_letter(take.take)),
                 None => format!("{}{}", row.mark, qnc_script_db::take_letter(take.take)),
             };
-            if qnc_ui_kit::chrome_button(ui, &label, view.recording.is_none(), take.take == chosen, style).on_hover_text(hint).clicked() {
+            if qnc_ui_kit::button(ui, &label, view.recording.is_none(), take.take == chosen).on_hover_text(hint).clicked() {
                 asked = Some(ActionEvent::key(VOICE_TAKE).with_target(format!("{}:{}", block.id, take.take)).at(PANEL));
             }
         }
         if let Some(note) = view.read_note.as_ref().filter(|_| row.voice.is_some()) {
-            ui.label(RichText::new(note).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(note));
         }
     });
     asked
@@ -374,13 +368,13 @@ pub(crate) fn voice_row(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Sc
 pub(crate) fn recording_bar(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView, theme: &qnc_desktop_theme::Theme) {
     let Some((_, seconds, peak)) = view.recording.filter(|(recording, _, _)| *recording == row.block.id) else { return };
     ui.horizontal(|ui| {
-        ui.label(RichText::new(format!("● {}  ·  {}", seconds_label(seconds), view.recording_marks + 1)).color(theme.danger).strong().size(theme.font_ui));
+        ui.label(qnc_ui_kit::error(format!("● {}  ·  {}", seconds_label(seconds), view.recording_marks + 1)).strong());
         let (bar, _) = ui.allocate_exact_size(egui::vec2(ui.available_width().min(240.0), 8.0), Sense::hover());
-        ui.painter().rect_filled(bar, 2.0, theme.surface_alt);
+        ui.painter().rect_filled(bar, qnc_style::size("corner.control"), theme.surface_alt);
         let level = if peak > 0.0 { ((20.0 * peak.log10() + 48.0) / 48.0).clamp(0.0, 1.0) } else { 0.0 };
         let mut lit = bar;
         lit.set_width(bar.width() * level);
-        ui.painter().rect_filled(lit, 2.0, if peak > 0.7 { theme.danger } else { theme.focus });
+        ui.painter().rect_filled(lit, qnc_style::size("corner.control"), if peak > 0.7 { theme.danger } else { theme.focus });
     });
 }
 
@@ -447,7 +441,7 @@ pub(crate) fn part_text(ui: &mut egui::Ui, place: &'static str, row: &qnc_script
     }
     let shown = if text.is_empty() { qnc_ui_text::text("script.no_words").to_string() } else { text.to_string() };
     let color = if text.is_empty() { theme.text_muted } else { theme.text };
-    let clicked = ui.add(egui::Label::new(RichText::new(shown).color(color).size(theme.font_ui + 1.0)).wrap().sense(Sense::click())).clicked();
+    let clicked = ui.add(egui::Label::new(qnc_ui_kit::words(shown, color).size(theme.font_ui + 1.0)).wrap().sense(Sense::click())).clicked();
     (asked, clicked)
 }
 
@@ -496,7 +490,7 @@ pub fn paint_fields(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Script
         let stored = view.field_value(id, &field.path);
         // In a narrow column the name goes above its field.
         let label = |ui: &mut egui::Ui| {
-            let text = RichText::new(&field.label).color(theme.text_muted).size(theme.font_ui);
+            let text = qnc_ui_kit::muted(&field.label);
             if narrow {
                 ui.label(text);
             } else {
@@ -509,13 +503,10 @@ pub fn paint_fields(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Script
                 Some(choices) => {
                     let value = if stored.is_empty() { field.default.clone() } else { stored.clone() };
                     let shown = choices.iter().find(|(choice, _)| *choice == value).map_or(value.clone(), |(_, name)| name.clone());
-                    egui::ComboBox::from_id_salt(("qnc_script_field", id, &field.path)).width(ui.available_width()).selected_text(shown).show_ui(ui, |ui| {
-                        for (choice, name) in choices {
-                            if ui.selectable_label(*choice == value, name).clicked() {
-                                asked = Some(ActionEvent::key(FIELD_SET).with_target(FieldEdit::target(id, &field.path, choice)).at(PANEL));
-                            }
-                        }
-                    });
+                    let width = ui.available_width();
+                    if let (_, Some(picked)) = qnc_ui_kit::menu(ui, ("qnc_script_field", id, &field.path), width, shown, choices.iter().map(|(choice, name)| (*choice == value, name.clone()))) {
+                        asked = Some(ActionEvent::key(FIELD_SET).with_target(FieldEdit::target(id, &field.path, &choices[picked].0)).at(PANEL));
+                    }
                 }
                 None => {
                     let mut text = stored.clone();
@@ -525,7 +516,7 @@ pub fn paint_fields(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &Script
                         let count = shots_of(&text);
                         if count > 0 {
                             let numbers: Vec<String> = (shot_from + 1..=shot_from + count).map(|n| n.to_string()).collect();
-                            ui.label(RichText::new(qnc_ui_text::fill("writer.shot", &[("n", &numbers.join(", "))])).color(theme.focus).strong().size(theme.font_ui - 1.0));
+                            ui.label(qnc_ui_kit::small(qnc_ui_text::fill("writer.shot", &[("n", &numbers.join(", "))])).strong());
                         }
                     }
                     let widget = if lines { qnc_ui_kit::text_area(&mut text).desired_rows(2) } else { qnc_ui_kit::text_field(&mut text) };
@@ -568,8 +559,8 @@ pub fn block_shots(row: &qnc_script::BlockRow, view: &ScriptView) -> usize {
 fn paint_caption(ui: &mut egui::Ui, row: &qnc_script::BlockRow, theme: &qnc_desktop_theme::Theme) {
     let (shown, colour) = caption_text(row, theme);
     ui.horizontal(|ui| {
-        ui.add_sized([style_label_width(), theme.chrome_control_height], egui::Label::new(RichText::new(qnc_ui_text::text("script.caption")).color(theme.text_muted).size(theme.font_ui)));
-        ui.label(RichText::new(shown).color(colour).size(theme.font_ui));
+        ui.add_sized([style_label_width(), theme.chrome_control_height], egui::Label::new(qnc_ui_kit::muted(qnc_ui_text::text("script.caption"))));
+        ui.label(qnc_ui_kit::words(shown, colour));
     });
 }
 
@@ -632,7 +623,7 @@ fn paint_covers(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView
     if row.role != Some(Role::Spoken) {
         return;
     }
-    let muted = |text: String| RichText::new(text).color(theme.text_muted).size(theme.font_ui);
+    let muted = |text: String| qnc_ui_kit::muted(text);
     if !row.block.broll_note.is_empty() {
         ui.add(egui::Label::new(muted(qnc_ui_text::fill("script.broll_wanted", &[("note", &row.block.broll_note)]))).wrap());
     }
@@ -644,27 +635,27 @@ fn paint_covers(ui: &mut egui::Ui, row: &qnc_script::BlockRow, view: &ScriptView
     if covers.is_empty() {
         return;
     }
-    ui.label(RichText::new(qnc_ui_text::text(title)).color(colour).size(theme.font_ui));
+    ui.label(qnc_ui_kit::words(qnc_ui_text::text(title), colour));
     for cover in covers {
         let asked = if cover.asked.is_empty() { String::new() } else { format!("  [{}]", cover.asked) };
-        ui.add(egui::Label::new(RichText::new(format!("{}  {}  {}{asked}", seconds_label(cover.at_seconds), cover.clip_name, seconds_label(cover.seconds))).color(colour).size(theme.font_ui)).truncate());
+        ui.add(egui::Label::new(qnc_ui_kit::words(format!("{}  {}  {}{asked}", seconds_label(cover.at_seconds), cover.clip_name, seconds_label(cover.seconds)), colour)).truncate());
     }
 }
 
 /// The B-roll buttons of the script's bar, right to left (user 2026-11-11): Suggest B-roll, and
 /// while a suggestion is shown Accept (all OFFs in one step) and Drop.
-pub fn broll_buttons(ui: &mut egui::Ui, view: &ScriptView, style: qnc_ui_kit::ChromeButtonStyle) -> Option<ActionEvent> {
+pub fn broll_buttons(ui: &mut egui::Ui, view: &ScriptView) -> Option<ActionEvent> {
     let mut asked = None;
     if view.proposal.is_some() {
-        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.broll_drop"), true, false, style).clicked() {
+        if qnc_ui_kit::button(ui, qnc_ui_text::text("script.broll_drop"), true, false).clicked() {
             asked = Some(ActionEvent::key(qnc_script::DROP_BROLL).at(PANEL));
         }
-        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.broll_accept"), true, true, style).on_hover_text(qnc_ui_text::text("script.broll_accept_hint")).clicked() {
+        if qnc_ui_kit::button(ui, qnc_ui_text::text("script.broll_accept"), true, true).on_hover_text(qnc_ui_text::text("script.broll_accept_hint")).clicked() {
             asked = Some(ActionEvent::key(qnc_script::ACCEPT_BROLL).at(PANEL));
         }
     }
     let can = !view.blocks.is_empty() && !view.suggesting && view.ai.allows(qnc_script::SUGGEST_BROLL);
-    if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("script.broll_suggest"), can, view.suggesting, style).on_hover_text(qnc_ui_text::text("script.broll_suggest_hint")).clicked() {
+    if qnc_ui_kit::button(ui, qnc_ui_text::text("script.broll_suggest"), can, view.suggesting).on_hover_text(qnc_ui_text::text("script.broll_suggest_hint")).clicked() {
         asked = Some(ActionEvent::key(qnc_script::SUGGEST_BROLL).at(PANEL));
     }
     asked

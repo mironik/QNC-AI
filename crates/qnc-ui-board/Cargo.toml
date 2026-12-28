@@ -1,0 +1,13 @@
+[package]
+name = "qnc-ui-board"
+version = "0.1.0"
+edition = "2021"
+description = "A board of the interface: a file says what stands where and which code it sends, the resources draw it"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-style = { workspace = true }
+qnc-ui-kit = { workspace = true }
+qnc-wizard-text = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

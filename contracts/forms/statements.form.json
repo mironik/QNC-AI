@@ -1,0 +1,118 @@
+{
+  "form": "qnc-statements",
+  "root": { "down": [
+    { "size": "rest", "place": { "across": [
+      { "size": "editorial.shell.left_ratio", "place": { "down": [
+        { "size": "content", "place": { "panel": "monitor" } },
+        { "size": "rest", "place": { "panel": "pool" } }
+      ] } },
+      { "size": "rest", "place": { "panel": "transcript" } },
+      { "if": "has_statements", "size": "float.least_width", "place": { "panel": "statements" } }
+    ] } },
+    { "size": "content", "place": { "panel": "timeline" } }
+  ] },
+  "panels": {
+    "monitor": {
+      "title": "resources.monitor",
+      "head": [
+        { "whole": true, "rows": [ { "is": "picture", "value": "picture", "hint": "resources.no_picture", "code": "play" } ] }
+      ]
+    },
+    "pool": {
+      "title": "resources.pool",
+      "head": [
+        { "whole": true, "rows": [ { "is": "bar", "cells": [
+          { "size": "content", "rows": [ { "is": "tabs", "value": "pool_tab", "items": [ { "code": "all", "text": "pool.tab.all" }, { "code": "said", "text": "pool.tab.transcript" } ] } ] },
+          { "size": "rest" },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [
+            { "text": "transport.play", "code": "play", "on": "plays" },
+            { "text": "transport.mark_in", "code": "mark_in" },
+            { "text": "transport.mark_out", "code": "mark_out" },
+            { "text": "monitor.auto", "code": "monitor_auto", "on": "monitor_is_auto" },
+            { "text": "monitor.on", "code": "monitor_on", "on": "monitor_is_on" }
+          ] } ] }
+        ] } ] }
+      ],
+      "body": [ { "is": "clips", "value": "clip", "entries": "clips", "tick": "tick" } ]
+    },
+    "transcript": {
+      "title": "transcript.title",
+      "head": [
+        { "whole": true, "rows": [ { "is": "bar", "cells": [
+          { "size": "content", "rows": [ { "is": "tabs", "value": "ai_tab", "items": [ { "code": "sound", "text": "ai.tab_audio" }, { "code": "picture", "text": "ai.tab_video" } ] } ] }
+        ] } ] },
+        { "if": "sound_shown", "rows": [ { "is": "words", "text": "transcript.title", "tone": "heading" } ] }
+      ],
+      "body": [
+        { "if": "sound_shown", "is": "speech", "value": "word", "sentences": "spoken" },
+        { "if": "shots_shown", "is": "table", "value": "shot", "entries": "shots", "heads": [ { "text": "shots.title" }, { "text": "transcript.quote_start" }, { "text": "source.duration" } ] }
+      ],
+      "foot": [
+        { "whole": true, "rows": [ { "is": "bar", "cells": [
+          { "size": "content", "rows": [ { "is": "words", "text": "transcript.search" } ] },
+          { "size": "transcript.search_width", "rows": [ { "is": "field", "value": "find", "hint": "transcript.search_hint", "enter": "find_next" } ] },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [ { "text": "transcript.copy", "code": "copy", "kind": "filled" } ] } ] },
+          { "size": "rest" },
+          { "size": "content", "rows": [ { "is": "words", "value": "hint", "tone": "small" } ] }
+        ] } ] }
+      ]
+    },
+    "statements": {
+      "title": "panel.name.statements",
+      "head": [
+        { "whole": true, "rows": [ { "is": "bar", "cells": [ { "size": "content", "rows": [ { "is": "words", "text": "panel.name.statements" } ] } ] } ] }
+      ],
+      "body": [ { "is": "clips", "value": "statement", "entries": "statements" } ],
+      "foot": [
+        { "if": "composite", "rows": [
+          { "is": "table", "value": "part", "entries": "parts", "heads": [ { "text": "statements.part" }, { "text": "source.duration" }, { "text": "subsegment.cut" } ] },
+          { "is": "signs", "items": [
+            { "icon": "up", "code": "part_up", "hint": "subsegment.move_hint" },
+            { "icon": "down", "code": "part_down", "hint": "subsegment.move_hint" },
+            { "icon": "close", "code": "part_out", "hint": "subsegment.remove_hint" }
+          ] },
+          { "is": "space", "size": "space.normal" }
+        ] },
+        { "whole": true, "rows": [ { "is": "bar", "cells": [
+          { "size": "rest" },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [ { "text": "story.ui.delete", "code": "delete", "works": "statement" } ] } ] }
+        ] } ] }
+      ]
+    },
+    "timeline": {
+      "title": "resources.timeline",
+      "face": "surface",
+      "head": [
+        { "whole": true, "rows": [ { "is": "bar", "cells": [
+          { "size": "content", "rows": [ { "is": "words", "value": "clip_name" } ] },
+          { "size": "content", "rows": [ { "is": "timecode", "value": "clip_starts", "tone": "muted" } ] },
+          { "size": "content", "rows": [ { "is": "timecode", "value": "time", "label": "statements.at" } ] },
+          { "size": "content", "rows": [ { "is": "timecode", "value": "clip_ends", "tone": "muted" } ] },
+          { "size": "content", "rows": [ { "if": "marked", "is": "timecode", "value": "marked", "label": "source.duration" } ] },
+          { "size": "rest" },
+          { "size": "level_bar.meter_w", "rows": [ { "is": "meters", "sounds": [ { "value": "loud_1", "label": "resources.track_sound_1" }, { "value": "loud_2", "label": "resources.track_sound_2" } ] } ] },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [
+            { "text": "story.ui.normalized", "code": "normalize", "on": "normalizes" },
+            { "text": "story.ui.sound_assist", "code": "assist", "on": "assists" },
+            { "text": "story.ui.sound_assist_keep", "code": "keep", "works": "assists" }
+          ] } ] },
+          { "size": "rest" },
+          { "size": "content", "rows": [ { "is": "buttons", "items": [
+            { "text": "story.add_statement", "code": "add", "works": "marked_new" },
+            { "text": "script.add_subsegment", "code": "add_part", "works": "part_ready" },
+            { "text": "story.update_statement", "code": "update", "works": "part_ready" },
+            { "text": "statement.caption_edit", "code": "caption", "works": "statement" },
+            { "text": "script.go_to_script", "code": "script" }
+          ] } ] }
+        ] } ] },
+        { "rows": [
+          { "is": "axis", "value": "playhead", "marks": "marks", "within": "within", "tracks": [
+            { "shows": "sound", "value": "sound_1", "label": "resources.track_sound_1" },
+            { "shows": "pictures", "value": "strip", "used": "used", "label": "resources.track_picture" },
+            { "shows": "sound", "value": "sound_2", "label": "resources.track_sound_2" }
+          ] }
+        ] }
+      ]
+    }
+  }
+}

@@ -37,6 +37,8 @@ pub struct Progress {
     pub statements: usize,
     /// The functions the user stopped (the X beside a bar), one bit per `qnc_stopped_work::ALL`.
     pub stopped: u8,
+    /// Clips of an older day on the card the user is being asked about (user 2026-12-27).
+    pub older: usize,
     /// The base is no longer the active project (closed to be deleted, another opened).
     pub left: bool,
 }
@@ -56,7 +58,7 @@ impl Progress {
     /// Every clip imported and every function the settings have on made for it; a function the
     /// user stopped is not waited for.
     pub fn complete(&self) -> bool {
-        self.clips > 0 && self.bars().iter().all(|bar| bar.stopped || bar.done >= self.clips)
+        self.clips > 0 && self.older == 0 && self.bars().iter().all(|bar| bar.stopped || bar.done >= self.clips)
     }
 
     /// QNC can be started: every clip imported and its first channel heard (transcribed, stopped,
@@ -138,8 +140,7 @@ pub fn stop_all(root: &Path, functions: Vec<&'static str>) {
 /// What is done in the active base of `root`, read from its database.
 pub fn progress(root: &PathBuf) -> Result<Progress, String> {
     let active = qnc_active_project_read::ActiveProjectReader::from_root(root).map_err(|error| error.to_string())?;
-    let not_taken = qnc_ingest_base::not_taken(root)?;
-    progress_in(root, &active, &not_taken)
+    progress_in(root, &active)
 }
 
 /// What is done in the base `id` of `root`, read from its database: for the tray, which asks once
@@ -147,12 +148,14 @@ pub fn progress(root: &PathBuf) -> Result<Progress, String> {
 pub fn progress_of(root: &Path, id: &str) -> Result<Progress, String> {
     let settings = qnc_work_settings::SettingsReader::from_root(root).map_err(|error| error.to_string())?.with_project(id);
     let active = qnc_active_project_read::ActiveProjectReader::from_settings_reader(settings);
-    let not_taken = qnc_ingest_base::not_taken_of(root, id)?;
-    progress_in(&root.to_path_buf(), &active, &not_taken)
+    progress_in(&root.to_path_buf(), &active)
 }
 
-fn progress_in(root: &PathBuf, active: &qnc_active_project_read::ActiveProjectReader, not_taken: &std::collections::BTreeSet<String>) -> Result<Progress, String> {
+fn progress_in(root: &PathBuf, active: &qnc_active_project_read::ActiveProjectReader) -> Result<Progress, String> {
     let snapshot = active.read().map_err(|error| error.to_string())?;
+    // Read before the clips: once nothing is asked, the clips let in are among those counted.
+    let held = qnc_ingest_base::held(root, &snapshot.settings.project_id)?;
+    let not_taken = qnc_ingest_base::not_taken_of(root, &snapshot.settings.project_id)?;
     let content = qnc_content_read::ContentReader::for_project(active.settings_reader(), &snapshot.settings)?;
     let settings = &snapshot.settings;
     // A base that takes only the new clips counts only them (the rest stays in the catalog, not imported).
@@ -170,6 +173,7 @@ fn progress_in(root: &PathBuf, active: &qnc_active_project_read::ActiveProjectRe
         filmstrips: on(qnc_work_settings::ArtifactKind::Filmstrip).then_some(0),
         waves: on(qnc_work_settings::ArtifactKind::Wave).then_some(0),
         stopped,
+        older: if held.asking { held.clips.len() } else { 0 },
         ..Default::default()
     };
     for summary in content.summaries()? {
@@ -206,8 +210,8 @@ fn progress_in(root: &PathBuf, active: &qnc_active_project_read::ActiveProjectRe
                 heard.insert(entry.clip_id.clone());
             }
         }
-        // A long clip is heard in pieces: it is heard once none of them waits or runs. A fine pass
-        // of a clip already heard (the Croatian model after Parakeet) does not take it back
+        // A long clip is heard in pieces: it is heard once none of them waits or runs. A part
+        // of a clip already heard the user asked for again does not take it back
         // (live 2026-11-19: the bar went 106, 105, 106 as AI Media Assist refined clip by clip).
         for entry in &queue {
             if entry.quality == qnc_transcript_db::QueueQuality::Fast && matches!(entry.state, qnc_transcript_db::QueueState::Waiting | qnc_transcript_db::QueueState::Running) {

@@ -14,5 +14,5 @@
   "state_policy": "stateless",
   "database_write_policy": "no_db_writes",
   "runtime_crate": "qnc-user-settings",
-  "reader_policy": "The settings of the user the operating system signed in live in data/users/<user>/ beside the computer's settings (user 2026-11-24: a computer has several users with their own preferences). A setting is read from the user's folder, else from the computer's data/<file>; it is written only into the user's folder. No database, no project."
+  "reader_policy": "The settings of the user signed in to QNC (until one is, of the user of the operating system) live in data/users/<user>/ beside the computer's settings (user 2026-11-24: a computer has several users with their own preferences). A setting is read from the user's folder, else from the computer's data/<file>; it is written only into the user's folder. Who is signed in is read from the public views of the registry (public_sessions, public_users); nothing is written there and no project is read."
 }

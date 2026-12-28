@@ -13,6 +13,7 @@ use qnc_contracts::{
 use qnc_db_contract::validate_db_contract_json;
 
 mod lego;
+mod look_lock;
 mod player_boundary;
 
 struct CheckResult {
@@ -48,9 +49,10 @@ impl CheckResult {
 fn main() {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
     let print_lego_counts = args.iter().any(|arg| arg == "--print-lego-counts");
+    let print_look_lock = args.iter().any(|arg| arg == "--print-look-lock");
     let root = args
         .iter()
-        .find(|arg| *arg != "--print-lego-counts")
+        .find(|arg| *arg != "--print-lego-counts" && *arg != "--print-look-lock")
         .map(PathBuf::from)
         .unwrap_or_else(|| env::current_dir().expect("current dir"));
 
@@ -61,6 +63,17 @@ fn main() {
             "{}",
             serde_json::to_string_pretty(&counts).expect("counts serialize")
         );
+        return;
+    }
+
+    if print_look_lock {
+        match look_lock::current(&root) {
+            Ok(lock) => println!("{}", serde_json::to_string_pretty(&lock).expect("lock serializes")),
+            Err(error) => {
+                eprintln!("{error}");
+                process::exit(1);
+            }
+        }
         return;
     }
 
@@ -112,6 +125,7 @@ fn run_checks(root: &Path) -> Vec<CheckResult> {
         require_file(root, "docs/07-ui-layout-reference.md"),
         require_file(root, "docs/11-project-freeze.md"),
         validate_project_freeze_policy(root),
+        CheckResult::from_report("the locked style and resources", look_lock::check(root)),
         validate_project_seed(root),
         validate_keyboard_catalog(root),
         validate_keyboard_matches_qnc_v4(root),
@@ -2375,9 +2389,11 @@ fn scan_shared_ui_patterns(root: &Path) -> CheckResult {
         Ok(contents) => {
             for required in [
                 "show_form_action_bar",
-                "FormActionBarStyle",
                 "FormActionBarResponse",
-                "STANDARD_ACTION_BUTTON_WIDTH",
+                "answer_row",
+                "main_button",
+                "danger_button",
+                "panel_frame",
             ] {
                 if !contents.contains(required) {
                     report.error(format!(

@@ -67,20 +67,18 @@ pub fn show(ui: &mut Ui, row: Rect, (from, until): (f32, f32), levels: [Option<f
     let meter = Rect::from_min_max(rect.min, Pos2::new(norm.min.x - style_gap(), rect.max.y));
     let style = qnc_level_meter::MeterStyle { background: theme.background, border: theme.border, text: theme.muted, zones: theme.meter };
     qnc_level_meter::show(ui, ui.make_persistent_id("qnc_level_bar_meter"), meter.shrink2(Vec2::new(0.0, 1.0)), &[("A1", levels[0]), ("A2", levels[1])], style);
-    let norm_clicked = toggle(ui, norm, ("story.ui.normalized", "story.ui.normalize_hint"), normalize, theme);
-    let ai_clicked = toggle(ui, ai, ("story.ui.sound_assist", "story.ui.sound_assist_hint"), assist, theme);
+    let norm_clicked = toggle(ui, norm, ("story.ui.normalized", "story.ui.normalize_hint"), normalize);
+    let ai_clicked = toggle(ui, ai, ("story.ui.sound_assist", "story.ui.sound_assist_hint"), assist);
     let keep_state = assist.filter(|on| *on).map(|_| false);
-    let keep_clicked = toggle(ui, keep, ("story.ui.sound_assist_keep", "story.ui.sound_assist_keep_hint"), keep_state, theme);
+    let keep_clicked = toggle(ui, keep, ("story.ui.sound_assist_keep", "story.ui.sound_assist_keep_hint"), keep_state);
     norm_clicked.then_some(NORMALIZE).or(ai_clicked.then_some(SOUND_ASSIST)).or(keep_clicked.then_some(SOUND_ASSIST_KEEP))
 }
 
 /// One on/off button of the bar (`None`: shown but off); true when clicked.
-fn toggle(ui: &mut Ui, place: Rect, (label, hint): (&'static str, &'static str), state: Option<bool>, theme: &qnc_timeline::TimelineTheme) -> bool {
+fn toggle(ui: &mut Ui, place: Rect, (label, hint): (&'static str, &'static str), state: Option<bool>) -> bool {
     let mut clicked = false;
     ui.scope_builder(egui::UiBuilder::new().max_rect(place).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
-        ui.spacing_mut().button_padding = Vec2::new(PAD, 1.0);
-        let style = qnc_ui_kit::ChromeButtonStyle { text: theme.text, border: theme.border, focus: theme.focus, height: style_height() };
-        let button = qnc_ui_kit::chrome_button(ui, qnc_ui_text::text(label), state.is_some(), state.unwrap_or(false), style);
+        let button = qnc_ui_kit::button_in(ui, place, qnc_ui_text::text(label), state.is_some(), state.unwrap_or(false));
         let button = button.on_hover_text(qnc_ui_text::text(hint));
         if button.has_focus() {
             button.surrender_focus(); // the keyboard stays with the catalog

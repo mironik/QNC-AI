@@ -85,6 +85,11 @@ pub struct CardMetrics {
 }
 
 impl CardMetrics {
+    /// The card as the style has it.
+    pub fn of_style() -> Self {
+        Self { min_card_width: of("width"), card_text_height: of("text_height"), grid_gap: of("gap") }
+    }
+
     pub fn min_card_height(&self) -> f32 {
         self.min_card_width * 9.0 / 16.0 + self.card_text_height
     }
@@ -197,7 +202,7 @@ pub fn paint_media_card(
 ) {
     let painter = ui.painter_at(rect);
     let stroke = egui::Stroke::new(
-        if input.focused { 2.0 } else { 1.0 },
+        qnc_style::size(if input.focused { "line.strong" } else { "line.thin" }),
         if input.focused {
             style.select_red
         } else {
@@ -253,8 +258,8 @@ pub fn paint_media_card(
     if input.features.top_right_marker {
         if let Some(marker) = input.top_right_marker {
             painter.circle_filled(
-                egui::pos2(rect.right() - 10.0, rect.top() + 10.0),
-                4.0,
+                egui::pos2(rect.right() - of("marker_inset"), rect.top() + of("marker_inset")),
+                of("marker"),
                 marker,
             );
         }
@@ -313,17 +318,17 @@ pub fn paint_media_card(
     match dots {
         StatusDotsLayout::None => {}
         StatusDotsLayout::One => {
-            painter.circle_filled(egui::pos2(dx, text_y), 3.5, style.dot_ready);
+            painter.circle_filled(egui::pos2(dx, text_y), of("dot"), style.dot_ready);
         }
         StatusDotsLayout::Two => {
             painter.circle_filled(
                 egui::pos2(dx, text_y),
-                3.5,
+                of("dot"),
                 proxy_dot_color(input.status_proxy, style),
             );
             painter.circle_filled(
-                egui::pos2(dx + 10.0, text_y),
-                3.5,
+                egui::pos2(dx + of("dot_step"), text_y),
+                of("dot"),
                 original_dot_color(input.status_original, style),
             );
         }
@@ -352,7 +357,7 @@ pub fn remove_hit_rect(card_rect: Rect, metrics: &CardMetrics) -> Rect {
 }
 
 fn remove_rect(thumb_rect: Rect) -> Rect {
-    let (size, pad) = (22.0, 5.0);
+    let (size, pad) = (of("corner_button"), of("corner_pad"));
     Rect::from_min_size(egui::pos2(thumb_rect.right() - pad - size, thumb_rect.top() + pad), Vec2::splat(size))
 }
 
@@ -360,16 +365,16 @@ fn paint_corner(ui: &egui::Ui, thumb_rect: Rect, style: &CardStyle, corner: qnc_
     let rect = remove_rect(thumb_rect);
     let painter = ui.painter_at(thumb_rect);
     let hover = ui.rect_contains_pointer(rect);
-    let (mark, stroke) = (rect.shrink(6.5), egui::Stroke::new(qnc_style::size("line.strong"), style.remove_mark));
+    let (mark, stroke) = (rect.shrink(of("corner_mark")), egui::Stroke::new(qnc_style::size("line.strong"), style.remove_mark));
     match corner {
         qnc_clip_row::Corner::Remove => {
-            painter.rect_filled(rect, 3.0, if hover { style.remove_hover } else { style.remove_fill });
+            painter.rect_filled(rect, rounding(), if hover { style.remove_hover } else { style.remove_fill });
             painter.line_segment([mark.left_top(), mark.right_bottom()], stroke);
             painter.line_segment([mark.right_top(), mark.left_bottom()], stroke);
         }
         // Another group: three lines of a list.
         qnc_clip_row::Corner::Regroup => {
-            painter.rect_filled(rect, 3.0, if hover { style.dot_ready } else { style.remove_fill });
+            painter.rect_filled(rect, rounding(), if hover { style.dot_ready } else { style.remove_fill });
             for n in 0..3 {
                 let y = mark.top() + mark.height() * n as f32 / 2.0;
                 painter.line_segment([egui::pos2(mark.left(), y), egui::pos2(mark.right(), y)], stroke);
@@ -423,14 +428,14 @@ pub fn paint_clip_status(
     match layout {
         StatusDotsLayout::None => {}
         StatusDotsLayout::One => {
-            painter.circle_filled(left_center, 3.5, style.dot_ready);
+            painter.circle_filled(left_center, of("dot"), style.dot_ready);
         }
         StatusDotsLayout::Two => {
             let (proxy, original) = pipeline_statuses(import_status, imported_media_uri);
-            painter.circle_filled(left_center, 3.5, proxy_dot_color(proxy, style));
+            painter.circle_filled(left_center, of("dot"), proxy_dot_color(proxy, style));
             painter.circle_filled(
-                left_center + egui::vec2(10.0, 0.0),
-                3.5,
+                left_center + egui::vec2(of("dot_step"), 0.0),
+                of("dot"),
                 original_dot_color(original, style),
             );
         }
@@ -467,17 +472,17 @@ fn paint_selection_check(ui: &egui::Ui, thumb_rect: Rect, checked: bool, style: 
     let painter = ui.painter_at(thumb_rect);
     if checked {
         let fill = style.check_on;
-        painter.rect_filled(check_rect, 3.0, fill);
+        painter.rect_filled(check_rect, rounding(), fill);
         painter.rect_stroke(
             check_rect,
-            3.0,
+            rounding(),
             egui::Stroke::new(qnc_style::size("line.medium"), fill),
             egui::StrokeKind::Inside,
         );
         let c = check_rect.center();
         let dark = style.check_mark;
         painter.line_segment(
-            [egui::pos2(c.x - 3.5, c.y), egui::pos2(c.x - 1.0, c.y + 3.0)],
+            [egui::pos2(c.x - of("check_mark"), c.y), egui::pos2(c.x - 1.0, c.y + 3.0)],
             egui::Stroke::new(qnc_style::size("line.strong"), dark),
         );
         painter.line_segment(
@@ -490,16 +495,25 @@ fn paint_selection_check(ui: &egui::Ui, thumb_rect: Rect, checked: bool, style: 
     } else {
         painter.rect_filled(
             check_rect,
-            3.0,
+            rounding(),
             style.check_off,
         );
         painter.rect_stroke(
             check_rect,
-            3.0,
+            rounding(),
             egui::Stroke::new(qnc_style::size("line.medium"), style.check_off_rim),
             egui::StrokeKind::Inside,
         );
     }
+}
+
+/// A measure of the card, by its name in the style.
+fn of(name: &str) -> f32 {
+    qnc_style::size(&format!("media_card.{name}"))
+}
+
+fn rounding() -> f32 {
+    qnc_style::size("corner.control")
 }
 
 fn thumb_rect(card_rect: Rect, metrics: &CardMetrics) -> Rect {
@@ -508,8 +522,8 @@ fn thumb_rect(card_rect: Rect, metrics: &CardMetrics) -> Rect {
 }
 
 fn selection_check_rect(thumb_rect: Rect) -> Rect {
-    let size = 16.0;
-    let pad = 6.0;
+    let size = qnc_style::size("controls.check_size");
+    let pad = of("check_pad");
     Rect::from_min_size(
         egui::pos2(thumb_rect.left() + pad, thumb_rect.bottom() - pad - size),
         Vec2::splat(size),
@@ -932,7 +946,7 @@ mod tests {
     }
 
     #[test]
-    fn check_hit_zone_sits_inside_the_thumbnail_corner() {
+    fn check_hit_zone_sits_inside_the_thumbnail_rounding() {
         let card = Rect::from_min_size(egui::pos2(0.0, 0.0), Vec2::new(190.0, 141.0));
         let hit = selection_check_hit_rect(card, &metrics());
         let thumb = thumb_rect(card, &metrics());

@@ -1,0 +1,12 @@
+{
+  "board": "statement-caption",
+  "window": { "title": "statement.caption_title", "stands": "asking", "width": "dialog.confirm_width" },
+  "rows": [
+    { "is": "words", "text": "statement.caption_message", "tone": "muted" },
+    { "is": "field", "value": "caption_name", "label": "statement.caption_name", "enter": "caption_save" },
+    { "is": "field", "value": "caption_role", "label": "statement.caption_role", "enter": "caption_save" },
+    { "if": "caption_needed", "is": "message", "text": "statement.caption_needed", "tone": "error" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [ { "text": "common.save", "code": "caption_save", "kind": "main" }, { "text": "common.cancel", "code": "ask_cancel" } ] }
+  ]
+}

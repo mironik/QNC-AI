@@ -3,7 +3,7 @@
 //! Passive paint (mirrors qnc_v4 `editorial::media_pool::show_head`): the caller
 //! owns state, colours and what each action does; the module returns one intent.
 
-use eframe::egui::{self, Color32, RichText, Sense, Vec2};
+use eframe::egui::{self, Color32, Vec2};
 
 mod row;
 pub use row::{show_row, tab, RowClick, RowCommand, RowStyle, RowTab};
@@ -106,7 +106,7 @@ pub fn show_head(ui: &mut egui::Ui, style: &PoolHeadStyle, input: PoolHeadInput)
     chrome_row(ui, style, |ui| {
         for tab in visible_tabs(&input) {
             let active = input.library_tab == tab;
-            if link_tab(ui, style, tab.label(), active).clicked() {
+            if link_tab(ui, tab.label(), active).clicked() {
                 action = PoolHeadAction::SwitchTab(tab);
             }
             ui.add_space(style.tab_gap);
@@ -201,50 +201,13 @@ fn transport_btn(
     } else {
         style.transport_button_width
     };
-    let text = if active { style.accent } else { style.text };
-    let fill = if active {
-        style.accent.gamma_multiply(0.16)
-    } else {
-        Color32::TRANSPARENT
-    };
-    let border = if active { style.accent } else { style.border };
-    let response = ui.add(qnc_ui_kit::framed_button(
-            RichText::new(label)
-                .color(text)
-                .monospace()
-                .size(style.font_ui),
-        Vec2::new(width, style.chrome_control_height),
-        fill,
-        Some(border),
-        false,
-    ));
-    qnc_ui_kit::press_feedback(ui, response)
+    qnc_ui_kit::even_buttons(ui, width);
+    qnc_ui_kit::button(ui, label, true, active)
 }
 
 /// Text tab link (underline when active).
-fn link_tab(ui: &mut egui::Ui, style: &PoolHeadStyle, label: &str, active: bool) -> egui::Response {
-    let text = if active {
-        RichText::new(label)
-            .color(style.text)
-            .strong()
-            .size(style.font_ui)
-    } else {
-        RichText::new(label).color(style.muted).size(style.font_ui)
-    };
-    let resp = ui.add(
-        egui::Label::new(text)
-            .sense(Sense::click())
-            .selectable(false),
-    );
-    if active {
-        let r = resp.rect;
-        ui.painter().hline(
-            r.left()..=r.right(),
-            r.bottom() + 1.0,
-            egui::Stroke::new(qnc_style::size("line.strong"), style.accent),
-        );
-    }
-    resp
+fn link_tab(ui: &mut egui::Ui, label: &str, active: bool) -> egui::Response {
+    qnc_ui_kit::tab(ui, label, active)
 }
 
 #[cfg(test)]

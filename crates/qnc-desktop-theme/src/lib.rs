@@ -76,7 +76,7 @@ impl Theme {
             input_bg: rgb(colors.surface),
             surface: rgb(colors.surface),
             surface_alt: rgb(colors.raised),
-            black: Color32::BLACK,
+            black: rgb(qnc_style::colour("colors.field")),
             font_ui: shell.theme_metrics.font_ui,
             font_timecode: shell.theme_metrics.font_timecode,
             chrome_row_height: shell.theme_metrics.chrome_row_height,
@@ -110,102 +110,84 @@ pub fn total_text() -> Color32 {
     rgb(shell().colors.total_text)
 }
 
+/// The letters of the system (user 2026-12-28: "Segoe UI"), named by the style (`letters.file`) and read from where the
+/// system keeps them. Digits stand equally wide in them, so a time code takes the same. On a computer without them the
+/// letters built into the program stay.
+fn system_letters(ctx: &egui::Context) {
+    let given = egui::Id::new("qnc-system-letters");
+    if ctx.data(|data| data.get_temp::<bool>(given)).is_some() {
+        return;
+    }
+    ctx.data_mut(|data| data.insert_temp(given, true));
+    let said = qnc_style::part("letters.file");
+    let (Some(file), Some(windows)) = (said.as_str(), std::env::var_os("WINDIR")) else { return };
+    let Ok(letters) = std::fs::read(std::path::Path::new(&windows).join("Fonts").join(file)) else { return };
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert("system".into(), std::sync::Arc::new(egui::FontData::from_owned(letters)));
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        fonts.families.entry(family).or_default().insert(0, "system".into());
+    }
+    ctx.set_fonts(fonts);
+}
+
+/// The one look every window, form and resource is drawn on (user 2026-12-27: "svi resursi zasnivani na
+/// zajednickom stilu"): the letters, the spaces, the colours and the states are the style's.
 pub fn apply(ctx: &egui::Context, theme: &Theme) {
+    use qnc_style::size;
+    system_letters(ctx);
     // Read by the gui-kit's buttons (`qnc_ui_kit::PRESS_FEEDBACK_KEY`).
     ctx.data_mut(|data| data.insert_temp(egui::Id::new("qnc-press-feedback"), theme.media.press_feedback));
     let mut style = (*ctx.style()).clone();
+    let font = |size: f32| FontId::new(size, FontFamily::Proportional);
     style.text_styles = [
-        (
-            TextStyle::Heading,
-            FontId::new(theme.font_ui + 4.0, FontFamily::Proportional),
-        ),
-        (
-            TextStyle::Body,
-            FontId::new(theme.font_ui, FontFamily::Proportional),
-        ),
-        (
-            TextStyle::Button,
-            FontId::new(theme.font_ui, FontFamily::Proportional),
-        ),
-        (
-            TextStyle::Small,
-            FontId::new(theme.font_ui - 1.0, FontFamily::Proportional),
-        ),
-        (
-            TextStyle::Monospace,
-            FontId::new(theme.font_timecode, FontFamily::Proportional),
-        ),
+        (TextStyle::Heading, font(size("text.title"))),
+        (TextStyle::Body, font(theme.font_ui)),
+        (TextStyle::Button, font(theme.font_ui)),
+        (TextStyle::Small, font(size("text.label"))),
+        (TextStyle::Monospace, font(theme.font_timecode)),
     ]
     .into();
+    style.spacing.item_spacing = egui::vec2(size("space.normal"), size("space.small"));
+    style.spacing.button_padding = egui::vec2(theme.chrome_pad_x, theme.chrome_pad_y);
+    style.spacing.icon_width = size("controls.check_size");
 
+    let line = |colour: Color32| Stroke::new(size("line.thin"), colour);
+    let corner = |name: &str| egui::CornerRadius::same(size(name) as u8);
     let mut visuals = Visuals::dark();
     visuals.panel_fill = theme.bg;
-    visuals.window_fill = theme.panel;
+    visuals.window_fill = theme.surface;
+    visuals.window_stroke = Stroke::new(size("line.strong"), theme.focus);
+    visuals.window_corner_radius = corner("corner.window");
+    visuals.menu_corner_radius = corner("corner.control");
+    visuals.window_shadow = egui::Shadow::NONE;
+    visuals.popup_shadow = egui::Shadow::NONE;
     visuals.extreme_bg_color = theme.black;
-    visuals.faint_bg_color = theme.input_bg;
+    visuals.faint_bg_color = theme.surface;
+    visuals.code_bg_color = theme.surface_alt;
     visuals.hyperlink_color = theme.accent;
-    visuals.window_stroke = Stroke::new(qnc_style::size("line.thin"), theme.focus);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text_muted);
-    visuals.widgets.inactive.bg_fill = theme.input_bg;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
-    visuals.widgets.hovered.bg_fill = theme.surface_alt;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
-    visuals.widgets.active.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
-    visuals.widgets.active.bg_fill = theme.accent;
-    visuals.widgets.active.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
+    visuals.override_text_color = Some(theme.text);
+    visuals.selection.bg_fill = theme.accent.linear_multiply(0.35);
+    visuals.selection.stroke = line(theme.accent);
+    visuals.text_cursor.stroke = Stroke::new(size("line.strong"), theme.text);
+    let widgets = &mut visuals.widgets;
+    for (state, fill, ink, rim) in [
+        (&mut widgets.noninteractive, theme.surface, theme.text_muted, theme.border),
+        (&mut widgets.inactive, theme.surface, theme.text, theme.border),
+        (&mut widgets.hovered, theme.surface_alt, theme.text, theme.accent),
+        (&mut widgets.active, theme.surface_alt, theme.text, theme.accent),
+        (&mut widgets.open, theme.surface_alt, theme.text, theme.accent),
+    ] {
+        (state.bg_fill, state.weak_bg_fill) = (fill, fill);
+        (state.fg_stroke, state.bg_stroke) = (line(ink), line(rim));
+        (state.corner_radius, state.expansion) = (corner("corner.control"), 0.0);
+    }
     style.visuals = visuals;
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.button_padding = egui::vec2(theme.chrome_pad_x, theme.chrome_pad_y);
     ctx.set_style(style);
 }
 
-/// The look of a settings form (the Project form had it as its own copy, audit 2026-10-27):
-/// raised controls, accent hover and selection, the text colour on every widget.
+/// The look of Settings and Projects: the same as everywhere.
 pub fn apply_settings_look(ctx: &egui::Context, theme: &Theme) {
-    let mut style = (*ctx.style()).clone();
-    let font = |size: f32| FontId::new(size, FontFamily::Proportional);
-    style.text_styles = [
-        (TextStyle::Small, font(theme.font_ui - 1.0)),
-        (TextStyle::Body, font(theme.font_ui)),
-        (TextStyle::Button, font(theme.font_ui)),
-        (TextStyle::Heading, font(20.0)),
-        (TextStyle::Monospace, font(theme.font_ui)),
-    ]
-    .into();
-    style.spacing.button_padding = egui::vec2(10.0, 6.0);
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    let visuals = &mut style.visuals;
-    visuals.panel_fill = theme.bg;
-    visuals.window_fill = theme.surface;
-    visuals.extreme_bg_color = theme.bg;
-    visuals.faint_bg_color = theme.surface;
-    visuals.code_bg_color = theme.surface_alt;
-    visuals.override_text_color = Some(theme.text);
-    let widgets = &mut visuals.widgets;
-    widgets.noninteractive.bg_fill = theme.surface;
-    widgets.noninteractive.weak_bg_fill = theme.surface_alt;
-    widgets.noninteractive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text_muted);
-    widgets.noninteractive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
-    widgets.inactive.bg_fill = theme.surface_alt;
-    widgets.inactive.weak_bg_fill = theme.surface;
-    widgets.inactive.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
-    widgets.inactive.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.border);
-    widgets.hovered.bg_fill = theme.surface_alt;
-    widgets.hovered.weak_bg_fill = theme.surface_alt;
-    widgets.hovered.fg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.text);
-    widgets.hovered.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
-    widgets.active.bg_fill = theme.accent;
-    widgets.active.weak_bg_fill = theme.accent;
-    widgets.active.fg_stroke = Stroke::new(qnc_style::size("line.thin"), Color32::WHITE);
-    widgets.active.bg_stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
-    visuals.selection.bg_fill = theme.accent.linear_multiply(0.35);
-    visuals.selection.stroke = Stroke::new(qnc_style::size("line.thin"), theme.accent);
-    visuals.hyperlink_color = theme.accent;
-    // The text cursor in the text colour: egui's light look draws it dark blue, unseen on a dark field.
-    visuals.text_cursor.stroke = Stroke::new(qnc_style::size("line.strong"), theme.text);
-    ctx.set_style(style);
+    apply(ctx, theme);
 }
 
 /// A colour of a layout contract (`[r, g, b]`) as egui draws it; the one conversion of the gui-kit.
@@ -344,6 +326,8 @@ impl Default for MediaColors {
 #[serde(deny_unknown_fields)]
 pub struct WindowLook {
     pub title_bar: [u8; 3],
+    /// The row of the menu under the header.
+    pub menu_row: [u8; 3],
     pub border: [u8; 3],
     pub border_width: f32,
     pub close_hover: [u8; 3],
@@ -383,7 +367,8 @@ mod tests {
     fn a_window_stands_out_of_what_is_under_it() {
         let colors = &shell().colors;
         let light = |c: [u8; 3]| c.iter().map(|v| i32::from(*v)).sum::<i32>() / 3;
-        assert!(light(colors.window.title_bar) - light(colors.bg) >= 25, "the title bar");
+        // Black over the lightest of the grounds (user 2026-12-28: "header neka bude crn").
+        assert!(light(colors.window.title_bar) < light(colors.bg) && light(colors.window.menu_row) > light(colors.raised), "the header and the row of its menu");
         assert!(light(colors.window.border) - light(colors.bg) >= 80 && colors.window.border_width >= 1.0, "the line round it");
     }
 }

@@ -84,6 +84,7 @@ impl Recorder {
     /// `sample_rate`; `fps` gives the timecode its frames. `setting` is the computer setting
     /// naming the microphone (`voice-input.json` beside the other settings of this computer).
     pub fn start(path: PathBuf, project_dir: &Path, sample_rate: u32, fps: f64, setting: &Path) -> Result<Self> {
+        qnc_guest::may_change("voice record")?;
         inside(project_dir, &path)?;
         let device_name = chosen_device(setting)?;
         let stop = Arc::new(AtomicBool::new(false));

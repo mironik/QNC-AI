@@ -17,6 +17,7 @@ pub struct Store {
 impl Store {
     /// Storage-owner bootstrap only. The private path is never accepted on the wire.
     pub fn open_owner_binding(path: &Path, access: Access, initialize: bool) -> Result<Self> {
+        let access = if qnc_guest::here() { Access::ReadOnly } else { access };
         if initialize && access == Access::ReadOnly {
             return Err(Error::AccessDenied);
         }

@@ -137,7 +137,7 @@ impl StyleEditor {
     fn foot(&mut self, ctx: &egui::Context, root: &Path) {
         let (changes, own) = (qnc_style::changes().len(), qnc_style::chosen());
         egui::TopBottomPanel::bottom("qnc-style-buttons").show(ctx, |ui| {
-            ui.add_space(6.0);
+            ui.add_space(qnc_style::size("space.small"));
             match &own {
                 Some((_, name)) => drop(ui.label(qnc_wizard_text::fill("style.own", &[("name", name)]))),
                 None => {
@@ -145,13 +145,13 @@ impl StyleEditor {
                     ui.add(egui::TextEdit::singleline(&mut self.name).hint_text(text("style.new_name")).desired_width(f32::INFINITY));
                 }
             }
-            ui.horizontal(|ui| {
+            qnc_ui_kit::answer_row(ui, |ui| {
                 let named = own.is_some() || !self.name.trim().is_empty();
-                if ui.add_enabled(changes > 0 && named, egui::Button::new(text("form_look.save"))).clicked() {
+                if qnc_ui_kit::main_button(ui, &text("form_look.save"), changes > 0 && named).clicked() {
                     let saved = if own.is_some() { qnc_style::save(root) } else { qnc_style::save_new(root, &self.name) };
                     self.note = Some(saved.map(|()| text("style.saved")));
                 }
-                if ui.add_enabled(changes > 0, egui::Button::new(text("form_look.back"))).clicked() {
+                if qnc_ui_kit::button(ui, &text("form_look.back"), changes > 0, false).clicked() {
                     qnc_style::back(None);
                     self.note = None;
                 }
@@ -165,7 +165,7 @@ impl StyleEditor {
                 Some(Err(error)) => drop(ui.colored_label(qnc_desktop_theme::danger(), error)),
                 None => {}
             }
-            ui.add_space(6.0);
+            ui.add_space(qnc_style::size("space.small"));
         });
     }
 
@@ -217,7 +217,7 @@ fn rows(ui: &mut egui::Ui, group: &str, names: &[(&String, &Said)], taken: Optio
                 row.scroll_to_me(None);
             }
             control(ui, name, said);
-            if qnc_style::moved(name) && ui.small_button("×").on_hover_text(text("style.back")).clicked() {
+            if qnc_style::moved(name) && qnc_ui_kit::small_button(ui, "×", true, false).on_hover_text(text("style.back")).clicked() {
                 qnc_style::back(Some(name));
             }
             ui.end_row();

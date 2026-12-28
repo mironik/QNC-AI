@@ -3,7 +3,7 @@
 //! (`qnc-ai-catalog`, `catalogs/ai/catalog.json` beside the application); it is kept as JSON, so a
 //! field this piece does not know stays as it is.
 //!
-//! What can change: which transcription engine is the best, the fast and the live one; the threads
+//! What can change: which transcription engine hears each language and every other one; the threads
 //! and the clips at once of each engine; the model of each other AI job; the backend of the shot
 //! caption; the pictures per shot of the shot content. A change is written only if no engine that
 //! worked before stops working after it (the same checks the AI pieces make when they start); what
@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-/// The transcription slots: the catalog's key and the text code of its name.
-pub const TRANSCRIBE_SLOTS: [(&str, &str); 3] = [("selected", "ai_engines.best"), ("fast", "ai_engines.fast"), ("live", "ai_engines.live")];
+/// The catalog's slot of the engine that hears every language without one of its own.
+pub const OTHERS: &str = "fast";
 
 /// The other AI jobs with a model: the catalog's key and the text code of its name.
 pub const JOBS: [(&str, &str); 5] = [
@@ -97,6 +97,32 @@ impl Catalog {
         Ok(())
     }
 
+    /// The engine named for `language`; none when the engine for every other language hears it.
+    pub fn language(&self, language: &str) -> Option<String> {
+        self.value.pointer("/transcribe/alone")?.get(language)?.as_str().map(str::to_string)
+    }
+
+    /// Names engine `id` for `language`; `None` leaves it to the engine for every other language.
+    pub fn set_language(&mut self, language: &str, id: Option<&str>) -> Result<(), String> {
+        if let Some(id) = id {
+            if !self.engines().iter().any(|engine| engine.id == id) {
+                return Err(format!("the AI catalog has no transcription engine {id}"));
+            }
+        }
+        let transcribe = self.value.get_mut("transcribe").and_then(Value::as_object_mut).ok_or("the AI catalog has no transcription")?;
+        let languages = transcribe.entry("alone").or_insert_with(|| Value::Object(Default::default())).as_object_mut().ok_or("the languages of the AI catalog are not a list")?;
+        match id {
+            Some(id) => languages.insert(language.into(), Value::from(id)),
+            None => languages.remove(language),
+        };
+        Ok(())
+    }
+
+    /// The languages with an engine named for them.
+    fn languages(&self) -> Vec<String> {
+        self.value.pointer("/transcribe/alone").and_then(Value::as_object).map(|languages| languages.keys().cloned().collect()).unwrap_or_default()
+    }
+
     /// Sets the threads and the clips at once of engine `id` (at least 1 each).
     pub fn set_engine(&mut self, id: &str, threads: u32, parallel: Option<u32>) -> Result<(), String> {
         let engines = self.value.pointer_mut("/transcribe/engines").and_then(Value::as_array_mut).ok_or("the AI catalog has no transcription engines")?;
@@ -145,12 +171,12 @@ impl Catalog {
     /// one; else nothing is written and the engines it would break are said.
     pub fn save(&self) -> Result<(), String> {
         let folder = self.path.parent().ok_or("the AI catalog has no folder")?;
-        let before = checks(&self.path);
+        let before = checks(&self.path, &self.languages());
         // The draft is checked beside the catalog, so its relative models resolve the same way.
         let draft = folder.join(format!(".catalog-draft-{}.json", std::process::id()));
         let text = serde_json::to_string_pretty(&self.value).map_err(|error| error.to_string())?;
         std::fs::write(&draft, format!("{text}\n")).map_err(|error| format!("{}: {error}", draft.display()))?;
-        let after = checks(&draft);
+        let after = checks(&draft, &self.languages());
         let _ = std::fs::remove_file(&draft);
         let broken: Vec<String> = before
             .iter()
@@ -183,19 +209,21 @@ fn string(value: &Value, key: &str) -> String {
     value.get(key).and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
-/// What the AI pieces check when they start, for the catalog at `path`.
-fn checks(path: &Path) -> Vec<(&'static str, Result<(), String>)> {
-    use qnc_ai_catalog::Quality;
-    vec![
-        ("transcription (best)", qnc_ai_catalog::transcriber_for(path, Quality::Best).map(drop)),
-        ("transcription (fast)", qnc_ai_catalog::fast_transcribers(path).map(drop)),
-        ("transcription (live)", qnc_ai_catalog::transcriber_for(path, Quality::Live).map(drop)),
+/// What the AI pieces check when they start, for the catalog at `path`; `languages`: those with an
+/// engine of their own.
+fn checks(path: &Path, languages: &[String]) -> Vec<(String, Result<(), String>)> {
+    let mut checks: Vec<(String, Result<(), String>)> =
+        languages.iter().map(|language| (format!("transcription ({language})"), qnc_ai_catalog::language_transcriber(path, language).map(drop))).collect();
+    let jobs = [
+        ("transcription", qnc_ai_catalog::fast_transcribers(path).map(drop)),
         ("letters", qnc_ai_catalog::letter_aligner(path).map(drop)),
         ("shot content", qnc_ai_catalog::shot_content(path).map(drop)),
         ("shot caption", qnc_ai_catalog::shot_captioner(path).map(drop)),
         ("translation", qnc_ai_catalog::translator(path).map(drop)),
         ("smooth", qnc_ai_catalog::frame_interpolator(path).map(drop)),
-    ]
+    ];
+    checks.extend(jobs.into_iter().map(|(name, check)| (name.to_string(), check)));
+    checks
 }
 
 #[cfg(test)]
@@ -235,8 +263,20 @@ mod tests {
         // The fast engine moved to one whose model is not here: refused, nothing written.
         let mut broken = read.clone();
         broken.set_slot("fast", Some("two")).unwrap();
-        assert!(broken.save().unwrap_err().contains("fast"));
+        assert!(broken.save().unwrap_err().contains("transcription"));
         assert_eq!(Catalog::read(&path).unwrap().slot("fast").as_deref(), Some("one"));
+        // The engine of a language is chosen the same way: one that is not here is refused.
+        let mut languages = read.clone();
+        languages.set_language("hr", Some("two")).unwrap();
+        assert!(languages.save().unwrap_err().contains("(hr)"));
+        languages.set_language("hr", Some("one")).unwrap();
+        languages.save().unwrap();
+        assert_eq!(Catalog::read(&path).unwrap().language("hr").as_deref(), Some("one"));
+        assert_eq!(qnc_ai_catalog::transcribers_in(&path, "hr").unwrap()[0].id, "one");
+        languages.set_language("hr", None).unwrap();
+        languages.save().unwrap();
+        assert_eq!(Catalog::read(&path).unwrap().language("hr"), None);
+        assert!(languages.set_language("hr", Some("none")).is_err());
         assert!(broken.set_slot("selected", None).is_err() && broken.set_slot("fast", Some("none")).is_err());
         let _ = std::fs::remove_dir_all(&folder);
     }

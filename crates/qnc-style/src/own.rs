@@ -57,8 +57,13 @@ fn read_own(root: &Path, id: &str) -> Result<Own, String> {
     Ok(Own { name: name.into(), changes: changes.iter().map(|(name, value)| (name.clone(), value.clone())).collect(), panels: panels_of(&own["panels"]) })
 }
 
+fn may_write() -> Result<(), String> {
+    if qnc_user_settings::guest() { Err("the guest only reads".into()) } else { Ok(()) }
+}
+
 /// Writes a file whole: beside it first, so a stop in the middle never leaves half.
 fn write(path: &Path, text: &str) -> Result<(), String> {
+    may_write()?;
     let said = |error: std::io::Error| format!("{}: {error}", path.display());
     let beside = path.with_extension("tmp");
     std::fs::create_dir_all(path.parent().unwrap_or(path)).map_err(said)?;
@@ -114,6 +119,14 @@ pub(crate) fn begin(style: &mut Style, root: &Path) {
         }
     }
     style.panels = panels_of(&chosen["panels"]);
+}
+
+/// The style of the user signed in now (another one signed in after the program started).
+pub fn of_user(root: &Path) {
+    let mut style = style_mut();
+    take_in(&mut style, None);
+    begin(&mut style, root);
+    style.version += 1;
 }
 
 fn keep_chosen(style: &mut Style, root: &Path) -> Result<(), String> {
@@ -193,6 +206,7 @@ fn changed(original: &HashMap<String, Said>, said: &HashMap<String, Said>) -> Va
 
 /// Deletes a style of the user; when it is in use the original stands.
 pub fn delete(root: &Path, id: &str) -> Result<(), String> {
+    may_write()?;
     let path = file(root, id)?;
     std::fs::remove_file(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     if chosen().is_some_and(|(own, _)| own == id) {

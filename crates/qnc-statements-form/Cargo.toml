@@ -1,0 +1,14 @@
+[package]
+name = "qnc-statements-form"
+version = "0.1.0"
+edition = "2021"
+description = "The form Statements of the desktop: its board with test values"
+
+[dependencies]
+eframe = { workspace = true }
+qnc-board-form = { workspace = true }
+qnc-resources-form = { workspace = true }
+qnc-shell-desktop-api = { workspace = true }
+qnc-ui-board = { workspace = true }
+qnc-wizard-text = { workspace = true }
+serde_json = { workspace = true }

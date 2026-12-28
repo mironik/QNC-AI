@@ -5,6 +5,7 @@ edition.workspace = true
 description = "QNC-AI block: the look of a form over the style (qnc-style) and the one editor of the style, opened from every title bar: every colour and size by name, changed live and saved into the style file"
 
 [dependencies]
+qnc-ui-kit = { workspace = true }
 qnc-style = { workspace = true }
 qnc-desktop-theme = { workspace = true }
 eframe = { workspace = true }

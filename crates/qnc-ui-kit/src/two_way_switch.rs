@@ -1,65 +1,23 @@
-use eframe::egui::{self, Button, Color32, CornerRadius, FontId, RichText, Stroke, Vec2};
+use eframe::egui::{self, Color32, Vec2};
 
-use crate::FormActionBarStyle;
-
-/// A passive, equal-width pair of modes, ordered left to right even in an RTL toolbar.
-pub fn show_two_way_switch(
-    ui: &mut egui::Ui,
-    labels: [&str; 2],
-    selected: usize,
-    mode_colors: [Color32; 2],
-    style: &FormActionBarStyle,
-) -> Option<usize> {
-    let width = labels.iter().fold(style.button_width, |width, label| {
-        width.max(
-            ui.painter()
-                .layout_no_wrap(
-                    (*label).into(),
-                    FontId::proportional(style.font_size),
-                    style.text,
-                )
-                .size()
-                .x
-                + 2.0 * ui.spacing().button_padding.x,
-        )
-    });
+/// A pair of modes of equal width, ordered left to right even in an RTL toolbar: two buttons of the one
+/// style, the mode in force is the one that is on (`_colours`: the modes have none of their own).
+pub fn show_two_way_switch(ui: &mut egui::Ui, labels: [&str; 2], selected: usize, _colours: [Color32; 2]) -> Option<usize> {
+    let height = qnc_style::size("controls.chrome_control_height");
+    let pad = 2.0 * qnc_style::size("controls.chrome_pad_x");
+    let wide = |label: &str| ui.painter().layout_no_wrap(label.into(), crate::common::letters(), Color32::WHITE).size().x + pad;
+    let width = labels.iter().fold(qnc_style::size("buttons.switch_side_width"), |width, label| width.max(wide(label)));
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(2.0 * width, height), egui::Sense::hover());
     let mut changed = None;
-    ui.allocate_ui_with_layout(
-        Vec2::new(2.0 * width, style.height),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            for (index, label) in labels.into_iter().enumerate() {
-                let active = index == selected;
-                let response = ui.add_sized(
-                    Vec2::new(width, style.height),
-                    Button::new(RichText::new(label).size(style.font_size).color(if active {
-                        style.primary_text
-                    } else {
-                        style.text
-                    }))
-                    .selected(active)
-                    .fill(if active {
-                        mode_colors[index]
-                    } else {
-                        Color32::TRANSPARENT
-                    })
-                    .stroke(Stroke::new(qnc_style::size("line.thin"), style.border))
-                    .corner_radius(CornerRadius::same(0)),
-                );
-                if active {
-                    ui.painter().hline(
-                        response.rect.x_range().shrink(5.0),
-                        response.rect.bottom() - 2.0,
-                        Stroke::new(qnc_style::size("line.strong"), style.primary_text),
-                    );
-                }
-                if response.clicked() && !active {
-                    changed = Some(index);
-                }
+    // The one that is on is drawn last: its frame lies over the line they share.
+    for index in [1 - selected.min(1), selected.min(1)] {
+        let place = egui::Rect::from_min_size(rect.min + Vec2::new(width * index as f32, 0.0), Vec2::new(width, height));
+        ui.push_id(index, |ui| {
+            if crate::button_in(ui, place, labels[index], true, index == selected).clicked() && index != selected {
+                changed = Some(index);
             }
-        },
-    );
+        });
+    }
     changed
 }
 
@@ -73,14 +31,7 @@ mod tests {
         for rtl in [false, true] {
             for labels in [["Novi", "Sve"], ["New", "All"]] {
                 let ctx = egui::Context::default();
-                let mut style = FormActionBarStyle::new(
-                    Color32::WHITE,
-                    Color32::GREEN,
-                    Color32::GRAY,
-                    14.0,
-                    24.0,
-                );
-                style.button_width = 48.0;
+                let (width, height) = (qnc_style::size("buttons.switch_side_width"), qnc_style::size("controls.chrome_control_height"));
                 let paint = |selected, events| {
                     let mut change = None;
                     let mut neighbor = Rect::NOTHING;
@@ -107,12 +58,11 @@ mod tests {
                                             labels,
                                             selected,
                                             [Color32::GREEN, Color32::BLUE],
-                                            &style,
                                         );
                                         neighbor = ui
                                             .add_sized(
-                                                Vec2::new(60.0, style.height),
-                                                Button::new("Next"),
+                                                Vec2::new(60.0, height),
+                                                egui::Button::new("Next"),
                                             )
                                             .rect;
                                     },
@@ -120,7 +70,7 @@ mod tests {
                             });
                         },
                     );
-                    let centers = output
+                    let mut centers = output
                         .shapes
                         .iter()
                         .filter_map(|shape| match &shape.shape {
@@ -130,16 +80,12 @@ mod tests {
                             _ => None,
                         })
                         .collect::<Vec<_>>();
+                    centers.sort_by(|a, b| a.x.total_cmp(&b.x));
                     assert_eq!(centers.len(), 2);
-                    for (index, color) in [Color32::GREEN, Color32::BLUE].into_iter().enumerate() {
-                        let expected = if index == selected {
-                            color
-                        } else {
-                            Color32::TRANSPARENT
-                        };
-                        assert!(output.shapes.iter().any(|shape| matches!(&shape.shape,
-                            egui::Shape::Rect(rect) if rect.fill == expected && rect.rect.contains(centers[index])
-                        )), "only the active mode has a color fill");
+                    let accent = crate::common::colour("accent");
+                    let lit = |at: egui::Pos2| output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Rect(rect) if rect.stroke.color == accent && rect.rect.contains(at)));
+                    for (index, at) in centers.iter().enumerate() {
+                        assert_eq!(lit(*at), index == selected, "only the mode in force has the light frame");
                     }
                     if rtl {
                         assert!(
@@ -157,7 +103,7 @@ mod tests {
                 let (first, changed) = paint(0, vec![]);
                 assert_eq!(first.len(), 2);
                 assert!(changed.is_none());
-                assert!((first[1].x - first[0].x - 48.0).abs() < 1.0);
+                assert!((first[1].x - first[0].x - width).abs() < 1.0);
                 assert!((first[0].y - first[1].y).abs() < 1.0);
                 let (second, _) = paint(1, vec![]);
                 assert_eq!(first, second, "mode changes cannot resize or move labels");

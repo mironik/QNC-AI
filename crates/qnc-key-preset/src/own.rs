@@ -60,6 +60,9 @@ pub fn new_id(root: &Path, name: &str) -> Result<String, String> {
 
 /// Writes the layout whole: beside its file first, so a stop in the middle never leaves half of it.
 pub fn save_layout(root: &Path, id: &str, text: &str) -> Result<(), String> {
+    if qnc_user_settings::guest() {
+        return Err("the guest only reads".into());
+    }
     let path = file(root, id)?;
     let said = |error: std::io::Error| format!("{}: {error}", path.display());
     std::fs::create_dir_all(folder(root)?).map_err(said)?;
@@ -69,6 +72,9 @@ pub fn save_layout(root: &Path, id: &str, text: &str) -> Result<(), String> {
 }
 
 pub fn delete_layout(root: &Path, id: &str) -> Result<(), String> {
+    if qnc_user_settings::guest() {
+        return Err("the guest only reads".into());
+    }
     let path = file(root, id)?;
     std::fs::remove_file(&path).map_err(|error| format!("{}: {error}", path.display()))
 }

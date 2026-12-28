@@ -11,7 +11,7 @@ mod turn;
 use std::{collections::HashMap, path::PathBuf};
 
 use eframe::egui;
-use qnc_ai_open::{Asked, How, FORMS, INGEST, MEDIA_ASSIST, PROJECTS, SCRIPT, SETTINGS};
+use qnc_ai_open::{Asked, How, FORMS, INGEST, MEDIA_ASSIST, PROJECTS, RESOURCES, SCRIPT, SETTINGS, STATEMENTS};
 use qnc_shell_desktop_api::ShellDesktopApp;
 
 pub const MODULE_ID: &str = "qnc.module.desk-forms";
@@ -58,11 +58,17 @@ impl DeskForms {
         self.current().map(title)
     }
 
-    /// Does what the forms and the other programs asked since the last look.
-    pub fn take_asked(&mut self) {
+    /// Does what the forms and the other programs asked since the last look; the form `held` is given
+    /// back to the desktop, which shows it itself.
+    pub fn take_asked_but(&mut self, held: &str) -> Vec<String> {
+        let mut back = Vec::new();
         for asked in qnc_ai_open::asked() {
-            self.take(asked);
+            match asked {
+                Asked::Show(name, _) if name == held => back.push(name),
+                asked => self.take(asked),
+            }
         }
+        back
     }
 
     fn take(&mut self, asked: Asked) {
@@ -154,18 +160,24 @@ impl DeskForms {
         self.error = Some(qnc_wizard_text::fill("desk.not_shown", &[("form", &title(name)), ("error", &error)]));
     }
 
-    /// Draws the form worked in over `ui` and the floating ones over it.
-    pub fn draw(&mut self, ui: &mut egui::Ui) {
+    /// The forms open as they would be asked for again: the one worked in, then the floating ones.
+    pub fn open(&self) -> Vec<String> {
+        self.shown.last().cloned().into_iter().chain(self.floats.iter().map(|name| name.to_string())).collect()
+    }
+
+    /// Draws the form worked in over `ui` and the floating ones over it; without `keys` the desktop
+    /// itself asks something and none of them has the keyboard.
+    pub fn draw(&mut self, ui: &mut egui::Ui, keys: bool) {
         if let Some(error) = &self.error {
             ui.horizontal(|ui| {
                 ui.add_space(qnc_style::size("space.loose"));
-                ui.label(egui::RichText::new(error).color(qnc_desktop_theme::danger()));
+                ui.label(qnc_ui_kit::words(error, qnc_desktop_theme::danger()));
             });
         }
         let (ctx, room) = (ui.ctx().clone(), ui.available_rect_before_wrap());
         self.turn(&ctx);
         if let Some(name) = self.shown.last().cloned() {
-            let keys = self.active.is_none();
+            let keys = keys && self.active.is_none();
             let left = self.with(&ctx, &name, keys, |form| {
                 // Each form keeps its own places in the window's memory.
                 ui.push_id(&name, |ui| form.show_in_frame(&ctx, ui, &mut qnc_board::Frame::bare()));
@@ -180,12 +192,12 @@ impl DeskForms {
             }
         }
         for name in self.floats.clone() {
-            self.draw_floating(&ctx, room, name);
+            self.draw_floating(&ctx, room, name, keys);
         }
     }
 
-    fn draw_floating(&mut self, ctx: &egui::Context, room: egui::Rect, name: &'static str) {
-        let keys = self.active == Some(name);
+    fn draw_floating(&mut self, ctx: &egui::Context, room: egui::Rect, name: &'static str, keys: bool) {
+        let keys = keys && self.active == Some(name);
         let title = title(name);
         let closed = self.with(ctx, name, keys, |form| {
             let size = form.panel_size().unwrap_or(room.size() * 0.6) + qnc_float_panels::around(true);
@@ -215,6 +227,8 @@ fn make(name: &str, root: PathBuf) -> Result<Form, String> {
     let factory = match name {
         PROJECTS => return project::Projects::make(root),
         SETTINGS => return project::Settings::make(root),
+        RESOURCES => return Ok(Box::new(qnc_resources_form::ResourcesForm::default())),
+        STATEMENTS => return Ok(Box::new(qnc_statements_form::StatementsForm::default())),
         INGEST => qnc_ingest_desktop_adapter::factory(),
         MEDIA_ASSIST => qnc_media_assist_audio_ai_desktop_adapter::factory(),
         SCRIPT => qnc_ma_script_desktop_adapter::factory(),

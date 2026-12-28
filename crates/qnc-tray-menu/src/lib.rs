@@ -9,7 +9,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use qnc_tray_mode::Mode;
 use serde::{Deserialize, Serialize};
 
 /// An item of the tray's menu.
@@ -19,36 +18,20 @@ pub enum Item {
     Status,
     /// Stop all the work.
     StopAll,
-    /// One of the tray's modes, ticked when it is this computer's.
-    Mode(Mode),
-    /// Import from a folder.
-    IngestFolder,
+    /// Takes a card out: one line for every card put in.
+    Eject,
+    /// Opens QNC's desktop.
+    Open,
     /// The Projects form: the user's stories, opened or deleted (user 2026-11-27: "dodaj Projekti u tray").
     Projects,
-    /// The Settings form (user 2026-11-24: "u tray dodaj Postavke link").
-    Settings,
     /// The administrator's form.
     Admin,
-    /// Opens the form of the mode again.
-    OpenForm,
     /// Leaves the tray; never hidden.
     Quit,
 }
 
 /// Every item, in the menu's order.
-pub const ALL: [Item; 11] = [
-    Item::Status,
-    Item::StopAll,
-    Item::Mode(qnc_tray_mode::ALL[0]),
-    Item::Mode(qnc_tray_mode::ALL[1]),
-    Item::Mode(qnc_tray_mode::ALL[2]),
-    Item::IngestFolder,
-    Item::Projects,
-    Item::Settings,
-    Item::Admin,
-    Item::OpenForm,
-    Item::Quit,
-];
+pub const ALL: [Item; 7] = [Item::Status, Item::StopAll, Item::Eject, Item::Open, Item::Projects, Item::Admin, Item::Quit];
 
 impl Item {
     /// Its name in the setting.
@@ -56,16 +39,10 @@ impl Item {
         match self {
             Item::Status => "status",
             Item::StopAll => "stop_all",
-            Item::Mode(mode) => match mode.key() {
-                "breaking_news" => "mode_breaking_news",
-                "story" => "mode_story",
-                _ => "mode_net",
-            },
-            Item::IngestFolder => "ingest_folder",
+            Item::Eject => "eject",
+            Item::Open => "open",
             Item::Projects => "projects",
-            Item::Settings => "settings",
             Item::Admin => "admin",
-            Item::OpenForm => "open_form",
             Item::Quit => "quit",
         }
     }
@@ -75,12 +52,10 @@ impl Item {
         match self {
             Item::Status => "tray.status_item",
             Item::StopAll => "tray.stop_all",
-            Item::Mode(mode) => mode.label(),
-            Item::IngestFolder => "tray.ingest_folder",
+            Item::Eject => "tray.eject_item",
+            Item::Open => "tray.open",
             Item::Projects => "tray.projects",
-            Item::Settings => "tray.settings",
             Item::Admin => "tray.admin",
-            Item::OpenForm => "tray.open_form",
             Item::Quit => "tray.quit",
         }
     }
@@ -136,10 +111,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("qnc-tray-menu-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         assert_eq!(shown(&hidden(&root).unwrap()), ALL.to_vec(), "no setting: every item");
-        let hide: BTreeSet<String> = ["admin", "quit", "mode_net"].into_iter().map(String::from).collect();
+        let hide: BTreeSet<String> = ["admin", "quit", "open"].into_iter().map(String::from).collect();
         set_hidden(&root, &hide).unwrap();
         let items = shown(&hidden(&root).unwrap());
-        assert!(!items.contains(&Item::Admin) && !items.contains(&Item::Mode(qnc_tray_mode::Mode::Net)));
+        assert!(!items.contains(&Item::Admin) && !items.contains(&Item::Open));
         assert_eq!(items.last(), Some(&Item::Quit), "Quit stays");
         let codes: BTreeSet<&str> = ALL.iter().map(|item| item.code()).collect();
         assert_eq!(codes.len(), ALL.len(), "every item has its own name");

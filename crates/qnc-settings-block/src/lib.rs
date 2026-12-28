@@ -23,6 +23,11 @@ fn style_scroll_bar() -> f32 {
     qnc_style::size("settings_block.scroll_bar")
 }
 
+/// The letters of a row, a hint and a group title.
+fn style_font() -> f32 {
+    qnc_style::size("controls.font_ui")
+}
+
 /// What draws a settings block: the Settings form's measures, the theme and the width.
 #[derive(Clone, Copy)]
 pub struct Pen<'a> {
@@ -34,7 +39,6 @@ pub struct Pen<'a> {
 /// The controls of a row's field, each as tall as the theme's controls.
 pub struct Row<'p> {
     theme: &'p Theme,
-    metrics: &'p PanelMetrics,
     /// The width of the row's field.
     pub width: f32,
 }
@@ -47,37 +51,37 @@ impl Row<'_> {
 
     /// A typed field `width` wide; gives all it answered (changed, left, Enter).
     pub fn edit(&self, ui: &mut egui::Ui, value: &mut String, width: f32, hint: &str) -> egui::Response {
-        ui.add(input(value, width, self.theme).hint_text(hint))
+        ui.add(input(value, width).hint_text(hint))
     }
 
     /// A typed field whose text is hidden.
     pub fn secret(&self, ui: &mut egui::Ui, value: &mut String, width: f32) -> bool {
-        ui.add(input(value, width, self.theme).password(true)).changed()
+        ui.add(input(value, width).password(true)).changed()
     }
 
     /// A list exactly `width` wide; gives the choice picked.
     pub fn choice(&self, ui: &mut egui::Ui, id: impl std::hash::Hash, width: f32, current: &str, choices: &[(String, String)]) -> Option<String> {
-        choice(ui, id, width, current, choices, self.theme)
+        choice(ui, id, width, current, choices)
     }
 
     /// A box with its words after it; gives whether it flipped.
     pub fn check(&self, ui: &mut egui::Ui, on: &mut bool, words: &str) -> bool {
-        check(ui, on, words, self.metrics, self.theme, self.theme.text)
+        check(ui, on, words, self.theme, self.theme.text)
     }
 
     /// A box with muted words after it (what it needs, what it is for).
     pub fn check_muted(&self, ui: &mut egui::Ui, on: &mut bool, words: &str) -> bool {
-        check(ui, on, words, self.metrics, self.theme, self.theme.text_muted)
+        check(ui, on, words, self.theme, self.theme.text_muted)
     }
 
     /// Words of the row, cut where the field ends (whole under the pointer).
     pub fn words(&self, ui: &mut egui::Ui, words: &str) {
-        ui.add(egui::Label::new(RichText::new(words).size(self.metrics.label_font_size).color(self.theme.text)).truncate());
+        ui.add(egui::Label::new(RichText::new(words).size(style_font()).color(self.theme.text)).truncate());
     }
 
     /// A plain button in the row's field.
     pub fn action(&self, ui: &mut egui::Ui, words: &str) -> bool {
-        qnc_settings_rows::action_btn(ui, words, self.theme).clicked()
+        qnc_ui_kit::button(ui, words, true, false).clicked()
     }
 
     /// The room between two controls of the row.
@@ -94,17 +98,17 @@ pub struct Buttons<'p> {
 impl Buttons<'_> {
     /// The main button (Save, Add); gives whether it was clicked.
     pub fn primary(&self, ui: &mut egui::Ui, words: &str, enabled: bool) -> bool {
-        qnc_settings_rows::primary_btn(ui, words, enabled, self.theme).clicked()
+        qnc_ui_kit::main_button(ui, words, enabled).clicked()
     }
 
     /// A plain button (Delete, X, Add rule).
     pub fn action(&self, ui: &mut egui::Ui, words: &str) -> bool {
-        qnc_settings_rows::action_btn(ui, words, self.theme).clicked()
+        qnc_ui_kit::button(ui, words, true, false).clicked()
     }
 
     /// A box in the button column.
-    pub fn check(&self, ui: &mut egui::Ui, on: &mut bool, words: &str, metrics: &PanelMetrics) -> bool {
-        check(ui, on, words, metrics, self.theme, self.theme.text)
+    pub fn check(&self, ui: &mut egui::Ui, on: &mut bool, words: &str) -> bool {
+        check(ui, on, words, self.theme, self.theme.text)
     }
 }
 
@@ -131,7 +135,7 @@ impl<'a> Pen<'a> {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(self.tab());
             ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
+                ui.spacing_mut().item_spacing.x = qnc_ui_kit::style_standard_action_button_gap();
                 add(ui)
             })
             .inner
@@ -142,7 +146,7 @@ impl<'a> Pen<'a> {
     /// A group's title as written, on the left (upper case, muted, the row's font).
     pub fn heading(&self, ui: &mut egui::Ui, words: &str) {
         ui.add_space(self.metrics.section_gap);
-        ui.label(RichText::new(words.to_uppercase()).size(self.metrics.label_font_size).strong().color(self.theme.text_muted));
+        ui.label(RichText::new(words.to_uppercase()).size(style_font()).strong().color(self.theme.text_muted));
     }
 
     /// A group's title and its hint, by their text codes (the top of a block in the Settings form):
@@ -160,7 +164,7 @@ impl<'a> Pen<'a> {
     /// Words that tell (muted, the row's font), one tab in.
     pub fn hint(&self, ui: &mut egui::Ui, words: &str) {
         if !words.is_empty() {
-            let words = RichText::new(words).size(self.metrics.label_font_size).color(self.theme.text_muted);
+            let words = RichText::new(words).size(style_font()).color(self.theme.text_muted);
             self.indented(ui, |ui| ui.label(words));
         }
     }
@@ -172,60 +176,20 @@ impl<'a> Pen<'a> {
             Some(Err(error)) => (error, self.theme.danger),
             None => return,
         };
-        let words = RichText::new(words).size(self.metrics.label_font_size).color(colour);
+        let words = RichText::new(words).size(style_font()).color(colour);
         self.indented(ui, |ui| ui.label(words));
     }
 
     /// A row of a group, one tab in: `label` on the left of its column, `field` in the middle,
     /// `buttons` in the button column; every column exactly as wide in every row.
     pub fn row(&self, ui: &mut egui::Ui, label: &str, field: impl FnOnce(&mut egui::Ui, &Row), buttons: impl FnOnce(&mut egui::Ui, &Buttons)) {
-        let (theme, metrics) = (self.theme, self.metrics);
-        let (label_w, field_w, button_w) = self.columns();
-        let height = metrics.row_height;
-        let column = |ui: &mut egui::Ui, width: f32, layout: egui::Layout, add: &mut dyn FnMut(&mut egui::Ui)| {
-            ui.allocate_ui_with_layout(egui::vec2(width, height), layout, |ui| {
-                ui.set_min_size(egui::vec2(width, height));
-                ui.set_max_width(width);
-                add(ui);
-            });
-        };
+        let theme = self.theme;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.add_space(self.tab());
-            let mut label_add = |ui: &mut egui::Ui| {
-                if !label.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(label).size(metrics.label_font_size).strong().color(theme.text_muted)).truncate());
-                }
-            };
-            column(ui, label_w, egui::Layout::left_to_right(egui::Align::Center), &mut label_add);
-            ui.add_space(metrics.inline_column_gap);
-            let mut field = Some(field);
-            let mut field_add = |ui: &mut egui::Ui| {
-                ui.spacing_mut().item_spacing.x = metrics.inline_column_gap / 2.0;
-                if let Some(field) = field.take() {
-                    field(ui, &Row { theme, metrics, width: field_w });
-                }
-            };
-            column(ui, field_w, egui::Layout::left_to_right(egui::Align::Center), &mut field_add);
-            ui.add_space(metrics.inline_column_gap);
-            let mut buttons = Some(buttons);
-            let mut buttons_add = |ui: &mut egui::Ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if let Some(buttons) = buttons.take() {
-                    buttons(ui, &Buttons { theme });
-                }
-            };
-            column(ui, button_w, egui::Layout::right_to_left(egui::Align::Center), &mut buttons_add);
+            let field = |ui: &mut egui::Ui, width: f32| field(ui, &Row { theme, width });
+            qnc_ui_kit::field_row_with_buttons(ui, self.width - self.tab(), label, field, |ui| buttons(ui, &Buttons { theme }));
         });
-    }
-
-    /// The widths of a row's label, field and button columns: the label and the buttons as the
-    /// Settings form's measures name them, the field the rest after the tab.
-    fn columns(&self) -> (f32, f32, f32) {
-        let metrics = self.metrics;
-        let (label_w, button_w) = (metrics.inline_label_width, metrics.inline_button_width);
-        let field_w = (self.width - self.tab() - label_w - button_w - metrics.inline_column_gap * 2.0).max(metrics.field_min_width.min(self.width));
-        (label_w, field_w, button_w)
     }
 
     /// A row of one typed field (its label by its text code); gives whether it changed.
@@ -264,29 +228,25 @@ impl<'a> Pen<'a> {
 
     /// A box of a list of boxes, one tab in, its words after it; `enabled` false: it cannot be changed.
     pub fn check_line(&self, ui: &mut egui::Ui, on: &mut bool, words: &str, enabled: bool) -> bool {
-        self.indented(ui, |ui| ui.add_enabled_ui(enabled, |ui| check(ui, on, words, self.metrics, self.theme, self.theme.text)).inner)
+        self.indented(ui, |ui| ui.add_enabled_ui(enabled, |ui| check(ui, on, words, self.theme, self.theme.text)).inner)
     }
 
     /// The heading of a group of a window's menu, on the left (upper case, muted, the row's font).
     pub fn menu_heading(&self, ui: &mut egui::Ui, words: &str) {
         ui.add_space(self.metrics.section_gap);
-        ui.label(RichText::new(words.to_uppercase()).size(self.metrics.label_font_size).strong().color(self.theme.text_muted));
+        ui.label(RichText::new(words.to_uppercase()).size(style_font()).strong().color(self.theme.text_muted));
     }
 
     /// An item of a window's menu, one tab in, its words on the left, its mark as wide as the rest of
     /// the menu; gives whether it was clicked.
     pub fn menu_item(&self, ui: &mut egui::Ui, selected: bool, words: &str, hover: &str) -> bool {
         let width = (self.width - self.tab()).max(40.0);
-        let words = RichText::new(words).size(self.theme.font_ui);
-        let theme = self.theme;
+        let words = qnc_ui_kit::plain(words);
         self.indented(ui, |ui| {
-            ui.allocate_ui_with_layout(egui::vec2(width, theme.chrome_control_height), egui::Layout::top_down_justified(egui::Align::Min), |ui| {
-                ui.set_width(width);
-                let response = ui.selectable_label(selected, words);
-                let response = if hover.is_empty() { response } else { response.on_hover_text(hover) };
-                response.clicked()
-            })
-            .inner
+            ui.set_max_width(width);
+            let response = qnc_ui_kit::list_row(ui, selected, words);
+            let response = if hover.is_empty() { response } else { response.on_hover_text(hover) };
+            response.clicked()
         })
     }
 
@@ -296,10 +256,10 @@ impl<'a> Pen<'a> {
     pub fn tabs(&self, ui: &mut egui::Ui, names: &[String], chosen: usize) -> Option<usize> {
         let mut clicked = None;
         ui.horizontal(|ui| {
-            ui.spacing_mut().interact_size.y = self.theme.chrome_control_height;
+            ui.set_min_height(self.theme.chrome_control_height);
+            ui.spacing_mut().item_spacing.x = qnc_style::size("space.group");
             for (index, name) in names.iter().enumerate() {
-                let words = RichText::new(name).size(self.theme.font_ui);
-                if ui.selectable_label(index == chosen, words).clicked() {
+                if qnc_ui_kit::tab(ui, name, index == chosen).clicked() {
                     clicked = Some(index);
                 }
             }
@@ -324,7 +284,7 @@ impl<'a> Pen<'a> {
 
     /// The height of `rows` rows.
     pub fn rows_height(&self, ui: &egui::Ui, rows: f32) -> f32 {
-        rows * (self.metrics.row_height + ui.spacing().item_spacing.y)
+        rows * (qnc_ui_kit::field_row_height() + ui.spacing().item_spacing.y)
     }
 
     /// A list of rows that scrolls when it is taller than `rows` whole rows, then the room of a
@@ -384,26 +344,17 @@ impl<'a> Pen<'a> {
 }
 
 /// A typed field as tall as the theme's controls, its text in the middle.
-fn input<'t>(value: &'t mut String, width: f32, theme: &Theme) -> egui::TextEdit<'t> {
-    qnc_ui_kit::row_field(value, width.max(40.0), theme.chrome_control_height)
+fn input<'t>(value: &'t mut String, width: f32) -> egui::TextEdit<'t> {
+    qnc_ui_kit::row_field(value, width.max(40.0))
 }
 
-fn choice(ui: &mut egui::Ui, id: impl std::hash::Hash, width: f32, current: &str, choices: &[(String, String)], theme: &Theme) -> Option<String> {
-    let mut value = current.to_string();
+fn choice(ui: &mut egui::Ui, id: impl std::hash::Hash, width: f32, current: &str, choices: &[(String, String)]) -> Option<String> {
     let shown = choices.iter().find(|(option, _)| *option == current).map_or_else(|| current.to_string(), |(_, label)| label.clone());
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.y = theme.chrome_control_height;
-        egui::ComboBox::from_id_salt(id).width(width.max(40.0)).truncate().selected_text(shown).show_ui(ui, |ui| {
-            for (option, label) in choices {
-                ui.selectable_value(&mut value, option.clone(), label);
-            }
-        });
-    });
-    (value != current).then_some(value)
+    qnc_ui_kit::menu(ui, id, width.max(40.0), shown, choices.iter().map(|(option, label)| (option == current, label.clone()))).1.map(|picked| choices[picked].0.clone()).filter(|value| value != current)
 }
 
-fn check(ui: &mut egui::Ui, on: &mut bool, words: &str, metrics: &PanelMetrics, theme: &Theme, colour: egui::Color32) -> bool {
-    let label = RichText::new(words).size(metrics.label_font_size).color(colour);
+fn check(ui: &mut egui::Ui, on: &mut bool, words: &str, theme: &Theme, colour: egui::Color32) -> bool {
+    let label = RichText::new(words).size(style_font()).color(colour);
     ui.scope(|ui| {
         ui.spacing_mut().interact_size.y = theme.chrome_control_height;
         qnc_ui_kit::check_box(ui, on, label, true).changed()

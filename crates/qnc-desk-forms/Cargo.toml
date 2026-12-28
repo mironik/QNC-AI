@@ -5,8 +5,13 @@ edition.workspace = true
 description = "QNC-AI block: the forms in the middle of the shared desktop: made when first shown, one worked in at a time, Projects and Settings floating over it, asked for by the name of their program"
 
 [dependencies]
+qnc-guest = { workspace = true }
+qnc-user-settings = { workspace = true }
+qnc-ui-kit = { workspace = true }
 eframe = { workspace = true }
 qnc-ai-open = { workspace = true }
+qnc-resources-form = { workspace = true }
+qnc-statements-form = { workspace = true }
 qnc-board = { workspace = true }
 qnc-dev-diagnostics = { workspace = true }
 qnc-float-panels = { workspace = true }

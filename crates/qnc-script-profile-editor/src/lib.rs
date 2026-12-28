@@ -8,8 +8,7 @@
 
 use std::path::Path;
 
-use eframe::egui::{self, RichText};
-use qnc_desktop_theme::Theme;
+use eframe::egui::{self};
 use qnc_newsroom_sheet::{button, code_of, label, row_box};
 use qnc_script_profile::{Counts, KindSpec, Labels, Profiles, Role, ScriptProfile};
 
@@ -48,27 +47,21 @@ impl ProfileEditor {
 
 /// The editor over the whole of `ui`; `project` names the profile the active project is written
 /// with (none without an active project).
-pub fn show(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme, project: Option<&str>) -> Option<Answer> {
+pub fn show(ui: &mut egui::Ui, editor: &mut ProfileEditor, project: Option<&str>) -> Option<Answer> {
     ui.spacing_mut().interact_size.y = qnc_style::size("story_sheet.row_height");
     ui.spacing_mut().item_spacing.y = qnc_style::size("story_sheet.row_gap") / 2.0;
     if editor.editing.is_some() {
-        change(ui, editor, theme);
+        change(ui, editor);
         return None;
     }
     let mut answer = None;
     let mut chosen = None;
     let width = ui.available_width();
     ui.horizontal(|ui| {
-        label(ui, theme, qnc_ui_text::text("sp.profile"));
+        label(ui, qnc_ui_text::text("sp.profile"));
         let shown = editor.profiles.current().map_or("—".to_string(), |profile| profile.name.clone());
-        egui::ComboBox::from_id_salt("qnc_script_profile_choice").selected_text(shown).width(width * 0.4).show_ui(ui, |ui| {
-            for (index, (profile, _)) in editor.profiles.list.iter().enumerate() {
-                if ui.selectable_label(index == editor.profiles.chosen, &profile.name).clicked() {
-                    chosen = Some(index);
-                }
-            }
-        });
-        if button(ui, qnc_ui_text::text("sp.edit"), editor.profiles.current().is_some(), theme) {
+        chosen = qnc_ui_kit::menu(ui, "qnc_script_profile_choice", width * 0.4, shown, editor.profiles.list.iter().enumerate().map(|(index, (profile, _))| (index == editor.profiles.chosen, profile.name.clone()))).1;
+        if button(ui, qnc_ui_text::text("sp.edit"), editor.profiles.current().is_some()) {
             editor.editing = editor.profiles.current().cloned();
         }
     });
@@ -82,34 +75,34 @@ pub fn show(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme, projec
             let role = ROLES.iter().find(|(role, _)| *role == kind.role).map_or("", |(_, code)| qnc_ui_text::text(code));
             let fields = kind.fields.iter().map(|field| field.label.as_str()).collect::<Vec<_>>().join(", ");
             let line = format!("{}  {}  ({role}{}){}", kind.short, kind.label, if kind.recorded { ", REC" } else { "" }, if fields.is_empty() { String::new() } else { format!("  [{fields}]") });
-            ui.label(RichText::new(line).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(line));
         }
     }
     ui.add_space(qnc_style::size("story_sheet.row_gap"));
     match project {
         Some(name) => {
-            ui.label(RichText::new(qnc_ui_text::fill("sp.project_uses", &[("name", name)])).color(theme.text).size(theme.font_ui));
-            if button(ui, qnc_ui_text::text("sp.use_for_project"), editor.profiles.current().is_some(), theme) {
+            ui.label(qnc_ui_kit::plain(qnc_ui_text::fill("sp.project_uses", &[("name", name)])));
+            if button(ui, qnc_ui_text::text("sp.use_for_project"), editor.profiles.current().is_some()) {
                 answer = editor.profiles.current().cloned().map(Answer::UseForProject);
             }
         }
         None => {
-            ui.label(RichText::new(qnc_ui_text::text("sp.no_project")).color(theme.text_muted).size(theme.font_ui));
+            ui.label(qnc_ui_kit::muted(qnc_ui_text::text("sp.no_project")));
         }
     }
     if !editor.message.is_empty() {
-        ui.label(RichText::new(&editor.message).color(theme.danger));
+        ui.label(qnc_ui_kit::error(&editor.message));
     }
     answer
 }
 
 /// The profile being changed: name, lock, kinds, a new kind; Save keeps it, Back leaves it.
-fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
+fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor) {
     let width = ui.available_width();
     let Some(profile) = editor.editing.as_mut() else { return };
     let locked = profile.locked;
     ui.horizontal(|ui| {
-        label(ui, theme, qnc_ui_text::text("sp.name"));
+        label(ui, qnc_ui_text::text("sp.name"));
         ui.add_enabled(!locked, row_box(&mut profile.name, width * 0.5));
     });
     qnc_ui_kit::check_box(ui, &mut profile.locked, qnc_ui_text::text("sp.locked"), true);
@@ -119,16 +112,16 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
     for index in 0..count {
         let id = profile.kinds[index].id.clone();
         ui.add_enabled_ui(!locked, |ui| {
-            egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).inner_margin(8).show(ui, |ui| {
+            qnc_ui_kit::panel_frame().show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let kind = &mut profile.kinds[index];
-                kind_rows(ui, kind, theme);
+                kind_rows(ui, kind);
                 let new_field = editor.new_fields.entry(id.clone()).or_default();
-                qnc_newsroom_sheet::fields_editor(ui, &format!("qnc_script_profile_{id}"), &mut profile.kinds[index].fields, &mut profile.options, new_field, locked, theme);
+                qnc_newsroom_sheet::fields_editor(ui, &format!("qnc_script_profile_{id}"), &mut profile.kinds[index].fields, &mut profile.options, new_field, locked);
                 ui.horizontal(|ui| {
-                    up = up.or((button(ui, "▲", index > 0, theme)).then_some(index));
-                    down = down.or((button(ui, "▼", index + 1 < count, theme)).then_some(index));
-                    gone = gone.or((button(ui, qnc_ui_text::text("sp.remove_kind"), true, theme)).then_some(index));
+                    up = up.or((button(ui, "▲", index > 0)).then_some(index));
+                    down = down.or((button(ui, "▼", index + 1 < count)).then_some(index));
+                    gone = gone.or((button(ui, qnc_ui_text::text("sp.remove_kind"), true)).then_some(index));
                 });
             });
         });
@@ -145,7 +138,7 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
     ui.add_enabled_ui(!locked, |ui| {
         ui.horizontal(|ui| {
             ui.add(row_box(&mut editor.new_kind, width * 0.4).hint_text(qnc_ui_text::text("sp.new_kind_hint")));
-            if button(ui, qnc_ui_text::text("sp.add_kind"), !editor.new_kind.trim().is_empty(), theme) {
+            if button(ui, qnc_ui_text::text("sp.add_kind"), !editor.new_kind.trim().is_empty()) {
                 let kind = new_kind(profile, &editor.new_kind);
                 profile.kinds.push(kind);
                 editor.new_kind.clear();
@@ -153,10 +146,10 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
         });
     });
     ui.add_space(qnc_style::size("story_sheet.row_gap"));
-    ui.add_enabled_ui(!locked, |ui| labels_rows(ui, &mut profile.labels, theme, width));
+    ui.add_enabled_ui(!locked, |ui| labels_rows(ui, &mut profile.labels, width));
     ui.add_space(qnc_style::size("story_sheet.row_gap"));
-    ui.horizontal(|ui| {
-        if button(ui, qnc_ui_text::text("sp.save"), true, theme) {
+    qnc_ui_kit::answer_row(ui, |ui| {
+        if qnc_ui_kit::main_button(ui, qnc_ui_text::text("sp.save"), true).clicked() {
             if let Some(profile) = editor.editing.take() {
                 editor.message = match editor.profiles.keep(profile.clone()) {
                     Ok(()) => String::new(),
@@ -167,37 +160,33 @@ fn change(ui: &mut egui::Ui, editor: &mut ProfileEditor, theme: &Theme) {
                 };
             }
         }
-        if button(ui, qnc_ui_text::text("sheet.back"), true, theme) {
+        if button(ui, qnc_ui_text::text("sheet.back"), true) {
             editor.editing = None;
             editor.message.clear();
         }
     });
     if !editor.message.is_empty() {
-        ui.label(RichText::new(&editor.message).color(theme.danger));
+        ui.label(qnc_ui_kit::error(&editor.message));
     }
 }
 
 /// The rows of one kind: name and mark; role, length, recorded and cues; cue label.
-fn kind_rows(ui: &mut egui::Ui, kind: &mut KindSpec, theme: &Theme) {
+fn kind_rows(ui: &mut egui::Ui, kind: &mut KindSpec) {
     let width = ui.available_width();
     ui.horizontal(|ui| {
         ui.add(row_box(&mut kind.label, width * 0.45));
         ui.add(row_box(&mut kind.short, width * 0.2).hint_text(qnc_ui_text::text("sp.short_hint")));
-        ui.label(RichText::new(&kind.id).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(&kind.id));
     });
     ui.horizontal(|ui| {
         let role = ROLES.iter().find(|(role, _)| *role == kind.role).map_or("", |(_, code)| qnc_ui_text::text(code));
-        egui::ComboBox::from_id_salt(("qnc_script_profile_role", &kind.id)).selected_text(role).width(150.0).show_ui(ui, |ui| {
-            for (role, code) in ROLES {
-                ui.selectable_value(&mut kind.role, role, qnc_ui_text::text(code));
-            }
-        });
+        if let (_, Some(picked)) = qnc_ui_kit::menu(ui, ("qnc_script_profile_role", &kind.id), 150.0, role, ROLES.iter().map(|(role, code)| (*role == kind.role, qnc_ui_text::text(code)))) {
+            kind.role = ROLES[picked].0;
+        }
         let counts = COUNTS.iter().find(|(counts, _)| *counts == kind.counts).map_or("", |(_, code)| qnc_ui_text::text(code));
-        egui::ComboBox::from_id_salt(("qnc_script_profile_counts", &kind.id)).selected_text(counts).width(170.0).show_ui(ui, |ui| {
-            for (counts, code) in COUNTS {
-                ui.selectable_value(&mut kind.counts, counts, qnc_ui_text::text(code));
-            }
-        });
+        if let (_, Some(picked)) = qnc_ui_kit::menu(ui, ("qnc_script_profile_counts", &kind.id), 170.0, counts, COUNTS.iter().map(|(counts, code)| (*counts == kind.counts, qnc_ui_text::text(code)))) {
+            kind.counts = COUNTS[picked].0;
+        }
         // Only text the reporter reads is recorded; a note has no length.
         if kind.role != Role::Spoken {
             kind.recorded = false;
@@ -218,10 +207,10 @@ fn kind_rows(ui: &mut egui::Ui, kind: &mut KindSpec, theme: &Theme) {
 }
 
 /// The words of the written-out script: one row per word, its name from the dictionary.
-fn labels_rows(ui: &mut egui::Ui, labels: &mut Labels, theme: &Theme, width: f32) {
-    egui::Frame::new().stroke(egui::Stroke::new(qnc_style::size("line.thin"), theme.border)).inner_margin(8).show(ui, |ui| {
+fn labels_rows(ui: &mut egui::Ui, labels: &mut Labels, width: f32) {
+    qnc_ui_kit::panel_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(qnc_ui_text::text("sp.labels")).color(theme.text).size(theme.font_ui));
+        ui.label(qnc_ui_kit::plain(qnc_ui_text::text("sp.labels")));
         let rows: [(&str, &mut String); 10] = [
             ("sp.l.video", &mut labels.video),
             ("sp.l.audio", &mut labels.audio),
@@ -236,7 +225,7 @@ fn labels_rows(ui: &mut egui::Ui, labels: &mut Labels, theme: &Theme, width: f32
         ];
         for (code, value) in rows {
             ui.horizontal(|ui| {
-                label(ui, theme, qnc_ui_text::text(code));
+                label(ui, qnc_ui_text::text(code));
                 ui.add(row_box(value, width * 0.45));
             });
         }

@@ -94,15 +94,15 @@ impl FormHost {
             }
         });
         qnc_alert::show_raised(ctx);
-        if let (Some(theme), Some(view)) = (keys.theme, self.history.view()) {
-            if let Some((action, value)) = qnc_project_history_view::show(ctx, theme, &view) {
+        if let (Some(_), Some(view)) = (keys.theme, self.history.view()) {
+            if let Some((action, value)) = qnc_project_history_view::show(ctx, &view) {
                 self.history.key(action, value);
                 ctx.request_repaint();
             }
         }
         // A question a piece asked over the form (qnc-notice): its answer is an action of the
         // form, with the target the option carries.
-        let answer = keys.theme.zip(qnc_notice::asked()).and_then(|(theme, choice)| qnc_choice_box::show_option(ctx, theme, &choice));
+        let answer = keys.theme.and(qnc_notice::asked()).and_then(|choice| qnc_choice_box::show_option(ctx, &choice));
         if let Some(option) = answer {
             qnc_notice::withdraw();
             let event = qnc_action_event::ActionEvent::key(option.action_id);

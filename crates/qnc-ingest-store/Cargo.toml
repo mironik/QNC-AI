@@ -5,6 +5,7 @@ edition = "2021"
 description = "IngestQNC owned registry database store; project content is owned by qnc-content-store"
 
 [dependencies]
+qnc-guest = { workspace = true }
 qnc-contracts = { workspace = true }
 qnc-db-contract = { workspace = true }
 qnc-transport-resolver = { workspace = true }

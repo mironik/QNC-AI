@@ -91,6 +91,8 @@ impl ProjectDb {
         access: Access,
         factories: Vec<Arc<dyn TableModuleFactory>>,
     ) -> Result<Self> {
+        // Whatever the guest's program asks for, its database is open for reading.
+        let access = if qnc_guest::here() { Access::ReadOnly } else { access };
         let id = project_id(uri)?;
         if !file.is_file() {
             return Err(qnc_ui_text::text("db.project_database_does_exist").into());
@@ -132,6 +134,8 @@ impl ProjectDb {
                 return Err(ingest_base_refusal());
             }
         }
+        // For the guest nothing is made beside the project: what is not there yet is read as empty.
+        let file = if !file.is_file() && qnc_guest::here() { std::env::temp_dir().join("qnc-guest-empty.db") } else { file };
         if !file.is_file() {
             Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE)
                 .map_err(|e| e.to_string())?;
@@ -193,6 +197,9 @@ impl ProjectDb {
             .ok_or_else(|| {
                 qnc_ui_text::fill("db.unknown_module", &[("module", &request.module)])
             })?;
+        if factory.is_write(&request.payload) {
+            crate::guest_may(factory.as_ref(), &request.payload)?;
+        }
         if factory.is_write(&request.payload) && self.access == Access::ReadOnly {
             return Err(qnc_ui_text::text("db.access_read_only").into());
         }

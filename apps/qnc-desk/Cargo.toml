@@ -5,6 +5,10 @@ edition.workspace = true
 description = "QNC desktop: the title bar, the navigation where the user wants it and the form asked for in the middle"
 
 [dependencies]
+qnc-guest = { workspace = true }
+qnc-ingest-base = { workspace = true }
+qnc-user-settings = { workspace = true }
+qnc-work-settings = { workspace = true }
 qnc-ai-open = { workspace = true }
 qnc-decoder-catalog = { workspace = true }
 qnc-desk-forms = { workspace = true }
@@ -21,7 +25,9 @@ qnc-dev-diagnostics = { workspace = true }
 qnc-form-window = { workspace = true }
 qnc-key-intents = { workspace = true }
 qnc-keyboard-shortcut = { workspace = true }
+qnc-user-gate = { workspace = true }
 qnc-title-bar = { workspace = true }
+qnc-ui-kit = { workspace = true }
 serde_json = { workspace = true }
 
 [features]

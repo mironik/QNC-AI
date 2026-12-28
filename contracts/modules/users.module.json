@@ -1,0 +1,18 @@
+{
+  "module_id": "qnc.module.users",
+  "module_name": "users",
+  "module_version": "0.1.0",
+  "module_kind": "library",
+  "capabilities": ["users.read", "users.write"],
+  "input_contract_version": "0.1.0",
+  "output_contract_version": "0.1.0",
+  "supported_os": ["windows", "linux", "macos"],
+  "supported_cpu": ["x86_64", "aarch64"],
+  "transport_protocol_version": "0.1.0",
+  "forbidden_calls": ["ffprobe", "media.probe.full", "source.scan", "player.command", "project.workflow"],
+  "forbidden_dependencies": ["qnc.module.media-probe", "qnc.module.scanner"],
+  "state_policy": "stateless",
+  "database_write_policy": "no_db_writes",
+  "runtime_crate": "qnc-users",
+  "reader_policy": "The users of QNC on this computer: kept by the registry owner (qnc-project-store) in users and sessions, with what is derived from the password (never the password); the last sign-in orders the list. The first user registered takes the folder of the operating system's user. This module holds no SQL."
+}

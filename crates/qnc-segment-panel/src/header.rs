@@ -9,7 +9,7 @@ pub(crate) fn header(ui: &mut egui::Ui, segments: &SegmentsView, style: SegmentP
     let clip = row.intersect(ui.clip_rect());
     let mut left = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)));
     left.set_clip_rect(clip);
-    let title = left.label(RichText::new(qnc_ui_text::text("story.ui.segments")).color(style.text).strong()).rect;
+    let title = left.label(qnc_ui_kit::heading(qnc_ui_text::text("story.ui.segments"))).rect;
     if segments.is_empty() {
         return;
     }

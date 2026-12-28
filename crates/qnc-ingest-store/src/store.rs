@@ -35,7 +35,9 @@ impl IngestStore {
         let registry = open_connection(&registry_path)?;
 
         let store = Self { registry };
-        store.create_registry_schema()?;
+        if !qnc_guest::here() {
+            store.create_registry_schema()?;
+        }
         Ok(store)
     }
 
@@ -43,6 +45,7 @@ impl IngestStore {
         &mut self,
         record: &SourceSelectionRecord,
     ) -> Result<SourceSessionRecord, String> {
+        qnc_guest::may_write()?;
         validate_source_record(record)?;
         let card_id = card_id(record);
         let selected_at_utc = current_utc_text();

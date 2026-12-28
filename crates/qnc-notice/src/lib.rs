@@ -75,7 +75,6 @@ const REFUSALS: &[&str] = &[
     "transcribe.empty_range",
     "transcribe.off_in_project",
     "transcribe.repass_marks",
-    "transcribe.repass_croatian",
     "transcribe.no_channel",
 ];
 

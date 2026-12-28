@@ -24,6 +24,11 @@ impl std::fmt::Display for EjectError {
     }
 }
 
+/// The signal an import gives when it could not take out the card of volume serial `serial`: the tray says so.
+pub fn stays_signal(serial: &str) -> String {
+    format!("QNC-AI-card-stays-{serial}")
+}
+
 /// Ejects the disk whose root is `root` (a drive root such as `D:\`).
 pub fn eject(root: &Path) -> Result<(), EjectError> {
     #[cfg(windows)]
@@ -43,15 +48,15 @@ mod windows {
     use std::path::Path;
     use std::time::Duration;
 
-    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ACCESS_DENIED, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
     use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
         CM_Get_Parent, CM_Request_Device_EjectW, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInterfaces, SetupDiGetClassDevsW,
-        SetupDiGetDeviceInterfaceDetailW, CR_SUCCESS, DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, PNP_VETO_TYPE, SP_DEVICE_INTERFACE_DATA,
+        SetupDiGetDeviceInterfaceDetailW, CR_REMOVE_VETOED, CR_SUCCESS, DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, PNP_VETO_TYPE, SP_DEVICE_INTERFACE_DATA,
         SP_DEVICE_INTERFACE_DETAIL_DATA_W, SP_DEVINFO_DATA,
     };
     use windows_sys::Win32::System::Ioctl::{
-        FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, GUID_DEVINTERFACE_DISK, IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_GET_DEVICE_NUMBER,
+        FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, GUID_DEVINTERFACE_DISK, IOCTL_STORAGE_CHECK_VERIFY2, IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_GET_DEVICE_NUMBER,
         IOCTL_STORAGE_MEDIA_REMOVAL, PREVENT_MEDIA_REMOVAL, STORAGE_DEVICE_NUMBER,
     };
     use windows_sys::Win32::System::IO::DeviceIoControl;
@@ -93,7 +98,13 @@ mod windows {
         };
         if handle == INVALID_HANDLE_VALUE {
             // SAFETY: as above.
-            return Err(EjectError::Failed(format!("the disk was not opened ({})", unsafe { GetLastError() })));
+            let code = unsafe { GetLastError() };
+            // The disk is not this user's to lock (a card the reader shows as a built-in disk, 2026-12-01
+            // log): the system itself takes it out, and refuses while anything has it open.
+            return match (code == ERROR_ACCESS_DENIED).then(|| number_of(&device)).flatten() {
+                Some(number) => remove_device(number),
+                None => Err(EjectError::Failed(format!("the disk was not opened ({code})"))),
+            };
         }
         let volume = Volume(handle);
         let mut locked = false;
@@ -125,6 +136,13 @@ mod windows {
         }
     }
 
+    /// The storage device number of the disk named `device`, opened without access.
+    fn number_of(device: &[u16]) -> Option<STORAGE_DEVICE_NUMBER> {
+        // SAFETY: the name is zero-terminated; the handle is closed by `Volume`.
+        let handle = unsafe { CreateFileW(device.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut()) };
+        (handle != INVALID_HANDLE_VALUE).then(|| Volume(handle)).and_then(|disk| device_number(disk.0))
+    }
+
     /// The storage device number of the open volume `handle`.
     fn device_number(handle: HANDLE) -> Option<STORAGE_DEVICE_NUMBER> {
         let mut number: STORAGE_DEVICE_NUMBER = unsafe { std::mem::zeroed() };
@@ -146,14 +164,14 @@ mod windows {
     }
 
     /// The system's eject of the disk device with this number (and, when the disk refuses, of the
-    /// device it hangs on, the card reader), as "Safely remove hardware". A device the system
+    /// device it hangs on, the card reader, unless another card is in it), as "Safely remove hardware". A device the system
     /// does not let go is the system's reason (veto) as the error.
     fn remove_device(number: STORAGE_DEVICE_NUMBER) -> Result<(), EjectError> {
-        let Some(instance) = disk_instance(number) else {
+        let Some((instance, reader)) = disk_instance(number) else {
             return Err(EjectError::Failed("the disk's device was not found for the system eject".into()));
         };
-        let mut veto = String::new();
-        for target in [Some(instance), parent(instance)].into_iter().flatten() {
+        let (mut veto, mut held) = (String::new(), false);
+        for target in [Some(instance), reader].into_iter().flatten() {
             let mut kind: PNP_VETO_TYPE = 0;
             let mut name = [0u16; 260];
             // SAFETY: the device instance is valid; the veto name buffer lives through the call.
@@ -163,8 +181,9 @@ mod windows {
             }
             let end = name.iter().position(|&unit| unit == 0).unwrap_or(name.len());
             veto = format!("system eject refused (cr {result}, veto {kind} {})", String::from_utf16_lossy(&name[..end]));
+            held |= result == CR_REMOVE_VETOED;
         }
-        Err(EjectError::Failed(veto))
+        Err(if held { EjectError::InUse } else { EjectError::Failed(veto) })
     }
 
     fn parent(instance: u32) -> Option<u32> {
@@ -173,14 +192,16 @@ mod windows {
         (unsafe { CM_Get_Parent(&mut parent, instance, 0) } == CR_SUCCESS).then_some(parent)
     }
 
-    /// The device instance of the present disk whose storage number is `number`.
-    fn disk_instance(number: STORAGE_DEVICE_NUMBER) -> Option<u32> {
+    /// The device instance of the present disk whose storage number is `number`, and of the reader it
+    /// hangs on when no other card is in that reader (rule of 2026-11-29: one card taken out never
+    /// takes the reader from another).
+    fn disk_instance(number: STORAGE_DEVICE_NUMBER) -> Option<(u32, Option<u32>)> {
         // SAFETY: the class GUID is a static; the list is destroyed below.
         let set = unsafe { SetupDiGetClassDevsW(&GUID_DEVINTERFACE_DISK, std::ptr::null(), std::ptr::null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE) };
         if set as isize == INVALID_HANDLE_VALUE as isize {
             return None;
         }
-        let mut found = None;
+        let (mut found, mut others) = (None, Vec::new());
         for index in 0.. {
             let mut interface: SP_DEVICE_INTERFACE_DATA = unsafe { std::mem::zeroed() };
             interface.cbSize = std::mem::size_of::<SP_DEVICE_INTERFACE_DATA>() as u32;
@@ -210,12 +231,20 @@ mod windows {
             let disk = Volume(handle);
             if device_number(disk.0).is_some_and(|other| other.DeviceNumber == number.DeviceNumber && other.DeviceType == number.DeviceType) {
                 found = Some(info.DevInst);
-                break;
+            } else if holds_medium(disk.0) {
+                others.push(parent(info.DevInst));
             }
         }
         // SAFETY: the set opened above.
         unsafe { SetupDiDestroyDeviceInfoList(set) };
-        found
+        found.map(|instance| (instance, parent(instance).filter(|reader| !others.contains(&Some(*reader)))))
+    }
+
+    /// Whether a card (any medium) is in the disk `handle`.
+    fn holds_medium(handle: HANDLE) -> bool {
+        let mut returned = 0u32;
+        // SAFETY: the handle is open; the control takes and gives nothing.
+        unsafe { DeviceIoControl(handle, IOCTL_STORAGE_CHECK_VERIFY2, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut returned, std::ptr::null_mut()) != 0 }
     }
 }
 

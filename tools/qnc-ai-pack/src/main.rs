@@ -106,29 +106,24 @@ fn main() {
 
 /// The jobs the AI catalog of this computer selects, or why one is not there.
 fn used() -> Vec<(&'static str, Result<Used, String>)> {
-    use qnc_ai_catalog::Quality;
-    let transcriber = |job, quality| {
-        // The speech finder before the transcription runs inside the program that transcribes, so
-        // its model goes with the transcriber (user 2026-11-25).
-        let speech = qnc_ai_catalog::installed_vad().ok().flatten();
-        qnc_ai_catalog::installed_transcriber_for(quality).map(|engine| Used { job, program: engine.program, models: std::iter::once(engine.model).chain(engine.vad_model).chain(speech).collect() })
+    // Every transcription engine in use: one per language, one for the rest (user 2026-12-27). The
+    // speech finder before the transcription runs inside the program that transcribes, so its model
+    // goes with it (user 2026-11-25).
+    let speech = qnc_ai_catalog::installed_vad().ok().flatten();
+    let mut used: Vec<(&'static str, Result<Used, String>)> = match qnc_ai_catalog::installed_transcribers_used() {
+        Ok(engines) => engines
+            .into_iter()
+            .map(|(_, engine)| ("transcribe", Ok(Used { job: "transcribe", program: engine.program, models: std::iter::once(engine.model).chain(engine.vad_model).chain(speech.clone()).collect() })))
+            .collect(),
+        Err(error) => vec![("transcribe", Err(error))],
     };
-    let mut used = vec![
-        ("transcribe.best", transcriber("transcribe.best", Quality::Best)),
-        ("transcribe.fast", transcriber("transcribe.fast", Quality::Fast)),
-        ("transcribe.live", transcriber("transcribe.live", Quality::Live)),
+    used.extend([
         ("letters", qnc_ai_catalog::installed_letter_aligner().map(|engine| Used { job: "letters", program: engine.program, models: vec![engine.model] })),
         ("shot_content", qnc_ai_catalog::installed_shot_content().map(|engine| Used { job: "shot_content", program: engine.program, models: vec![engine.model] })),
         ("shot_caption", qnc_ai_catalog::installed_shot_captioner().map(|engine| Used { job: "shot_caption", program: engine.program, models: vec![engine.model] })),
         ("translate", qnc_ai_catalog::installed_translator().map(|engine| Used { job: "translate", program: engine.program, models: vec![engine.model] })),
         ("smooth", qnc_ai_catalog::installed_frame_interpolator().map(|engine| Used { job: "smooth", program: engine.program, models: vec![engine.model] })),
-    ];
-    // The engines that hear the fast pieces with the fast one (the graphics card and the processor).
-    if let Ok(engines) = qnc_ai_catalog::installed_fast_transcribers() {
-        for engine in engines.into_iter().skip(1) {
-            used.push(("transcribe.fast_with", Ok(Used { job: "transcribe.fast_with", program: engine.program, models: std::iter::once(engine.model).chain(engine.vad_model).collect() })));
-        }
-    }
+    ]);
     used
 }
 

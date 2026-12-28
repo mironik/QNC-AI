@@ -1,0 +1,9 @@
+{
+  "board": "resources-ask",
+  "window": { "title": "resources.window", "stands": "asking", "width": "dialog.confirm_width" },
+  "rows": [
+    { "is": "words", "text": "resources.window_words", "tone": "plain" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [ { "text": "common.save", "code": "shut", "kind": "main" }, { "text": "common.cancel", "code": "shut" } ] }
+  ]
+}

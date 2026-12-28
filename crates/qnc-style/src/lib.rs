@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 
 mod own;
 
-pub use own::{choose, chosen, delete, keep_panels, move_panel, own_styles, panel, panels_back, panels_placed, save, save_new};
+pub use own::{choose, chosen, delete, keep_panels, of_user, move_panel, own_styles, panel, panels_back, panels_placed, save, save_new};
 
 /// The style file, under the QNC root.
 pub const FILE: &str = "style/qnc.style.json";
@@ -367,6 +367,20 @@ mod tests {
         let mut layout = json!({"row": {"label": "Row", "action": "go"}, "kinds": [{"seconds": 2}, {"seconds": 3}]});
         lay(&mut layout, &json!({"row": {"height": 24.0}, "kinds": [{"rgb": [1, 2, 3]}, {"rgb": [4, 5, 6]}]}));
         assert_eq!(layout, json!({"row": {"label": "Row", "action": "go", "height": 24.0}, "kinds": [{"seconds": 2, "rgb": [1, 2, 3]}, {"seconds": 3, "rgb": [4, 5, 6]}]}));
+    }
+
+    /// User 2026-12-28: "ne smijes imati nista manje od sistemskog fonta". The menu of the tray is in points of Windows.
+    #[test]
+    fn no_letters_are_smaller_than_the_text() {
+        let said = flat(&serde_json::from_str(BUILT_IN).unwrap());
+        let text = built_size("controls.font_ui").unwrap();
+        for (name, one) in said.iter().filter(|(name, _)| *name != "tray.menu_font_size") {
+            let last = name.rsplit('.').next().unwrap();
+            let letters = name.starts_with("text.") || last.contains("font") || ["label_size", "text_size", "header_label_size", "header_value_size"].contains(&last);
+            if let (true, Said::Size(size)) = (letters, one) {
+                assert!(*size >= text, "{name} {size}");
+            }
+        }
     }
 
     #[test]

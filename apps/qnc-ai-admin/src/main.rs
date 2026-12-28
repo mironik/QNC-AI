@@ -15,23 +15,19 @@ struct Admin {
 
 impl eframe::App for Admin {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-
         self.look.window(ctx, qnc_title_bar::height());
-        let fill = ctx.style().visuals.panel_fill;
-        let (view, look) = (&mut self.view, &self.look);
-        look.panel(ctx, fill, |ui| view.show(ui, look));
+        egui::CentralPanel::default().frame(qnc_ui_kit::panel_frame().inner_margin(qnc_style::size("dialog.margin"))).show(ctx, |ui| self.view.show(ui));
     }
 }
 
-/// The measures the window asks of its look file, beside those of the view.
-const WINDOW_KEYS: &[&str] = &["window_width", "window_height", "margin_left", "margin_right", "margin_top", "margin_bottom"];
+/// The size of the window; everything in it is the shared resources'.
+const WINDOW_KEYS: &[&str] = &["window_width", "window_height"];
 
 fn main() -> eframe::Result<()> {
     qnc_dev_diagnostics::log_panics("qnc-ai-admin");
     let Ok(Some(_one)) = qnc_tray::OneCopy::take("QNC-AI-admin") else { return Ok(()) };
     let root = qnc_dev_diagnostics::resolve_qnc_root().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
-    let keys: Vec<&str> = WINDOW_KEYS.iter().chain(qnc_base_admin_view::LOOK_KEYS).copied().collect();
-    let look = match qnc_form_look::FormLook::load(&root, "admin", &keys) {
+    let look = match qnc_form_look::FormLook::load(&root, "admin", WINDOW_KEYS) {
         Ok(look) => look,
         Err(error) => {
             qnc_dev_diagnostics::log_line(qnc_dev_diagnostics::DiagnosticsStream::Player, format!("ai-admin look not read: {error}"));

@@ -5,7 +5,7 @@
 //! (the info box, the pool tabs, the chrome buttons; user 2026-10-25: "stick to our palette
 //! and style"). Passive paint: it keeps nothing and answers what the user did.
 
-use eframe::egui::{self, Align2, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Sense, Stroke, Vec2};
 use qnc_desktop_theme::Theme;
 use qnc_export_choice::{ExportChoice, Kind, Standard};
 
@@ -34,15 +34,9 @@ pub fn show(ctx: &egui::Context, theme: &Theme, choice: &ExportChoice) -> Option
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
             // The frame of the info box (`qnc-choice-box`).
-            egui::Frame::NONE
-                .fill(theme.panel)
-                .stroke(Stroke::new(qnc_style::size("line.strong"), theme.focus))
-                .corner_radius(6.0)
-                .inner_margin(16.0)
-                .show(ui, |ui| {
+            qnc_ui_kit::dialog_frame().show(ui, |ui| {
                     ui.set_width(style_width());
-                    ui.label(RichText::new(qnc_ui_text::text("common.export")).color(theme.text).size(theme.font_ui + 4.0).strong());
-                    ui.add_space(qnc_style::size("space.normal"));
+                    qnc_ui_kit::dialog_title(ui, qnc_ui_text::text("common.export"));
                     let mut group = None;
                     let mut tabs_drawn = false;
                     for index in choice.shown() {
@@ -58,18 +52,18 @@ pub fn show(ctx: &egui::Context, theme: &Theme, choice: &ExportChoice) -> Option
                         if option.standard.is_some() && group.as_ref() != Some(&option.group) {
                             group = Some(option.group.clone());
                             ui.add_space(qnc_style::size("space.small"));
-                            ui.label(RichText::new(&option.group).color(theme.text_muted).size(theme.font_ui));
+                            ui.label(qnc_ui_kit::muted(&option.group));
                         }
                         if let Some(line) = row(ui, theme, choice, index) {
                             answer = Some(line);
                         }
                     }
                     ui.add_space(qnc_style::size("space.wider"));
-                    ui.horizontal(|ui| {
-                        if qnc_ui_kit::strong_button(ui, qnc_ui_text::text("common.export"), choice.picked().is_some(), theme.accent, theme.chrome_control_height).clicked() {
+                    qnc_ui_kit::answer_row(ui, |ui| {
+                        if qnc_ui_kit::main_button(ui, qnc_ui_text::text("common.export"), choice.picked().is_some()).clicked() {
                             answer = Some(Answer::Export);
                         }
-                        if qnc_ui_kit::chrome_button(ui, qnc_ui_text::text("common.cancel"), true, false, qnc_theme_styles::button(theme)).clicked() {
+                        if qnc_ui_kit::button(ui, qnc_ui_text::text("common.cancel"), true, false).clicked() {
                             answer = Some(Answer::Cancel);
                         }
                     });
@@ -85,7 +79,7 @@ fn tabs(ui: &mut egui::Ui, theme: &Theme, shown: Standard) -> Option<Standard> {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = style.tab_gap;
         for tab in [Standard::Pal, Standard::Ntsc] {
-            if qnc_media_pool_head::tab(ui, tab.label(), tab == shown, &style).clicked() {
+            if qnc_ui_kit::tab(ui, tab.label(), tab == shown).clicked() {
                 clicked = Some(tab);
             }
         }

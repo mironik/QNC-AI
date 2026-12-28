@@ -3,7 +3,7 @@
 //! gives the click as the catalog action `transcript_cue_word` with the word's first frame; it
 //! holds no state, reads nothing and knows no form.
 
-use eframe::egui::{self, RichText, Sense};
+use eframe::egui::{self, Sense};
 use qnc_action_event::ActionEvent;
 use qnc_source_timecode::SourceTimecode;
 use qnc_transcript::{line_words, Line, TranscriptView, CUE_WORD, CUT_WORD, PANEL};
@@ -25,19 +25,18 @@ pub const MODULE_ID: &str = "qnc.module.transcript-panel";
 /// found, Next (when there are more) and Copy of the transcript.
 pub fn show(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Theme, timecode: Option<&SourceTimecode>) -> Option<ActionEvent> {
     let rect = ui.available_rect_before_wrap();
-    let bar_height = theme.font_ui + 20.0;
+    let bar_height = theme.chrome_control_height + 2.0 * qnc_style::size("space.tight");
     let (top, bottom) = rect.split_top_bottom_at_y(rect.max.y - bar_height);
     let mut text_ui = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::top_down(egui::Align::Min)));
     let asked = paint(&mut text_ui, view, theme, timecode, Mode::Clean);
     ui.painter().rect_filled(bottom, 0.0, theme.bg);
-    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(bottom.shrink2(egui::vec2(8.0, 4.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(bottom.shrink2(egui::vec2(qnc_style::size("transcript.margin"), qnc_style::size("space.tight")))).layout(egui::Layout::left_to_right(egui::Align::Center)));
     let searched = search_field(&mut bar, &view.search, theme);
-    let size = egui::vec2(96.0, theme.font_ui + 10.0);
     let mut next = None;
-    if view.search.count > 1 && bar.add(qnc_ui_kit::sized_button(RichText::new(qnc_ui_text::text("transcript.search_next")).size(theme.font_ui), size)).clicked() {
+    if view.search.count > 1 && qnc_ui_kit::filled_button(&mut bar, qnc_ui_text::text("transcript.search_next"), true).clicked() {
         next = Some(ActionEvent::key(qnc_transcript::SEARCH_NEXT).at(PANEL));
     }
-    if bar.add_enabled(!view.lines.is_empty(), qnc_ui_kit::sized_button(RichText::new(qnc_ui_text::text("transcript.copy")).size(theme.font_ui), size)).clicked() {
+    if qnc_ui_kit::filled_button(&mut bar, qnc_ui_text::text("transcript.copy"), !view.lines.is_empty()).clicked() {
         bar.ctx().copy_text(view.lines.iter().map(|line| line.text.trim()).filter(|text| !text.is_empty()).collect::<Vec<_>>().join("\n"));
     }
     ui.allocate_rect(rect, Sense::hover());
@@ -64,12 +63,12 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
     let clean = mode == Mode::Clean;
     let rect = ui.available_rect_before_wrap();
     ui.painter().rect_filled(rect, 0.0, theme.bg);
-    let inner = rect.shrink(8.0);
+    let inner = rect.shrink(qnc_style::size("transcript.margin"));
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
     ui.set_clip_rect(inner.intersect(ui.clip_rect()));
-    ui.label(RichText::new(qnc_ui_text::text("transcript.title")).color(theme.text).strong());
+    ui.label(qnc_ui_kit::heading(qnc_ui_text::text("transcript.title")));
     if !view.message.is_empty() {
-        ui.label(RichText::new(&view.message).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(&view.message));
     }
     ui.add_space(qnc_style::size("space.small"));
     let quoted = if clean { None } else { quotes::show(&mut ui, view, theme, statements) };
@@ -81,7 +80,7 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
     let silences_shown = if clean { no_silences } else { &view.silences[..] };
     if view.lines.is_empty() && silences_shown.is_empty() {
         let empty = if view.clip_id.is_some() { "transcript.empty" } else { "transcript.no_clip" };
-        ui.label(RichText::new(qnc_ui_text::text(empty)).color(theme.text_muted).size(theme.font_ui));
+        ui.label(qnc_ui_kit::muted(qnc_ui_text::text(empty)));
         return early;
     }
     let mut asked = None;
@@ -103,7 +102,7 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
         let shown = qnc_transcript::sentences(&view.lines, timecode.and_then(|tc| qnc_transcript::sentence_pause(tc.fps)));
         for line in shown.iter() {
             while let Some((from, to)) = silences.next_if(|(from, _)| *from < line.from) {
-                paint_silence(ui, &at(*from), &at(*to), theme);
+                paint_silence(ui, &at(*from), &at(*to));
             }
             // The marked text is lit in AI Media Assist too, whole (user 2026-11-15: "označeni tekst
             // kompletan markiraj") and in its brackets.
@@ -118,11 +117,11 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
             if let Some(word) = word {
                 asked = Some(word);
             }
-            ui.add_space(theme.font_ui * 0.8); // a space between sentences
+            ui.add_space(theme.font_ui * qnc_style::size("transcript.sentence_gap")); // a space between sentences
         }
         view.rows.set(rows);
         for (from, to) in silences {
-            paint_silence(ui, &at(*from), &at(*to), theme);
+            paint_silence(ui, &at(*from), &at(*to));
         }
     });
     asked.map(|(from, to, double)| match double {
@@ -134,9 +133,9 @@ fn paint(ui: &mut egui::Ui, view: &TranscriptView, theme: &qnc_desktop_theme::Th
 }
 
 /// Sound that was transcribed and said nothing, in red (user 2026-10-26).
-fn paint_silence(ui: &mut egui::Ui, from: &str, to: &str, theme: &qnc_desktop_theme::Theme) {
+fn paint_silence(ui: &mut egui::Ui, from: &str, to: &str) {
     let text = qnc_ui_text::fill("transcript.silence", &[("from", from), ("to", to)]);
-    ui.label(RichText::new(text).color(theme.danger).size(theme.font_ui));
+    ui.label(qnc_ui_kit::error(text));
     ui.add_space(qnc_style::size("space.tight"));
 }
 
@@ -154,7 +153,7 @@ fn paint_line(ui: &mut egui::Ui, line: &Line, view: &TranscriptView, ends: Optio
     // a statement clicked shows where its text starts and ends).
     // Close to the text, centred on its row (user 2026-11-20: they looked lost beside it).
     let bracket = |job: &mut egui::text::LayoutJob, mark: &str| {
-        let mut format = egui::TextFormat::simple(egui::FontId::proportional(theme.font_ui + 4.0), theme.danger);
+        let mut format = egui::TextFormat::simple(egui::FontId::proportional(theme.font_ui + qnc_style::size("transcript.bracket_larger")), theme.danger);
         format.valign = egui::Align::Center;
         job.append(mark, 1.0, format);
     };
@@ -224,7 +223,7 @@ fn paint_line(ui: &mut egui::Ui, line: &Line, view: &TranscriptView, ends: Optio
     let caret = caret.map(|(at, side)| (galley.pos_from_ccursor(egui::text::CCursor::new(at)).translate(rect.min.to_vec2()), side));
     ui.painter().galley(rect.min, galley, base);
     if let Some((place, side)) = caret {
-        let x = place.min.x + side * theme.font_ui * 0.15;
+        let x = place.min.x + side * theme.font_ui * qnc_style::size("transcript.caret_off");
         ui.painter().line_segment([egui::pos2(x, place.min.y), egui::pos2(x, place.max.y)], egui::Stroke::new(qnc_style::size("line.strong"), theme.text));
     }
     if let Some(cursor) = cursor {

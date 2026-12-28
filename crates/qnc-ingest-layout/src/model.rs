@@ -118,7 +118,6 @@ pub struct IngestSourceDock {
     pub actions_rtl: Vec<TransportCommand>,
     pub clip_filter_labels: [String; 2],
     pub clip_filter_colors: [[u8; 3]; 2],
-    pub clip_filter_width: f32,
     pub header_timeline_gap: f32,
     pub show_edit_actions: bool,
     pub show_import_actions: bool,

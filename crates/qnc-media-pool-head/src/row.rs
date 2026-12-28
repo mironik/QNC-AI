@@ -4,7 +4,7 @@
 //! which tab is chosen from its view; a click is answered with the index, the caller
 //! turns it into its own `action_id`. Same look as the copies it replaces.
 
-use eframe::egui::{self, Color32, Label, RichText, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{self, Color32, Ui, Vec2};
 
 /// Colours and sizes from the caller's theme.
 #[derive(Debug, Clone, Copy)]
@@ -43,18 +43,18 @@ pub enum RowClick {
 
 /// Draws the row contents in `ui` (inside the caller's chrome row).
 pub fn show_row(ui: &mut Ui, style: &RowStyle, tabs: &[RowTab<'_>], commands: &[RowCommand<'_>]) -> Option<RowClick> {
-    ui.spacing_mut().button_padding = Vec2::new(8.0, 2.0);
     ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
     let mut click = None;
     for (index, row_tab) in tabs.iter().enumerate() {
-        if tab(ui, row_tab.label, row_tab.selected, style).clicked() && row_tab.enabled {
+        if tab(ui, row_tab.label, row_tab.selected).clicked() && row_tab.enabled {
             click = Some(RowClick::Tab(index));
         }
         ui.add_space(style.tab_gap);
     }
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        qnc_ui_kit::even_buttons(ui, 40.0);
         for (index, row_command) in commands.iter().enumerate().rev() {
-            if command(ui, row_command.label, row_command.on, style).clicked() {
+            if qnc_ui_kit::button(ui, row_command.label, true, row_command.on).clicked() {
                 click = Some(RowClick::Command(index));
             }
         }
@@ -63,25 +63,6 @@ pub fn show_row(ui: &mut Ui, style: &RowStyle, tabs: &[RowTab<'_>], commands: &[
 }
 
 /// A text tab: the chosen one strong with an accent line under it.
-pub fn tab(ui: &mut Ui, text: &str, selected: bool, style: &RowStyle) -> egui::Response {
-    let label = if selected {
-        RichText::new(text).color(style.text).strong().size(style.font_ui)
-    } else {
-        RichText::new(text).color(style.muted).size(style.font_ui)
-    };
-    let response = ui.add(Label::new(label).sense(Sense::click()).selectable(false));
-    if selected {
-        let y = response.rect.bottom() + 2.0;
-        ui.painter().line_segment(
-            [egui::pos2(response.rect.left(), y), egui::pos2(response.rect.right(), y)],
-            Stroke::new(qnc_style::size("line.strong"), style.accent),
-        );
-    }
-    response
-}
-
-fn command(ui: &mut Ui, text: &str, on: bool, style: &RowStyle) -> egui::Response {
-    let colour = if on { style.accent } else { style.text };
-    let response = ui.add(qnc_ui_kit::framed_button(RichText::new(text).color(colour), Vec2::new(40.0, style.control_height), Color32::TRANSPARENT, Some(if on { style.accent } else { style.border }), true));
-    qnc_ui_kit::press_feedback(ui, response)
+pub fn tab(ui: &mut Ui, text: &str, selected: bool) -> egui::Response {
+    qnc_ui_kit::tab(ui, text, selected)
 }

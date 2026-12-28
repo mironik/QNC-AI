@@ -176,7 +176,7 @@ pub fn show_with_confirm_spaced(
         ui.allocate_rect(bar_rect, Sense::hover());
         let inner = egui::UiBuilder::new().max_rect(bar_rect.shrink(pad)).layout(egui::Layout::right_to_left(egui::Align::Center));
         ui.scope_builder(inner, |ui| {
-            let response = qnc_ui_kit::show_form_action_bar(ui, &qnc_ui_kit::FormActionBarStyle::new(theme.text, theme.accent, theme.border, theme.font_ui, theme.chrome_control_height), bar.confirm, bar.can_confirm, bar.cancel);
+            let response = qnc_ui_kit::show_form_action_bar(ui, bar.confirm, bar.can_confirm, bar.cancel);
             for (rect, which) in [(response.confirm_rect, true), (response.cancel_rect, false)] {
                 qnc_ui_kit::paint_focus(ui, rect.unwrap_or(egui::Rect::NOTHING).expand(2.0), bar.focused == Some(which), theme.focus);
             }
@@ -195,24 +195,15 @@ pub fn show_with_confirm_spaced(
 
 pub fn show(ui: &mut Ui, input: BrowserInput<'_>, labels: &BrowserLabels<'_>, style: &BrowserStyle) -> Option<BrowserAction> {
     let mut action = None;
-    let tab_style = qnc_media_pool_head::RowStyle {
-        text: style.text,
-        muted: style.muted,
-        accent: style.accent,
-        border: style.border,
-        font_ui: style.font_ui,
-        control_height: style.control_height,
-        tab_gap: 0.0,
-    };
     ui.allocate_ui_with_layout(
         Vec2::new(ui.available_width(), style.control_height),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.label(text(labels.sources, style.muted, style));
+            ui.label(text(labels.sources, style.muted));
             ui.add_space(qnc_style::size("space.wider"));
             for (index, label) in input.kinds.iter().enumerate() {
                 let selected = input.kind == index;
-                let response = qnc_media_pool_head::tab(ui, label, selected, &tab_style);
+                let response = qnc_ui_kit::tab(ui, label, selected);
                 paint_focus(ui, response.rect, input.focused_kind == Some(index), style);
                 if response.clicked() && !selected {
                     action = Some(BrowserAction::Kind(index));
@@ -236,7 +227,7 @@ pub fn show(ui: &mut Ui, input: BrowserInput<'_>, labels: &BrowserLabels<'_>, st
     });
     if let Some(error) = input.error {
         ui.add_space(qnc_style::size("space.tight"));
-        ui.label(text(error, style.danger, style));
+        ui.label(text(error, style.danger));
     }
     ui.add_space(qnc_style::size("space.small"));
     let room = ui.available_height().max(40.0);
@@ -256,18 +247,18 @@ pub fn show(ui: &mut Ui, input: BrowserInput<'_>, labels: &BrowserLabels<'_>, st
 fn nav(ui: &mut Ui, input: &BrowserInput<'_>, style: &BrowserStyle, action: &mut Option<BrowserAction>) {
     match &input.nav {
         Nav::Roots { empty } if input.entries.is_empty() => {
-            ui.label(text(empty, style.muted, style));
+            ui.label(text(empty, style.muted));
         }
         Nav::Roots { .. } => disks(ui, input, style, action),
         Nav::Path(path) => {
-            ui.label(text(path, style.text, style));
+            ui.label(text(path, style.text));
         }
         Nav::Crumbs(crumbs) => {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 for (index, crumb) in crumbs.iter().enumerate() {
                     if index > 0 {
-                        ui.label(text(CRUMB_SEPARATOR, style.muted, style));
+                        ui.label(text(CRUMB_SEPARATOR, style.muted));
                     }
                     if link(ui, crumb.label, true, style).clicked() {
                         *action = Some(BrowserAction::Open(crumb.uri.to_string()));
@@ -299,18 +290,18 @@ fn disks(ui: &mut Ui, input: &BrowserInput<'_>, style: &BrowserStyle, action: &m
 
 fn body(ui: &mut Ui, input: &BrowserInput<'_>, labels: &BrowserLabels<'_>, style: &BrowserStyle, action: &mut Option<BrowserAction>) {
     if input.busy {
-        ui.label(text(labels.loading, style.muted, style));
+        ui.label(text(labels.loading, style.muted));
         return;
     }
     match input.body {
         Body::Nothing => {}
         Body::Message(message) => {
-            ui.label(text(message, style.muted, style));
+            ui.label(text(message, style.muted));
         }
         Body::Folders if input.entries.is_empty() => {
             ui.horizontal(|ui| {
                 ui.add_space(style_tree_offset());
-                ui.label(text(labels.empty_folder, style.muted, style));
+                ui.label(text(labels.empty_folder, style.muted));
             });
         }
         Body::Folders => {
@@ -337,13 +328,13 @@ pub fn short_path(path: &str) -> String {
     format!("...{}", tail.into_iter().rev().collect::<String>())
 }
 
-fn text(words: &str, color: Color32, style: &BrowserStyle) -> RichText {
-    RichText::new(words).color(color).size(style.font_ui)
+fn text(words: &str, color: Color32) -> RichText {
+    qnc_ui_kit::words(words, color)
 }
 
 fn link(ui: &mut Ui, words: &str, enabled: bool, style: &BrowserStyle) -> egui::Response {
     let color = if enabled { style.text } else { style.disabled };
-    ui.add_enabled(enabled, Label::new(text(words, color, style)).sense(Sense::click()))
+    ui.add_enabled(enabled, Label::new(text(words, color)).sense(Sense::click()))
 }
 
 fn fixed_link(ui: &mut Ui, words: &str, enabled: bool, width: f32, style: &BrowserStyle) -> egui::Response {
@@ -354,7 +345,7 @@ fn fixed_link(ui: &mut Ui, words: &str, enabled: bool, width: f32, style: &Brows
 }
 
 fn cell(ui: &mut Ui, words: &str, style: &BrowserStyle) -> egui::Response {
-    ui.add(Label::new(text(words, style.text, style)).sense(Sense::click()).selectable(false))
+    ui.add(Label::new(text(words, style.text)).sense(Sense::click()).selectable(false))
 }
 
 /// The keyboard's frame around what it is on (as the focus walk draws it elsewhere).

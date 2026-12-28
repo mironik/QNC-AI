@@ -5,9 +5,10 @@
 //! key, the mouse, a trackpad or a touch call the same action. On top it stands in the title bar, so it
 //! takes no row of its own; elsewhere it takes a row or a column of the window.
 
-use eframe::egui::{self, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Id, Pos2, Rect, Vec2};
 use qnc_action_event::ActionEvent;
 use qnc_desk_place::Place;
+use qnc_ui_kit::{nav_item, nav_item_width, Mark};
 use serde::Deserialize;
 
 pub const MODULE_ID: &str = "qnc.module.desk-navigation";
@@ -16,10 +17,6 @@ const CONTRACT: &str = include_str!("../../../contracts/desk-navigation.json");
 /// The height of the row at the bottom and of an item down a side.
 fn style_row() -> f32 {
     qnc_style::size("navigation.row_height")
-}
-/// The space on each side of a label.
-fn style_pad() -> f32 {
-    qnc_style::size("navigation.pad")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -39,53 +36,38 @@ pub fn items() -> Result<Vec<Item>, String> {
     Ok(contract.items)
 }
 
-/// The colours and the size of the labels, from the theme.
-#[derive(Debug, Clone, Copy)]
-pub struct Look {
-    pub surface: Color32,
-    pub text: Color32,
-    pub muted: Color32,
-    pub mark: Color32,
-    pub font: f32,
-}
-
 /// The navigation on top: in `rect` of the title bar. The action of the item clicked.
-pub fn in_title_bar(ui: &egui::Ui, rect: Rect, items: &[Item], chosen: Option<&str>, look: &Look) -> Option<ActionEvent> {
-    row(ui, rect, items, chosen, look)
+pub fn in_title_bar(ui: &egui::Ui, rect: Rect, items: &[Item], chosen: Option<&str>) -> Option<ActionEvent> {
+    row(ui, rect, items, chosen)
 }
 
 /// The navigation along the bottom or down a side; on top it draws nothing (it is in the title bar), nor without items.
 /// Called before what fills the window.
-pub fn beside(ctx: &egui::Context, place: Place, items: &[Item], chosen: Option<&str>, look: &Look) -> Option<ActionEvent> {
+pub fn beside(ctx: &egui::Context, place: Place, items: &[Item], chosen: Option<&str>) -> Option<ActionEvent> {
     if items.is_empty() {
         return None;
     }
-    let frame = egui::Frame::NONE.fill(look.surface);
-    let down = |ui: &mut egui::Ui| column(ui, ui.max_rect(), place == Place::Left, items, chosen, look);
+    let frame = qnc_ui_kit::nav_ground();
+    let down = |ui: &mut egui::Ui| column(ui, ui.max_rect(), place == Place::Left, items, chosen);
     match place {
         Place::Top => None,
-        Place::Bottom => egui::TopBottomPanel::bottom("qnc-desk-navigation-bottom").exact_height(style_row()).resizable(false).frame(frame).show(ctx, |ui| row(ui, ui.max_rect(), items, chosen, look)).inner,
-        Place::Left => egui::SidePanel::left("qnc-desk-navigation-left").exact_width(width(ctx, items, look)).resizable(false).frame(frame).show(ctx, down).inner,
-        Place::Right => egui::SidePanel::right("qnc-desk-navigation-right").exact_width(width(ctx, items, look)).resizable(false).frame(frame).show(ctx, down).inner,
+        Place::Bottom => egui::TopBottomPanel::bottom("qnc-desk-navigation-bottom").exact_height(style_row()).resizable(false).frame(frame).show(ctx, |ui| row(ui, ui.max_rect(), items, chosen)).inner,
+        Place::Left => egui::SidePanel::left("qnc-desk-navigation-left").exact_width(width(ctx, items)).resizable(false).frame(frame).show(ctx, down).inner,
+        Place::Right => egui::SidePanel::right("qnc-desk-navigation-right").exact_width(width(ctx, items)).resizable(false).frame(frame).show(ctx, down).inner,
     }
 }
 
-fn label_width(ctx: &egui::Context, item: &Item, look: &Look) -> f32 {
-    ctx.fonts(|fonts| fonts.layout_no_wrap(item.label.clone(), FontId::proportional(look.font), look.text).size().x) + 2.0 * style_pad()
-}
-
 /// The column is as wide as its longest label.
-fn width(ctx: &egui::Context, items: &[Item], look: &Look) -> f32 {
-    items.iter().map(|item| label_width(ctx, item, look)).fold(0.0, f32::max).ceil()
+fn width(ctx: &egui::Context, items: &[Item]) -> f32 {
+    items.iter().map(|item| nav_item_width(ctx, &item.label)).fold(0.0, f32::max).ceil()
 }
 
-fn row(ui: &egui::Ui, rect: Rect, items: &[Item], chosen: Option<&str>, look: &Look) -> Option<ActionEvent> {
+fn row(ui: &egui::Ui, rect: Rect, items: &[Item], chosen: Option<&str>) -> Option<ActionEvent> {
     let (mut left, mut asked) = (rect.left(), None);
     for one in items {
-        let place = Rect::from_min_size(Pos2::new(left, rect.top()), Vec2::new(label_width(ui.ctx(), one, look), rect.height()));
+        let place = Rect::from_min_size(Pos2::new(left, rect.top()), Vec2::new(nav_item_width(ui.ctx(), &one.label), rect.height()));
         left = place.right();
-        let under = [Pos2::new(place.left() + style_pad(), place.bottom() - 2.0), Pos2::new(place.right() - style_pad(), place.bottom() - 2.0)];
-        if item(ui, place, one, chosen == Some(one.action_id.as_str()), under, look) {
+        if item(ui, place, one, chosen, Mark::Under) {
             asked = Some(ActionEvent::key(one.action_id.clone()));
         }
     }
@@ -93,27 +75,19 @@ fn row(ui: &egui::Ui, rect: Rect, items: &[Item], chosen: Option<&str>, look: &L
 }
 
 /// The mark of the chosen item is on the edge of the window.
-fn column(ui: &egui::Ui, rect: Rect, on_left: bool, items: &[Item], chosen: Option<&str>, look: &Look) -> Option<ActionEvent> {
+fn column(ui: &egui::Ui, rect: Rect, on_left: bool, items: &[Item], chosen: Option<&str>) -> Option<ActionEvent> {
     let mut asked = None;
     for (at, one) in items.iter().enumerate() {
         let place = Rect::from_min_size(rect.min + Vec2::new(0.0, style_row() * at as f32), Vec2::new(rect.width(), style_row()));
-        let x = if on_left { place.left() + 1.0 } else { place.right() - 1.0 };
-        if item(ui, place, one, chosen == Some(one.action_id.as_str()), [Pos2::new(x, place.top() + 7.0), Pos2::new(x, place.bottom() - 7.0)], look) {
+        if item(ui, place, one, chosen, if on_left { Mark::Left } else { Mark::Right }) {
             asked = Some(ActionEvent::key(one.action_id.clone()));
         }
     }
     asked
 }
 
-fn item(ui: &egui::Ui, rect: Rect, item: &Item, on: bool, mark: [Pos2; 2], look: &Look) -> bool {
-    let response = ui.interact(rect, egui::Id::new(("qnc-desk-navigation", &item.action_id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-    let colour = if on || response.hovered() { look.text } else { look.muted };
-    ui.painter().text(Pos2::new(rect.left() + style_pad(), rect.center().y), egui::Align2::LEFT_CENTER, &item.label, FontId::proportional(look.font), colour);
-    if on {
-        ui.painter().line_segment(mark, Stroke::new(qnc_style::size("line.strong"), look.mark));
-    }
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &item.label));
-    response.clicked()
+fn item(ui: &egui::Ui, rect: Rect, item: &Item, chosen: Option<&str>, mark: Mark) -> bool {
+    nav_item(ui, rect, Id::new(("qnc-desk-navigation", &item.action_id)), &item.label, chosen == Some(item.action_id.as_str()), mark)
 }
 
 #[cfg(test)]
@@ -126,15 +100,13 @@ mod tests {
 
     /// What a click at `pos` answers with the navigation at `place`, and what is left of the window.
     fn click(place: Place, pos: Pos2) -> (Option<String>, Rect) {
-        let c = Color32::GRAY;
-        let look = Look { surface: c, text: c, muted: c, mark: c, font: 14.0 };
         let items = ["One", "Two", "Three"].map(|name| Item { action_id: name.into(), label: name.into() });
         let (ctx, mut asked, mut left) = (egui::Context::default(), None, Rect::NOTHING);
         let press = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         for events in [vec![], vec![egui::Event::PointerMoved(pos)], vec![press(true)], vec![press(false)]] {
             let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, style_size())), events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
-                asked = asked.take().or(beside(ctx, place, &items, None, &look));
+                asked = asked.take().or(beside(ctx, place, &items, None));
                 left = ctx.available_rect();
             });
         }

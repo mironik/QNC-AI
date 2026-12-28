@@ -1,0 +1,17 @@
+{
+  "board": "sign-in",
+  "window": { "title": "users.sign_in", "stands": "asking", "width": "user_gate.width" },
+  "rows": [
+    { "is": "words", "text": "users.guest_reads", "tone": "muted" },
+    { "is": "list", "value": "user", "entries": "users", "height": "user_gate.list_height" },
+    { "if": "has_password", "is": "field", "value": "password", "label": "users.password", "hidden": true, "enter": "sign_in" },
+    { "if": "guest", "is": "words", "text": "users.guest_hint", "tone": "muted" },
+    { "is": "space", "size": "space.normal" },
+    { "is": "answers", "items": [
+      { "text": "users.sign_in_do", "code": "sign_in", "kind": "main" },
+      { "text": "common.cancel", "code": "cancel" },
+      { "text": "users.new", "code": "new_user" }
+    ] },
+    { "if": "said", "is": "words", "value": "said", "tone": "error" }
+  ]
+}

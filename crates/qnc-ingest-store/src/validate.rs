@@ -1,6 +1,10 @@
 use crate::*;
 
 pub(crate) fn open_connection(path: &Path) -> Result<Connection, String> {
+    if qnc_guest::here() {
+        // Ingest opens for the guest too, to be read.
+        return Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|error| format!("open SQLite DB failed for {}: {error}", path.display()));
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|error| format!("create DB parent failed for {}: {error}", path.display()))?;
